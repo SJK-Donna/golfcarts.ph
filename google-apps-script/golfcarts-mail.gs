@@ -66,7 +66,7 @@ const COMPANY = {
 const C = { ink: '#151714', green: '#749E35', greenText: '#4F6E22', stone: '#ECECE6', line: '#D6D6CE', mute: '#6B6C64' };
 const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Which copy of this script answered: the admin shows it after a PDF preview. Change it with each edit
-const SCRIPT_VERSION = '2026-11-18 bundles';
+const SCRIPT_VERSION = '2026-12-01 warranty page';
 // What the last PDF's page 3 was made from, for that same message (set by quotationPdf)
 let lastPage3 = '';
 
@@ -356,16 +356,19 @@ function quotationPdf(qt) {
   // Page 3 as one picture, drawn by the admin when the quotation was saved (account.js drawQuotationPage3); without it,
   // the plain page 3 below, with the upgrades' own photos
   const picture = offers.length ? String((qt.pdf_extra || {}).page3 || '') : '';
-  // Page 1's accessories, with their photos (2026-11-28)
-  const added = (((qt.pdf_extra || {}).build || {}).accessories || []).filter(function (a) { return a && a.name; });
+  // Page 1's build table, each row with its picture (2026-12-01); a quotation saved before has only its accessories
+  const summary = (qt.pdf_extra || {}).build || {};
+  const added = (summary.items || (summary.accessories || []).map(function (a) { return { label: 'Accessory', value: a.name, kind: 'accessory', image: a.image }; }))
+    .filter(function (a) { return a && a.value; });
   const offerPaths = picture ? [] : offers.map(function (o) { return o.image; });
-  const images = siteImages(['image/GCPH_logo.png', qt.photo, picture].concat(offerPaths, added.map(function (a) { return a.image; })));
+  // the cart in the quotation's own colours, painted by the admin (2026-12-01); else the build's photo
+  const images = siteImages(['image/GCPH_logo.png', (qt.pdf_extra || {}).buildPhoto || qt.photo, picture].concat(offerPaths, added.map(function (a) { return a.image; })));
   const offerImages = images.slice(3, 3 + offerPaths.length);
   const addedImages = images.slice(3 + offerPaths.length);
   lastPage3 = !offers.length ? 'none (no upgrades)' : !picture ? 'plain (no page 3 picture saved)'
     : images[2] ? 'picture' : 'plain (the picture could not be fetched: ' + picture + ')';
   return Utilities.newBlob(quotationHtml(qt, images[0], images[1], offers.map(function (o, i) { return { group: o.group, name: o.name, image: offerImages[i] }; }), images[2],
-    added.map(function (a, i) { return { name: a.name, image: addedImages[i] }; })), MimeType.HTML)
+    added.map(function (a, i) { return { label: a.label, value: a.value, kind: a.kind, hex: a.hex, image: addedImages[i] }; })), MimeType.HTML)
     .getAs(MimeType.PDF).setName('Quotation ' + qt.reference + '.pdf');
 }
 
@@ -376,7 +379,7 @@ function customerLines(qt, model, build) {
   const upgrades = t.lines.filter(function (l) { return l.upgrade; });
   const pkg = t.lines.filter(function (l) { return !l.upgrade; }).reduce(function (s, l) { return s + l.amount; }, 0) + t.rounding;
   const rows = t.lines.some(function (l) { return !l.upgrade; })
-    ? [{ item: model + (build ? ' · ' + buildName(build) : ''), description: 'Complete cart as specified on page 2', qty: 1, unit: pkg, amount: pkg }]
+    ? [{ item: model + (build ? ' · ' + buildName(build) : ''), description: (((qt.pdf_extra || {}).build || {}).items ? 'Complete cart as built above' : 'Complete cart as specified on page 2'), qty: 1, unit: pkg, amount: pkg }]
     : t.rounding ? [{ item: 'Rounding', description: '', qty: 1, unit: t.rounding, amount: t.rounding }] : [];
   return { t: t, rows: rows.concat(upgrades) };
 }
@@ -424,25 +427,32 @@ function quotationHtml(qt, logo, photo, offers, page3Picture, accessories) {
     return '<tr><td colspan="3" style="' + cell + ';text-align:right' + (strong ? ';font-weight:bold' : '') + '">' + label + '</td><td style="' + cell + ';' + money + (strong ? ';font-weight:bold;font-size:13px' : '') + '">' + value + '</td></tr>';
   };
 
-  // ---- Page 1's "Your build" (2026-11-28, the user's choice): the colours, what the build comes with and the upgrades
-  // chosen side by side, then the accessories added, with their photos. From the admin (account.js quotationBuildSummary);
-  // a quotation saved before has none, and its page 1 is as it was
-  const summary = extra.build || {};
-  const list = function (title, items) {
-    return '<td style="width:50%;vertical-align:top;padding:0 8px 0 0">' + '<div style="font-size:10px;font-weight:bold;letter-spacing:1px;color:' + C.greenText + ';margin-bottom:3px">' + title + '</div>' +
-      (items.length ? items.map(function (r) { return '<div style="font-size:10.5px;line-height:1.45;page-break-inside:avoid"><span style="color:' + C.mute + '">' + esc(r[0]) + ':</span> ' + esc(r[1]) + '</div>'; }).join('')
-        : '<div style="font-size:10.5px;color:' + C.mute + '">None</div>') + '</td>';
+  // ---- Page 1's "Your build" (2026-12-01, the user's choice): the build table that was on page 2, on page 1, each row
+  // with its picture (a colour as its swatch) and whether it comes with the build or is an upgrade. From the admin
+  // (account.js quotationBuildSummary); a quotation saved before has none, and its page 1 is as it was
+  const tag = function (kind) {
+    const t = { included: ['INCLUDED', C.greenText], upgrade: ['UPGRADE', '#9A5B00'], accessory: ['ACCESSORY', '#33558A'] }[kind];
+    return t ? '<span style="font-size:8.5px;font-weight:bold;letter-spacing:0.5px;color:' + t[1] + '">' + t[0] + '</span>' : '';
   };
-  const accessoryCards = (accessories || []).length ? '<div style="font-size:10px;font-weight:bold;letter-spacing:1px;color:' + C.greenText + ';margin:10px 0 4px">ACCESSORIES ADDED</div>' +
-    '<table style="width:100%;border-collapse:separate;border-spacing:6px"><tr>' + accessories.map(function (a, i) {
-      return (i && i % 4 === 0 ? '</tr><tr>' : '') + '<td style="width:25%;vertical-align:top;text-align:center;border:1px solid ' + C.line + ';padding:5px;page-break-inside:avoid">' +
-        (a.image ? '<img src="' + a.image + '" alt="" style="height:70px;max-width:100%">' : '') +
-        '<div style="font-size:9.5px;line-height:1.3;margin-top:3px">' + esc(a.name) + '</div></td>';
-    }).join('') + new Array((4 - accessories.length % 4) % 4 + 1).join('<td style="width:25%"></td>') + '</tr></table>' : '';
-  const yourBuild = summary.included || summary.upgrades || (accessories || []).length ? heading('Your build') +
-    ((summary.colors || []).length ? '<p style="font-size:10.5px;margin:0 0 6px">' + summary.colors.map(function (r) { return '<span style="color:' + C.mute + '">' + esc(r[0]) + ':</span> ' + esc(r[1]); }).join(' &nbsp;&middot;&nbsp; ') + '</p>' : '') +
-    '<table style="width:100%;border-collapse:collapse"><tr>' + list('INCLUDED WITH YOUR BUILD', summary.included || []) + list('UPGRADES', summary.upgrades || []) + '</tr></table>' +
-    accessoryCards : '';
+  // Two per row, small, so page 1 holds the build and the price (2026-12-01). A colour is a coloured dot, as text: the
+  // converter drops background colours (a swatch drawn as one came out blank)
+  const buildRows = accessories || [];
+  const bcell = 'padding:3px 5px;border:1px solid ' + C.green + ';vertical-align:middle;font-size:9.5px';
+  const item = function (r) {
+    if (!r) return '<td style="' + bcell + '" colspan="3"></td>';
+    const pic = r.image ? '<img src="' + r.image + '" alt="" style="width:40px;height:30px;object-fit:contain;display:block;margin:0 auto">'
+      : r.hex ? '<span style="color:' + esc(r.hex) + ';font-size:26px;line-height:28px">&#9679;</span>' : '';
+    return '<td style="' + bcell + ';width:46px;text-align:center;padding:2px">' + pic + '</td>' +
+      '<td style="' + bcell + '"><span style="color:' + C.mute + ';font-size:8.5px">' + esc(r.label) + '</span><br>' + esc(r.value) + '</td>' +
+      '<td style="' + bcell + ';width:62px;text-align:center;padding:2px">' + tag(r.kind) + '</td>';
+  };
+  const pairs = [];
+  for (let i = 0; i < buildRows.length; i += 2) pairs.push([buildRows[i], buildRows[i + 1]]);
+  const yourBuild = buildRows.length ? heading('Your build') +
+    '<table style="width:100%;border-collapse:collapse;table-layout:fixed">' + pairs.map(function (p) {
+      return '<tr style="page-break-inside:avoid">' + item(p[0]) + item(p[1]) + '</tr>';
+    }).join('') + '</table>' +
+    '<div style="font-size:9.5px;color:' + C.mute + ';margin-top:3px">Quantity: <b style="color:' + C.ink + '">' + esc(String(qt.units || 1)) + '</b></div>' : '';
 
   // ---- Page 1: the quotation
   const page1 = '<div style="' + PAGE_PAD + '"><table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:middle">' + logoHtml(44) + '</td>' +
@@ -454,7 +464,8 @@ function quotationHtml(qt, logo, photo, offers, page3Picture, accessories) {
     block('ISSUED BY:', [COMPANY.name + ' (' + COMPANY.legal + ')', 'Phone: ' + COMPANY.phone, 'Email: ' + COMPANY.email, 'Address: ' + COMPANY.address]) + '</tr></table>' +
     '<div style="text-align:center;margin-top:14px"><div style="font-size:21px;font-weight:bold">' + esc(model) + '</div>' +
     (build ? '<div style="font-size:14px;font-weight:bold;color:' + C.greenText + ';margin-top:2px">' + buildNameHtml(build) + '</div>' : '') +
-    (photo ? '<img src="' + photo + '" alt="" style="height:190px;max-width:100%;margin-top:8px">' : '') + '</div>' +
+    (photo ? '<img src="' + photo + '" alt="" style="height:' + (yourBuild ? 130 : 190) + 'px;max-width:100%;margin-top:6px">' : '') + '</div>' +
+    yourBuild +
     heading('Price') +
     '<table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><td style="' + head + '">ITEM</td><td style="' + head + ';text-align:center">QTY</td>' +
     '<td style="' + head + ';' + money + '">UNIT PRICE</td><td style="' + head + ';' + money + '">AMOUNT</td></tr>' +
@@ -464,7 +475,6 @@ function quotationHtml(qt, logo, photo, offers, page3Picture, accessories) {
     }).join('') +
     (t.units !== 1 || priced.rows.length > 1 ? sum('Price per cart', peso(t.perCart)) : '') + (t.units !== 1 ? sum('Number of carts', String(t.units)) : '') +
     (t.discount ? sum('Discount', '- ' + peso(t.discount)) : '') + sum('Net of VAT', peso(t.total / 1.12)) + sum('Add VAT 12%', peso(t.total - t.total / 1.12)) + sum('TOTAL (VAT inclusive)', peso(t.total), true) + '</table>' +
-    yourBuild +
     (qt.notes ? heading('Notes') + '<p style="font-size:11px;line-height:1.5;margin:0;white-space:pre-line">' + esc(qt.notes) + '</p>' : '') +
     (qt.terms ? heading('Terms') + '<p style="font-size:10px;line-height:1.5;margin:0;white-space:pre-line;color:' + C.mute + '">' + esc(qt.terms) + '</p>' : '') +
     footer + '</div>';
@@ -473,12 +483,28 @@ function quotationHtml(qt, logo, photo, offers, page3Picture, accessories) {
   const page2 = pageBreak + '<div style="' + PAGE_PAD + '">' + pageHead('SPECIFICATIONS & WARRANTY') +
     '<div style="font-size:20px;font-weight:bold;margin-top:16px">' + esc(model) + (build ? ' <span style="color:' + C.greenText + '">· ' + buildNameHtml(build) + '</span>' : '') + '</div>' +
     heading('Specifications') +
-    (modelSpecs.length
+    (yourBuild ? (modelSpecs.length ? specTable('MODEL SPECIFICATIONS', modelSpecs) : '') // the build is on page 1 (2026-12-01)
+      : modelSpecs.length
       ? '<table style="width:100%;border-collapse:collapse"><tr><td style="width:50%;vertical-align:top;padding-right:8px">' + specTable('YOUR BUILD', spec) + '</td>' +
         '<td style="width:50%;vertical-align:top;padding-left:8px">' + specTable('MODEL SPECIFICATIONS', modelSpecs) + '</td></tr></table>'
       : specTable('YOUR BUILD', spec)) +
-    heading('Warranty') +
-    '<p style="font-size:11px;line-height:1.6;margin:0;white-space:pre-line">' + esc(qt.warranty || 'Warranty terms are confirmed with your order. Ask your sales consultant for the details for your cart.') + '</p>' +
+    (extra.warrantyTable ? '' : heading('Warranty') +
+    '<p style="font-size:11px;line-height:1.6;margin:0;white-space:pre-line">' + esc(qt.warranty || 'Warranty terms are confirmed with your order. Ask your sales consultant for the details for your cart.') + '</p>') +
+    footer + '</div>';
+
+  // ---- Page 3: the warranty for what's built (2026-12-01): Club Car's table for the model, the build's battery only
+  const w = extra.warrantyTable;
+  const wcell = 'padding:5px 8px;border:1px solid ' + C.green + ';vertical-align:top;font-size:10.5px';
+  const pageW = !w || !(w.rows || []).length ? '' : pageBreak + '<div style="' + PAGE_PAD + '">' + pageHead('WARRANTY') +
+    '<div style="font-size:20px;font-weight:bold;margin-top:16px">' + esc(model) + (build ? ' <span style="color:' + C.greenText + '">· ' + buildNameHtml(build) + '</span>' : '') + '</div>' +
+    heading(esc(w.title || 'Warranty coverage')) +
+    '<table style="width:100%;border-collapse:collapse"><tr>' +
+    ['Item', 'Covers', 'Coverage'].map(function (h, i) { return '<td style="' + wcell + ';background:' + C.green + ';color:#ffffff;font-weight:bold' + (i === 2 ? ';width:24%' : i === 0 ? ';width:24%' : '') + '">' + h + '</td>'; }).join('') + '</tr>' +
+    w.rows.map(function (r) {
+      return '<tr style="page-break-inside:avoid"><td style="' + wcell + ';font-weight:bold">' + esc(r[0]) + '</td><td style="' + wcell + ';color:' + C.mute + '">' + (esc(r[1]) || '&mdash;') + '</td><td style="' + wcell + '">' + esc(r[2]) + '</td></tr>';
+    }).join('') + '</table>' +
+    (w.note ? '<p style="font-size:10px;line-height:1.5;margin:8px 0 0;color:' + C.mute + '">' + esc(w.note) + '</p>' : '') +
+    (qt.warranty ? heading('Terms') + '<p style="font-size:10.5px;line-height:1.6;margin:0;white-space:pre-line">' + esc(qt.warranty) + '</p>' : '') +
     footer + '</div>';
 
   // ---- Page 3: upgrades the model can take (2026-11-12). The converter drops backgrounds, so page 3 is a picture the
@@ -516,7 +542,7 @@ function quotationHtml(qt, logo, photo, offers, page3Picture, accessories) {
 
   // @page: no margins from the converter (each page sets its own, above), on A4 as the quotations have always been
   return '<html><head><style>@page { size: A4; margin: 0; }</style></head><body style="font-family:Arial,Helvetica,sans-serif;color:' + C.ink + ';margin:0">' +
-    page1 + page2 + page3 + '</body></html>';
+    page1 + page2 + pageW + page3 + '</body></html>';
 }
 
 // ---------- Zoho CRM ----------

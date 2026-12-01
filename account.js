@@ -5362,7 +5362,57 @@ async function quotationPdfFields(qt) {
             showToast(`Page 3 picture not made (${err.message}); the PDF uses the plain page 3.`);
         }
     }
+    // The cart in the quotation's own colours (2026-12-01, the user's check: the photo was the build's stock one): painted
+    // as the model page previews it, saved once per colour choice
+    const colorKey = JSON.stringify([qt.reference, quotationColorChoice(qt)]);
+    if (before.buildPhoto && before.buildPhotoKey === colorKey) Object.assign(pdf_extra, { buildPhoto: before.buildPhoto, buildPhotoKey: colorKey });
+    else {
+        try {
+            const url = await quotationBuildPhoto(qt);
+            if (url) Object.assign(pdf_extra, { buildPhoto: url, buildPhotoKey: colorKey });
+        } catch (err) { console.warn('Build photo not painted:', err); }
+    }
     return { pdf_extra, warranty: (pageData.pricing && pageData.pricing.warranty) || '' };
+}
+
+// The quotation's build and colours, from its rows
+function quotationColorChoice(qt) {
+    const rows = qt.build_rows || [], get = k => (rows.find(r => r[0] === k) || [])[1] || '';
+    return { model: get('Model'), build: get('Build'), body: get('Body color'), seat: get('Seat'), canopy: get('Canopy') };
+}
+
+// Paints the cart in the quotation's colours on the model page's preview photo, and saves it beside page 3's picture.
+// '' when the model has no colour preview (the PDF keeps the stock photo)
+async function quotationBuildPhoto(qt) {
+    if (typeof renderCartPreview !== 'function' || typeof COLOR_PREVIEW === 'undefined') return '';
+    const quote = pageData.quotes.find(q => q.id === qt.quote_id) || {};
+    const ch = quotationColorChoice(qt);
+    const product = findProductRef(quote.slug) || PRODUCTS_DATA.find(p => p.name === quote.model) || findProductRef(ch.model);
+    if (!product || !isTempoVersion(product)) return '';
+    const line = TEMPO_LINES[product.version];
+    const level = line && line.levels.find(l => l.name === ch.build || l.id === String(ch.build).toLowerCase());
+    if (!level) return '';
+    let key = `${product.slug}:${level.id}`;
+    if (!COLOR_PREVIEW[key]) key = product.slug;
+    const cfg = COLOR_PREVIEW[key];
+    if (!cfg) return '';
+    // the photo of the right seat design, as the model page picks it
+    if (ch.seat && cfg.classicSeatPhoto && seatIsClassic(ch.seat)) key = cfg.classicSeatPhoto;
+    else if (ch.seat && cfg.plainSeatPhoto && !seatIsTsunami(ch.seat)) key = cfg.plainSeatPhoto;
+    else if (ch.seat && cfg.patternSeatPhoto && seatIsTsunami(ch.seat)) key = cfg.patternSeatPhoto;
+    const body = getProductBodyColors(product).find(c => c.name === ch.body);
+    const hex = body && /^#/.test(body.hex) ? body.hex : (body ? body.hex : null);
+    const url = await renderCartPreview(key, {
+        body: hex, seat: ch.seat ? getTrimHex('seat', ch.seat) : null, seatBands: ch.seat ? getSeatPattern(ch.seat) : null,
+        seatStriped: ch.seat ? seatIsTsunami(ch.seat) : null, seatClassic: ch.seat ? seatIsClassic(ch.seat) : null,
+        canopy: ch.canopy ? getTrimHex('canopy', ch.canopy) : null
+    });
+    if (!url) return '';
+    const blob = await (await fetch(url)).blob();
+    const path = `quotations/${String(qt.reference || 'quotation').replace(/[^w-]+/g, '')}-cart-${Date.now()}.jpg`;
+    const { error } = await sb.storage.from(SITE_PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) throw new Error(error.message);
+    return sb.storage.from(SITE_PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
 // --- The quotation PDF's page 3 (2026-11-12), drawn here as one A4 picture, because the PDF converter in the email
@@ -5594,7 +5644,28 @@ function quotationPdfExtra(qt) {
     for (let round = 0; offers.length < PDF_OFFER_LIMIT && groups.some(g => g.items[round]); round++) {
         groups.forEach(g => { if (g.items[round] && offers.length < PDF_OFFER_LIMIT) offers.push(g.items[round]); });
     }
-    return { specs, offers, build: quotationBuildSummary(qt, product) };
+    return { specs, offers, build: quotationBuildSummary(qt, product), warrantyTable: quotationWarranty(qt, product) };
+}
+
+// The PDF's warranty page (2026-12-01, the user's choice: "based on what is built"): Club Car's table for the model
+// (app.js WARRANTY_GROUPS, from "warranty for Version and models.docx"): the 2-seater, the 2+2, or the 4 & 6 / Villager /
+// Carryall one; and of the battery rows, only the build's battery (lithium, AGM or flooded lead-acid) and its charger
+function quotationWarranty(qt, product) {
+    if (typeof WARRANTY_GROUPS === 'undefined' || !product) return null;
+    const layout = String(product.layout || ''), name = `${product.name} ${product.slug}`;
+    const g = layout === '2' ? WARRANTY_GROUPS[0] : layout === '2+2' ? WARRANTY_GROUPS[1]
+        : (/^(4|4\+2|6|6\+2)$/.test(layout) || /villager|carryall/i.test(name)) ? WARRANTY_GROUPS[2] : null;
+    if (!g) return null;
+    const built = (qt.build_rows || []).map(r => String(r[1] || '')).join(' | ');
+    const battery = /lithium|battlite|roypow/i.test(built) ? 'lithium' : /agm/i.test(built) ? 'agm' : 'fla';
+    const rows = g.rows.filter(([item]) => {
+        if (/lithium charger/i.test(item)) return battery === 'lithium';
+        if (/lithium/i.test(item)) return battery === 'lithium';
+        if (/agm/i.test(item)) return battery === 'agm';
+        if (/fla/i.test(item)) return battery === 'fla';
+        return true;
+    });
+    return { title: `Warranty coverage for ${g.models}`, note: typeof WARRANTY_NOTE !== 'undefined' ? WARRANTY_NOTE : '', rows };
 }
 
 // Page 1's "Your build" (2026-11-28, the user's choice): the request's rows sorted into its colours, what the build comes
@@ -5624,7 +5695,42 @@ function quotationBuildSummary(qt, product) {
         ? ACCESSORY_CATALOG.flatMap(g => g.items).filter((a, n, all) => added.includes(a.name) && all.findIndex(b => b.name === a.name) === n)
             .map(a => ({ name: a.name, image: String(a.image || (findProductRef(a.product) || {}).image || '').replace(/\.webp$/i, '') }))
         : [];
-    return { colors, included, upgrades, accessories };
+    // Every row of the build with its picture, for page 1's table (2026-12-01, the user's choice: the "Your build" table on
+    // page 1, each row with an image): a colour as its swatch (or a premium paint's photo), the seat as its seat photo,
+    // an option as its option photo, the wheels as their wheel photo; each marked included or upgrade
+    const photo = p => (p ? String(p).replace(/.webp$/i, '') : '');
+    const seatPhoto = v => { const fam = typeof COLOR_FAMILIES !== 'undefined' && COLOR_FAMILIES[product.colorFamily]; return fam ? (getSeatPhotos(fam.seatGroups, v)[0] || '') : ''; };
+    const optionImage = (k, v) => {
+        const g = groups.find(x => x.title === k);
+        if (g && g.id === 'wheels') {
+            const opt = (g.options || []).find(o => o === v || (g.labels && g.labels[o] === v) || (typeof wheelLabel === 'function' && wheelLabel(o) === v));
+            return photo((opt && typeof wheelPhoto === 'function' && wheelPhoto(opt)) || '');
+        }
+        const clean = String(v).replace(/s*(.*)s*$/, '');
+        // (the lithium upgrade's row reads "Battlite lithium battery upgrade")
+        if (/battlite|lithium/i.test(v)) return photo(optionPhoto('Battlite lithium battery') || '');
+        if (/trojan|lead.?acid|agm/i.test(v)) return photo(optionPhoto(/agm/i.test(v) ? 'Trojan AGM' : 'Trojan FLA lead-acid') || 'image/Options/battery-trojan-8v.jpg');
+        return photo((typeof optionPhoto === 'function' && (optionPhoto(v) || optionPhoto(clean) || (g && optionPhoto(g.id)))) || '');
+    };
+    const items = [];
+    rows.filter(([k]) => !['Model', 'Build', 'Accessories', 'Quantity', 'Location', 'Custom cart', 'Photo'].includes(k)).forEach(([k, v]) => {
+        if (k === 'Body color') {
+            const col = (getProductBodyColors(product) || []).find(x => x.name === v) || {};
+            const paint = typeof PAINT_PHOTOS !== 'undefined' && PAINT_PHOTOS[v];
+            items.push({ label: k, value: v, kind: 'color', hex: paint ? '' : (/^#/.test(col.hex || '') ? col.hex : ''), image: photo(paint || '') });
+        } else if (k === 'Seat') items.push({ label: k, value: v, kind: 'color', image: photo(seatPhoto(v)), hex: seatPhoto(v) ? '' : (getTrimHex('seat', v) || '') });
+        else if (k === 'Canopy') items.push({ label: k, value: typeof shownName === 'function' ? shownName(v) : v, kind: 'color', hex: getTrimHex('canopy', v) || '', image: '' });
+        else {
+            // (the battery: lithium is the upgrade, lead-acid comes with the build; a row whose group isn't found, from an
+            // older request, gets no tag rather than a wrong one, 2026-12-01)
+            const known = groups.some(x => x.title === k);
+            const kind = /battery/i.test(k) ? (/lithium|battlite/i.test(v) && !/pro|elite/i.test(build) ? 'upgrade' : 'included')
+                : !known ? '' : included.some(r => r[0] === k && r[1] === v) ? 'included' : 'upgrade';
+            items.push({ label: k, value: typeof shownName === 'function' ? shownName(v) : v, kind, image: optionImage(k, v) });
+        }
+    });
+    accessories.forEach(a => items.push({ label: 'Accessory', value: a.name, kind: 'accessory', image: a.image }));
+    return { colors, included, upgrades, accessories, items };
 }
 
 async function writeQuotation(change, message) {
