@@ -210,7 +210,7 @@ Object.assign(COLOR_PREVIEW, {
     'lifestyle-tempo-4-2:signature': imagesStriped('lifestyle-4-2-signature', { body: 'Cashmere', seat: 'Tsunami Gray' }, { plainSeatFrom: 'lifestyle-tempo-4-2:signature-plain' }),
     'lifestyle-tempo-4-2:signature-plain': imagesPhoto('lifestyle-4-2-signature-plain', {}),
     // (its seats are two-tone: a one-colour choice is painted on the Essential photo's plain seat, same camera)
-    'lifestyle-tempo-4-2:elite': imagesPhoto('lifestyle-4-2-elite', { body: 'Green', seat: 'Black & Gray' }, { patternSeatFrom: 'lifestyle-tempo-4-2:elite-striped', plainSeatFrom: 'lifestyle-tempo-4-2:essential' }),
+    'lifestyle-tempo-4-2:elite': imagesPhoto('lifestyle-4-2-elite', { body: 'Green', seat: 'Black & Gray', canopy: '88" Canopy Black' }, { patternSeatFrom: 'lifestyle-tempo-4-2:elite-striped', plainSeatFrom: 'lifestyle-tempo-4-2:essential' }),
     'lifestyle-tempo-4-2:elite-striped': imagesStriped('lifestyle-4-2-elite-striped', {})
 });
 
