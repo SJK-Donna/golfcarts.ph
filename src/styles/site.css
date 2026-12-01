@@ -13,7 +13,14 @@
 @layer base {
     html {
         -webkit-text-size-adjust: 100%;
-        scroll-behavior: smooth;
+        /* Section by section (2026-12-01, the user's choice): scrolling settles at the top of the nearest section, below the
+           fixed 4rem header; tall sections still scroll freely. Links jump straight to a section, no glide */
+        scroll-snap-type: y proximity;
+        scroll-padding-top: 4rem;
+    }
+
+    #app-viewport > section {
+        scroll-snap-align: start;
     }
 
     body {
@@ -3521,7 +3528,7 @@
     .edits-pending .home-banners .banner-stage { background: var(--stone); }
 
     /* Stories and Guides page: a lead story, more stories, then the guides in their own band */
-    #stories-news, #guides { scroll-margin-top: 5rem; }
+    #stories-news, #guides { scroll-margin-top: 1rem; }
     .story-jump { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2rem; }
     .story-jump a { padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.875rem; color: var(--ink-2); transition: border-color 0.2s, color 0.2s; }
     .story-jump a:hover { border-color: var(--green); color: var(--ink); }

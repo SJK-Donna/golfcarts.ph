@@ -168,9 +168,13 @@ const MASKS = {
             exclude: [
                 // (2026-11-26) the rear tail light and its rim
                 [[78, 384], [91, 384], [92, 418], [78, 418]],
+                // (2026-12-01, the user's check) the backdrop between the hip bar and the windshield post, and the
+                // windshield's lower edge above the cowl: both took the paint
+                [[388, 348], [400.4, 348], [400.4, 377], [388, 377]],
+                [[409, 339], [429, 339], [429, 356], [409, 356]],
                 [[474, 408], [483, 405], [505, 407], [527, 415], [539, 423], [543, 433], [546, 447], [543, 452], [535, 453], [515, 449], [490, 445], [479, 439], [475, 429], [472, 417]],
                 [[567, 428], [606, 426], [608, 444], [569, 446]],
-                [[620, 415], [628, 400], [636, 397], [640, 402], [641, 432], [634, 440], [625, 446], [620, 440]]
+                [[620, 415], [628, 400], [636, 397], [639, 402], [638.6, 432], [633, 439.4], [625, 444.6], [620, 440]]
             ],
             polys: [
             // Front cowl, from under the windshield down to the black bumper, round its right corner
@@ -178,7 +182,10 @@ const MASKS = {
             // Side panel and rear corner, under the seat, up to the cushion's bottom edge: the panel's lit top lip and
             // the wedge of it showing left of the cushion, below the hip restraint bar, are paint too
             [[82, 386], [96, 366], [150, 362], [192, 396], [240, 403], [384, 403], [398, 416], [398, 470], [382, 494], [172, 492], [150, 466], [128, 448], [96, 444], [82, 432]]
-        ] },
+        ],
+            // (2026-12-01) the cowl's lit corner right of the right headlight, down to the bumper: light grey on a
+            // white backdrop, so the colour test and the backdrop finder both missed it (a dark paint left a white wedge)
+            fill: [[[634.5, 407.8], [644.6, 416.3], [645.7, 426.4], [625.6, 444.4], [621.6, 442.1], [630, 427.5]]], fillOverBackdrop: true },
         // Down to the cushion's bottom edge (y 409), so the panel below it stays body
         // (2026-11-26) down to the cushion's lower rim (y 412), and the wedge of cushion seen through the hip restraint bar
         seat: { refs: ['#b69b81', '#c0aa92', '#bfa78b', '#b3977f', '#bca488', '#c3ab91'], kL: 3, tol: 14, polys: [
@@ -573,7 +580,7 @@ for (const [name, parts] of order) {
         const fill = parts.body.fillFull ? parts.body.fill : parts.body.fill.map(poly => poly.map(([x, y]) => [x * K, y * K]));
         const exclude = parts.body.full ? (parts.body.exclude || []) : (parts.body.exclude || []).map(poly => poly.map(([x, y]) => [x * K, y * K]));
         for (let p = 0; p < W * H; p++) {
-            if (backdrop[p] || mask[p * 3 + 1] || mask[p * 3 + 2]) continue;
+            if ((backdrop[p] && !parts.body.fillOverBackdrop) || mask[p * 3 + 1] || mask[p * 3 + 2]) continue;
             const x = p % W, y = (p / W) | 0;
             if (fill.some(q => inPoly(x, y, q)) && !exclude.some(q => inPoly(x, y, q))) mask[p * 3] = 255;
         }
