@@ -57,6 +57,9 @@ const L4_SEATS_LOOSE = [[[236, 470], [258, 425], [310, 410], [470, 408], [560, 4
 // map (carried over) doesn't have; any coloured paint inside it is body
 // (and paint in shadow, as dark as lightness 0.015 but still saturated; the black trim is not)
 // A patch of the box the old map cut out (nothing is there in these photos): all of it is paint
+// The Golfer 4 Pro (orange) photo's Classic seats: the pleated centre panels of the seat backs and cushions
+const G4P_PANELS = [[[352, 478], [458, 476], [460, 612], [352, 614]], [[586, 476], [700, 474], [702, 612], [588, 614]], [[766, 472], [880, 470], [882, 606], [768, 608]],
+    [[392, 652], [520, 650], [522, 690], [392, 692]], [[636, 662], [770, 660], [770, 704], [636, 706]], [[802, 654], [908, 652], [908, 700], [802, 702]]];
 const G4N_PATCH = { anywhere: true, light: [0, 1], polys: [[[600, 805], [670, 805], [670, 838], [600, 838]]] };
 const G4N_BOX = { anywhere: true, any: [{ sat: [0.08, 1], light: [0.06, 0.96] }, { sat: [0.12, 1], light: [0.005, 0.06] }, { sat: [0, 0.25], light: [0.35, 0.95] }],
     // (2026-11-28, checked at full size: also its pale crease highlight, and the outline's right side on the box's own edge,
@@ -95,6 +98,11 @@ const L42_SEATS = [[[140, 370], [935, 370], [935, 800], [140, 800]]];
 const G22P_PANEL = { anywhere: true, sat: [0, 0.3], light: [0.25, 0.92], polys: [[[415, 665], [480, 668], [520, 690], [560, 690], [600, 700], [610, 745], [560, 742], [450, 712], [420, 700]]] };
 // (and the panel's crease below it, in shadow)
 const G22P_CREASE = { anywhere: true, sat: [0, 0.3], light: [0.08, 0.92], polys: [[[450, 711], [517, 726], [515, 736], [452, 735]]] };
+// Their roof, all of it (2026-12-01, the user's check: a white canopy left the front lip, the rear lip and the underside
+// black; the old Pro map only had the top's middle): any grey to black inside the outline, less the three posts
+const G22P_ROOF = { anywhere: true, sat: [0, 0.3], light: [0, 0.62], polys: [[[262, 243], [295, 212], [415, 173], [555, 136], [695, 102], [843, 86],
+    [1000, 100], [1120, 130], [1198, 158], [1200, 184], [1100, 205], [950, 212], [820, 215], [760, 255], [661, 282], [480, 268], [288, 253]]] };
+const G22P_POSTS = [[[760, 140], [802, 140], [834, 320], [792, 320]], [[425, 266], [462, 266], [462, 330], [425, 330]], [[1118, 178], [1166, 178], [1166, 330], [1118, 330]]];
 const G22P_CUT = [[[330, 682], [356, 682], [356, 732], [330, 732]], [[878, 612], [950, 603], [1005, 600], [1005, 612], [950, 622], [890, 636], [876, 632]]];
 const MASKS = {
     // Essential 4 (the red Elite photo): two-tone seats, black bolsters and grey panels, painted tone by tone so a
@@ -297,8 +305,8 @@ const MASKS = {
     // headrests, as the Scratch 2+2's) takes its seats from the Scratch 2+2 map, its stripe tones too (WARPED_TONES)
     'golfer-2-2-pro': { body: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_PANEL, G22P_CREASE], exclude: G22P_CUT },
         // The seats, grown 14 px over the Camello leather and its brown creases (the old map stopped short of the backs' edges)
-        seat: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, grow: 14, hue: [25, 22], sat: [0.15, 1], light: [0.06, 0.92], close: 2, minArea: 400 }, canopy: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600 } },
-    'golfer-2-2-pro-striped': { body: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_PANEL, G22P_CREASE], exclude: G22P_CUT }, seat: { from: 'golfer-2-2-scratch', fromAt: { scale: 1.0415, dx: 30, dy: 55.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 }, canopy: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600 } },
+        seat: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, grow: 14, hue: [25, 22], sat: [0.15, 1], light: [0.06, 0.92], close: 2, minArea: 400 }, canopy: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_ROOF], exclude: G22P_POSTS } },
+    'golfer-2-2-pro-striped': { body: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_PANEL, G22P_CREASE], exclude: G22P_CUT }, seat: { from: 'golfer-2-2-scratch', fromAt: { scale: 1.0415, dx: 30, dy: 55.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 }, canopy: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_ROOF], exclude: G22P_POSTS } },
     // The sales team's IMAGES folder (2026-11-28), one folder per build: the model photo each swatch is painted on, and
     // swatch photos of the other seat types. Each new photo is lined up with an older one of the same cart and camera
     // (scripts/align-photos.mjs) and takes its map; photos of one folder line up to the pixel with each other.
@@ -307,7 +315,9 @@ const MASKS = {
     'golfer-4-golf-cream': { body: { hue: [40, 30], sat: [0.03, 0.5], light: [0.42, 0.98], keepWhite: true, close: 3, minArea: 600, fillHoles: 400, polys: L4C_BODY },
         seat: { diffWith: 'golfer-4-golf-white', light: [0, 1], keepWhite: true, close: 3, minArea: 400, polys: L4C_SEATS } },
     'golfer-4-scratch-green': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX] }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
-    'golfer-4-pro-orange': { body: { from: 'golfer-4-pro', fromAt: { scale: 0.946, dx: 5.5, dy: 15.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_ORANGE] }, seat: G4N_CAMELLO },
+    'golfer-4-pro-orange': { body: { from: 'golfer-4-pro', fromAt: { scale: 0.946, dx: 5.5, dy: 15.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_ORANGE] }, seat: G4N_CAMELLO,
+        // its Classic seats' centre panels, for a Black & Gray choice: black bolsters round grey panels (2026-12-01)
+        tones: { panels: G4P_PANELS, stripeFrac: 0 } },
     'golfer-4-pro-striped': { body: { from: 'golfer-4-pro', fromAt: { scale: 0.946, dx: 5.5, dy: 15.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_ORANGE] }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
     // Lifestyle 4: Essential (cream, beige seats; framed smaller), Signature (green, Tsunami Red; and cream with plain seats)
     'lifestyle-4-essential-cream': { body: { hue: [40, 30], sat: [0.03, 0.5], light: [0.42, 0.98], keepWhite: true, close: 3, minArea: 600, fillHoles: 400, polys: L4C_BODY },
@@ -612,6 +622,8 @@ for (const [name, a] of Object.entries(ALIGNED)) {
 // map is kept as golfer-2-scratch-right-old-tones.png (tones)
 const WARPED_TONES = { 'lifestyle-2-essential': { from: 'golfer-2-scratch-right', tones: 'golfer-2-scratch-right-old', scale: 0.97, dx: -136, dy: 36.4 },
     'golfer-2-2-pro-striped': { from: 'golfer-2-2-scratch', scale: 1.0415, dx: 30, dy: 55.5 },
+    // the tan Classic seat's two tones (bolster, panel), for a Black & Gray choice (2026-12-01)
+    'golfer-2-2-pro': { from: 'golfer-2-2-pro-right', scale: 1.001, dx: 16, dy: 32 },
     ...Object.fromEntries(['golfer-4-scratch-green', 'golfer-4-pro-striped', 'lifestyle-4-signature-green'].map(n => [n, { from: 'golfer-4-scratch', scale: 0.946, dx: 0, dy: 14.5 }])) };
 for (const [name, t] of Object.entries(WARPED_TONES)) {
     if (only && name !== only && t.from !== only) continue;

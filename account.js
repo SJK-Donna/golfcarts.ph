@@ -810,6 +810,14 @@ function canEditPageText() {
 
 // The page's editable texts: elements holding only text (and simple formatting), outside the skipped parts
 function pageTextTargets() {
+    // A text the page itself changed since it was last put on (a label that follows a choice: "Body color: Sangria")
+    // is its own new text, not one to put back (2026-12-01: putting back the first kept the labels on the first colours)
+    document.querySelectorAll('[data-txt-shown]').forEach(el => {
+        if (pageTextNorm(el.textContent) === el.dataset.txtShown) return;
+        pageTextOriginal.delete(el);
+        delete el.dataset.txtOrig;
+        delete el.dataset.txtShown;
+    });
     const root = document.getElementById('app-viewport');
     if (!root || PAGE_TEXT_OFF.includes(currentPage)) return [];
     const out = [];
@@ -1001,6 +1009,7 @@ function applyPageText() {
         const e = items[key];
         const live = e && e.orig === el.dataset.txtOrig ? e : null;
         applyPageTextEl(el, live);
+        if (!pageTextIsPhoto(el)) el.dataset.txtShown = pageTextNorm(el.textContent);
         if (live && live.del) deleted.push(live.del === 'section' ? el.closest('section') : live.del === 'box' ? pageTextBox(el) : el);
     });
     deleted.forEach(x => x && x.classList.add('pt-deleted'));
