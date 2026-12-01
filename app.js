@@ -7253,7 +7253,15 @@ const OPTION_PHOTOS = {
 function shownName(name) {
     return String(name == null ? '' : name)
         .replace(/^GC (Apex )?Tempo LED /, 'GC $1LED ').replace(/Headlights & Tail Lights/, 'Headlights and Taillights')
-        .replace(/^(?:88" Canopy|4 Pass Onward Canopy|2+2) (Black|White|Beige)$/, '$1');
+        .replace(/^(?:88" Canopy|4 Pass Onward Canopy|2\+2) (Black|White|Beige)$/, '$1')
+        // The Bundles sheet's Website Names (2026-12-01, the user's choice; not the colours, nor the lights, the Hela or
+        // "5 Pannel", where the sheet conflicts with the audit or its own parts rows)
+        .replace(/^GC Premium Floormat$/, 'Premium Floormat')
+        .replace(/^GC Sound Bar 27" RGB$/, 'Sound Bar 27" RGB')
+        .replace(/^GC Brush Guard$/, 'Brush Guard')
+        .replace(/^(?:Tempo )?Fenders?$/, 'Fender').replace(/\(Tempo Fenders?\)/, '(Fender)')
+        .replace(/^Nerf Bar$/, 'Side Step')
+        .replace(/Caddy Master cooler/g, 'Caddy Master Cooler');
 }
 
 function optionPhoto(key) {
@@ -7336,7 +7344,7 @@ const OPTION_NOTES = {
 };
 
 function optionCard({ key, label, photo, active, onclick, kind, note = '', extra = '', inline = false }) {
-    const [name, detail] = splitOptionName(label);
+    const [name, detail] = splitOptionName(shownName(label));
     const eye = inline || OPTION_CARD_PHOTOS ? '' : optionEye(photo, name);
     const card = `
         <button type="button" onclick="${onclick}" data-opt-key="${key}" aria-pressed="${active}" class="opt-card ${active ? 'opt-card-active' : ''}" ${extra}>
@@ -7597,7 +7605,7 @@ function renderTempoIncluded(groups) {
     return `
         <div class="opt-included">
             ${groups.map(g => {
-                const [name, detail] = splitOptionName(g.value);
+                const [name, detail] = splitOptionName(shownName(g.value));
                 return `
                     <div class="opt-included-item">
                         ${optionMedia(optionPhoto(g.value) || optionPhoto(g.id))}
@@ -7779,7 +7787,7 @@ function renderLiftUpgrade(groups, subs, o) {
     if (!lift) return '';
     const wheels = groups.find(g => g.id === 'wheels' && g.liftUnlocks);
     const opens = [
-        ...subs.filter(s => s.parent === 'lift').flatMap(s => s.id === 'liftFender' ? ['fenders'] : s.options.map(x => x.replace(/^GC /, ''))),
+        ...subs.filter(s => s.parent === 'lift').flatMap(s => s.id === 'liftFender' ? ['fenders'] : s.options.map(x => shownName(x))),
         ...(wheels ? ['14" wheels and tires'] : [])
     ];
     const on = !!o.lift;
@@ -7790,7 +7798,7 @@ function renderLiftUpgrade(groups, subs, o) {
             <div class="lift-cta-body">
                 <p class="lift-cta-kicker">${on ? 'Lifted' : 'Upgrade to lift'}</p>
                 ${on ? `<p class="text-sm text-ink mt-1">3.5" Lift Kit</p>` : ''}
-                ${on && o.liftFender ? `<p class="text-sm text-ink">${o.liftFender.replace(/^Tempo /, '')}</p>` : ''}
+                ${on && o.liftFender ? `<p class="text-sm text-ink">${shownName(o.liftFender)}</p>` : ''}
             </div>
             <button type="button" onclick="toggleTempoOption('lift')" class="btn ${on ? 'btn-outline' : 'btn-primary'}" aria-pressed="${on}">${on ? 'Remove the lift' : 'Upgrade to lift'}</button>
         </div>`;
