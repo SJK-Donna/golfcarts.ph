@@ -32,3 +32,6 @@ supabase/private/
 
 # Full-size originals of the custom carts strip (about 150 MB); the site uses the web copies in image/custom-carts
 image/carousel/
+
+# The team's audit documents (2026-11-30): kept out of the published site
+Audit/

@@ -320,6 +320,8 @@ const MASKS = {
     'lifestyle-4-2-elite': {
         // (and the paint in deep shadow, darker still but as green: checked at full size on a white body)
         body: { any: [{ hue: [158, 22], sat: [0.12, 1], light: [0.03, 0.92] }, { hue: [158, 30], sat: [0.25, 1], light: [0.008, 0.03] }], close: 4, minArea: 600, fillHoles: 300, polys: L42_BODY },
+        // Its roof (2026-11-30: the Elite comes in a black or beige canopy, the website audit), not the speaker bar under it
+        canopy: { sat: [0, 0.3], light: [0.04, 0.65], close: 2, minArea: 2000, polys: [[[110, 205], [150, 180], [330, 140], [600, 110], [800, 100], [1000, 112], [1210, 145], [1212, 165], [1150, 170], [830, 178], [800, 200], [600, 215], [400, 228], [250, 232], [110, 225]]] },
         // Its seats (checked at full size): the Signature photo's larger Tsunami seats, less the backdrop where those have
         // headrests and the two rear roof posts in front of the seat backs (the difference from the Essential photo also
         // caught the posts and frame, and missed the black side bolsters). The Signature map is read from disk, so after a

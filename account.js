@@ -768,6 +768,15 @@ const pageTextIsPhoto = el => el.tagName === 'IMG' || el.hasAttribute('data-page
 // photo's names and seats, and a form's send button (the rest of a form stays out)
 const PAGE_TEXT_EXTRA = '.lineup-name, .lineup-seats, form button[type="submit"]';
 const PAGE_TEXT_SKIP_EXTRA = PAGE_TEXT_SKIP.replace(', form', '');
+// Every other text too (2026-11-30, the user's choice: "all the text in this page"): the small labels inside cards,
+// chips and buttons (an option card's name and note, a build card's name and tagline, the colour chips). Keyed by
+// their text as shipped ("t:<text>"), not their place, so an edit holds when the builder redraws or reorders its
+// options; the same label in one section (every card's "Add to build") changes together
+const PAGE_TEXT_LEAF = 'span, em, strong, small, b, i, label, summary, legend, th, td, caption';
+// (a label whose insides are only styled words, like "Scratch <em>Golfer</em>", is one text: edited, it becomes plain)
+const PAGE_TEXT_INLINE = 'em, strong, small, b, i, br'; // (not span: a span holding spans is separate labels, like an option card's name and note)
+const pageTextLeaf = el => ![...el.querySelectorAll('*')].some(x => !x.matches(PAGE_TEXT_INLINE)) && pageTextNorm(el.dataset.txtOrig || el.textContent).length > 1;
+const PAGE_TEXT_MIXED = 'p, li, dt, dd, h1, h2, h3, h4';
 // Deleting (2026-11-17): a text or button, its container, or its whole section is hidden from visitors (shown
 // faded while editing, so it can be restored). The entry's `del`: 'self', 'box' or 'section'
 const PAGE_TEXT_DELETE = { self: 'This text', box: 'Its container', section: 'The whole section' };
@@ -814,6 +823,11 @@ function pageTextTargets() {
         [...section.querySelectorAll(PAGE_TEXT_EXTRA)]
             .filter(el => !el.closest(PAGE_TEXT_SKIP_EXTRA) && !el.querySelector('img, svg, input, select, textarea') && pageTextNorm(el.dataset.txtOrig || el.textContent))
             .forEach((el, i) => out.push({ el, key: `${name}/x${i}` }));
+        const taken = out.map(o => o.el);
+        [...section.querySelectorAll(PAGE_TEXT_LEAF + ', ' + PAGE_TEXT_MIXED)]
+            .filter(el => !el.closest(PAGE_TEXT_SKIP) && !el.closest('svg, .page-text-ui') && pageTextLeaf(el) && !taken.some(t => t === el || t.contains(el) || el.contains(t)))
+            .filter((el, i, all) => !all.some(o => o !== el && o.contains(el))) // a label and the styled words in it: the label
+            .forEach(el => out.push({ el, key: `${name}/t:${pageTextNorm(el.dataset.txtOrig || el.textContent)}${el.dataset.txtScope ? '@' + el.dataset.txtScope : ''}` }));
         if (currentPage !== 'home') return;
         const first = new Map();
         [...section.querySelectorAll('img')].forEach((el, i) => {
@@ -833,6 +847,11 @@ function pageTextTargets() {
     [...root.querySelectorAll(PAGE_TEXT_TAGS)]
         .filter(el => !el.closest('section') && !el.closest('.page-text-ui, .pb-section') && !el.querySelector(PAGE_TEXT_INNER) && pageTextNorm(el.dataset.txtOrig || el.textContent))
         .forEach((el, i) => out.push({ el, key: `page/${i}` }));
+    const takenPage = out.map(o => o.el);
+    [...root.querySelectorAll(PAGE_TEXT_LEAF + ', ' + PAGE_TEXT_MIXED)]
+        .filter(el => !el.closest('section, form, svg, .page-text-ui, .pb-section') && pageTextLeaf(el) && !takenPage.some(t => t === el || t.contains(el) || el.contains(t)))
+        .filter((el, i, all) => !all.some(o => o !== el && o.contains(el)))
+        .forEach(el => out.push({ el, key: `page/t:${pageTextNorm(el.dataset.txtOrig || el.textContent)}` }));
     // The header and footer, site-wide: links and buttons with text only (not the icon buttons), and the footer's text
     SITE_TEXT_ROOTS.forEach(([name, sel]) => {
         const box = document.querySelector(sel);
@@ -989,6 +1008,15 @@ function applyPageText() {
     renderPageTextButton();
     renderPageTextBar();
     renderPageTextTools();
+}
+
+// After a part of the page redraws itself (the builder's options, the colour chips, the build panel), its new texts get
+// their edits again; several redraws in a row are put together
+let pageTextRedraw = 0;
+function pageTextRedrawn() {
+    if (PAGE_TEXT_OFF.includes(currentPage)) return;
+    clearTimeout(pageTextRedraw);
+    pageTextRedraw = setTimeout(applyPageText, 30);
 }
 
 let pageTextResize = 0;

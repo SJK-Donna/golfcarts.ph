@@ -278,8 +278,9 @@ const PRODUCTS_DATA = [
         battery: '72V 200Ah High-Output Lithium',
         chargingTime: '4.5 Hours',
         powertrain: '7.5 kW Silent AC Motor',
-        image: 'image/Products/Villager 8.png',
-        gallery: ['image/Products/Villager 8.png'],
+        // (a photo of the real cart first, the render after it: the website audit, 2026-11-30)
+        image: 'image/Products/Villager 8 photo.jpg',
+        gallery: ['image/Products/Villager 8 photo.jpg', 'image/Products/Villager 8.png'],
         features: ['Full Panoramic Length Overhead Canopy Roof', 'Heavy Load-Bearing Suspension Dampers', 'Individual Row USB Fast Charging Outlets', 'Rear Cargo Convertible Seat Deck'],
         specs: { 'Motor Type': '7.5 kW AC Motor', 'Controller': 'Curtis 450A Controller', 'Chassis': 'Reinforced Steel Frame', 'Brakes': '4-Wheel Hydraulic Disc Brakes' }
     },
@@ -299,8 +300,9 @@ const PRODUCTS_DATA = [
         speed: '27.3 km/h max',
         battery: 'Eight (8) 6-volt Flooded Lead Acid',
         powertrain: '3.7 HP',
-        image: 'image/Products/Transporter 4.png',
-        gallery: ['image/Products/Transporter 4.png'],
+        // (with its canopy top fitted, first: the website audit, 2026-11-30)
+        image: 'image/Products/Transporter 4 canopy.jpg',
+        gallery: ['image/Products/Transporter 4 canopy.jpg', 'image/Products/Transporter 4.png'],
         features: ['Forward-Facing Passenger Seating', 'Rear Cargo Space for Luggage', 'Heavy Duty Tow Hitch Receiver Included', 'Waterproof Heavy Rubberized Cabin Floor'],
         // Club Car spec sheet, shown in full under Specifications (SPEC_SHEETS)
         specSheet: 'transporter-4'
@@ -1038,7 +1040,7 @@ const lightKitsText = options => {
     const kits = options.filter(o => !/^no headlight/i.test(o));
     if (/^no headlight/i.test(options[0])) return `No headlights (${kits.length} LED kits to add)`;
     const none = kits.length < options.length ? ', or no headlight' : '';
-    return kits.length === 1 ? kits[0] + none : `GC LED lights (${kits.length} kits to choose from${none})`;
+    return kits.length === 1 ? shownName(kits[0]) + none : `GC LED lights (${kits.length} kits to choose from${none})`;
 };
 
 function tempoLevelIncludesLegacy(line, i, layout = '2') {
@@ -1217,6 +1219,24 @@ const TEMPO_EXTRA_BODY_HEX = {
     'Chameleon (3 colors) White': 'linear-gradient(135deg, #F5F5F2, #C9CCD1, #E3D5C3)'
 };
 
+// Photos of the premium GC custom paints on a hood (the website audit, 2026-11-30): a flat swatch can't show a
+// holographic or colour-shifting finish, so the swatch is the photo, and the photo shows larger once picked
+const PAINT_PHOTOS = {
+    '3D Paint': 'image/Paints/3d-paint.jpg',
+    'Chameleon (7 colors) Black Red': 'image/Paints/chameleon-7-black-red.jpg',
+    'Chameleon (7 colors) Violet Blue': 'image/Paints/chameleon-7-violet-blue.jpg',
+    'Chameleon (7 colors) Green Blue': 'image/Paints/chameleon-7-green-blue.jpg',
+    'Chameleon (3 colors) White': 'image/Paints/chameleon-3-white.jpg'
+};
+// The swatch's background: the paint's photo when it has one, else its colour
+const swatchBackground = c => PAINT_PHOTOS[c.name] ? `center / cover url("${PAINT_PHOTOS[c.name]}")` : c.hex;
+
+// The picked paint's photo under the swatches, or nothing
+function paintPhotoHtml(name) {
+    const src = PAINT_PHOTOS[name];
+    return src ? `<figure class="paint-photo"><img src="${src}" alt="${attrText(name)} paint on a Tempo hood" loading="lazy"><figcaption class="text-xs text-mute">${attrText(name)}, on a Tempo hood</figcaption></figure>` : '';
+}
+
 // The document's seat names, matched to the seat photos and swatches the site already has
 const SEAT_ALIASES = {
     'Classic Premium Seat Camello': 'Premium Camello (Special Promo)',
@@ -1319,8 +1339,8 @@ function getProductBuildSet(product) {
         let groups = [];
         try { groups = getTempoOptionGroups(product, i); } catch (e) { return b; }
         const lights = groups.find(g => g.id === 'lighting');
-        const lightText = !lights ? null : lights.type === 'fixed' ? lights.value
-            : `${lights.bundleDefault || lights.options[0]}${lights.options.length > 1 ? `, or ${lights.options.length - 1} other light kit${lights.options.length > 2 ? 's' : ''}` : ''}`;
+        const lightText = !lights ? null : lights.type === 'fixed' ? shownName(lights.value)
+            : `${shownName(lights.bundleDefault || lights.options[0])}${lights.options.length > 1 ? `, or ${lights.options.length - 1} other light kit${lights.options.length > 2 ? 's' : ''}` : ''}`;
         const includes = b.includes.map(line => {
             if (/body colors?, \d+ seat colors?/.test(line)) return `${getProductBodyColors(product, i).length} body colors, ${tempoSeatNames(product, i).length} seat colors`;
             if (lightText && /light/i.test(line) && !/^No headlights$/.test(line)) return lightText;
@@ -1813,11 +1833,13 @@ const VEHICLE_MODELS = {
     'l-tempo-4':     { name: 'Tempo 4', label: '4 Seater',             image: 'image/Products/builds/lifestyle-4-essential.jpg',             slug: 'lifestyle-tempo-4', finderImage: 'image/Products/builds/finder-lifestyle-4.jpg' },
     'l-tempo-4-2':   { name: 'Tempo 4+2', label: '4+2 Seater',           image: 'image/Products/4 plus2 Lifted.png',         slug: 'lifestyle-tempo-4-2', finderImage: 'image/Products/builds/finder-lifestyle-4-2.jpg' },
     'villager-6':    { name: 'Villager 6',          image: 'image/Products/Villager 6.png',             slug: 'villager-6' },
-    'villager-8':    { name: 'Villager 8',          image: 'image/Products/Villager 8.png',             slug: 'villager-8' },
-    'transporter-4': { name: 'Transporter 4',       image: 'image/Products/Transporter 4.png',          slug: 'transporter-400' },
-    'transporter-6': { name: 'Transporter 6',       image: null,                                        slug: null },
+    'villager-8':    { name: 'Villager 8',          image: 'image/Products/Villager 8 photo.jpg',       slug: 'villager-8' },
+    'transporter-4': { name: 'Transporter 4',       image: 'image/Products/Transporter 4 canopy.jpg',   slug: 'transporter-400' },
+    'transporter-6': { name: 'Transporter 6',       image: 'image/Products/Transporter 6 canopy.jpg',   slug: null },
     'minibus-14':    { name: 'Minibus 14',          image: 'image/Products/gc-minibus.jpg',             slug: 'minibus-14' },
-    'minibus-21':    { name: 'Minibus 21',          image: null,                                        slug: null },
+    // (the 21- and 23-seaters, 2026-12-01, the user's choice; both show the one minibus photo there is, the website audit's)
+    'minibus-21':    { name: 'Minibus 21',          image: 'image/Products/Minibus 23 front.jpg',       slug: null },
+    'minibus-23':    { name: 'Minibus 23',          image: 'image/Products/Minibus 23 front.jpg',       slug: null },
     'ca300':         { name: 'Carryall 300',        image: 'image/Products/CA300.png',                  slug: 'carryall-300' },
     'ca500':         { name: 'Carryall 500',        image: 'image/Products/CA500.png',                  slug: 'carryall-500' },
     'ca700':         { name: 'Carryall 700',        image: 'image/Products/CA700.png',                  slug: null },
@@ -1895,7 +1917,7 @@ const NAV_SEGMENTS = [
                 id: 'guest-transportation',
                 label: 'Guest Transportation',
                 enquiry: 'Tell us your passenger demand, route, terrain, luggage needs and operating hours. We will recommend a suitable transport setup.',
-                groups: [{ label: 'Guest Transportation', items: ['villager-6', 'villager-8', 'transporter-4', 'transporter-6', 'minibus-14', 'minibus-21'] }]
+                groups: [{ label: 'Guest Transportation', items: ['villager-6', 'villager-8', 'transporter-4', 'transporter-6', 'minibus-14', 'minibus-21', 'minibus-23'] }]
             },
             {
                 id: 'utility-operations',
@@ -1977,7 +1999,7 @@ function buildYourCart() {
 // each sized by its real height, on a 5.17 : 1 stage (.lineup-range). left, width and height are percentages of the
 // stage; the photos keep their shape and stand on their slot's bottom edge
 const HOME_LINEUP = [
-    { name: 'Minibus', seats: '14 and 21 seats', image: 'image/lineup/minibus.png', slug: 'minibus-14', left: 0.5, width: 25.3, height: 85 },
+    { name: 'Minibus', seats: '14, 21 and 23 seats', image: 'image/lineup/minibus.png', slug: 'minibus-14', left: 0.5, width: 25.3, height: 85 },
     { name: 'Villager', seats: '6 to 8 seats', image: 'image/lineup/villager.png', slug: 'villager-8', left: 26.8, width: 20.8, height: 71 },
     { name: 'Transporter', seats: '4 seats with cargo bed and 6 seats ', image: 'image/lineup/transporter-roof.png', slug: 'transporter-400', left: 48.6, width: 18.6, height: 67 },
     { name: 'Carryall', seats: '2 seats and a cargo bed', image: 'image/lineup/carryall.png', slug: 'carryall-500', left: 68.2, width: 17.9, height: 67 },
@@ -3700,7 +3722,7 @@ function renderHomeRange() {
         <section class="rise home-section" aria-labelledby="home-range-title">
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-6 lg:mb-8">
-                    <h2 id="home-range-title" class="type-xl text-ink max-w-[13ch]">From two seats to fourteen.</h2>
+                    <h2 id="home-range-title" class="type-xl text-ink max-w-[13ch]">Available from two to 23 seats.</h2>
                     <a href="${routeHref('products')}" data-route="products" class="link self-start md:self-auto">See every cart</a>
                 </div>
                 <ul class="lineup lineup-range" aria-label="Model families">
@@ -4094,7 +4116,8 @@ const MIRROR_TEXT = 'Side mirrors, side mirrors with turn signal, 5 panel mirror
 // [label, [Golf, Scratch, Pro]]: a cell is [photo, text] (photo may be null), or null where the build has none
 const HOME_COMPARE_ROWS = [
     ['Lighting', [null,
-        [OPT('light-gc-apex'), 'Choice of: no headlight, GC Apex Tempo LED headlights & tail lights, GC Tempo LED headlights, or GC Tempo LED headlights & tail lights'],
+        // (the Tempo light kit's photo, not the Apex's, and the names without "Tempo": the website audit, 2026-11-30)
+        [OPT('light-gc-tempo-full-fitted'), 'Choice of: GC LED headlights and taillights, GC LED headlights, GC Apex LED headlights and taillights, or no headlight'],
         [OPT('light-cc-deluxe'), 'Club Car Tempo Deluxe Light Kit, or no headlight']]],
     ['Colors', 'colors'],
     ['Canopy', [[null, '2 Pass Canopy: white or beige'], [null, '2 Pass Canopy: white, beige or black'], [null, '2 Pass Canopy: white, beige or black']]],
@@ -5333,7 +5356,9 @@ const SEAT_PHOTOS = {
     'Tsunami Silver Blue & Black': ['tsunami-blue-front', 'tsunami-blue-rear'],
     'GC White with Arm Rest': ['gc-white-front', 'gc-white-rear'],
     'GC Beige with Arm Rest': ['gc-brown-rear'],
-    'GC Dark Brown with Arm Rest': ['gc-dark-brown-rear']
+    'GC Dark Brown with Arm Rest': ['gc-dark-brown-rear'],
+    // (the black seat cushion photo from the website audit, 2026-11-30)
+    'GC Black Premium Seat': ['gc-black']
 };
 
 function getSeatPhotos(seatGroups, option) {
@@ -5344,8 +5369,9 @@ function getSeatPhotos(seatGroups, option) {
 const COLOR_FAMILIES = {
     tempo: {
         body: [
+            // (Cashmere: the cream measured on the sales team's Cashmere photos, not the tan it was, the website audit 2026-11-30)
             { tier: 'Standard Club Car Colors', colors: [
-                { name: 'White', hex: '#F5F5F2' }, { name: 'Black', hex: '#1C1D1F' }, { name: 'Cashmere', hex: '#CDBA96' },
+                { name: 'White', hex: '#F5F5F2' }, { name: 'Black', hex: '#1C1D1F' }, { name: 'Cashmere', hex: '#E3DACA' },
                 { name: 'Sangria', hex: '#8E1B22' }, { name: 'Sapphire', hex: '#1E3A78' }, { name: 'Green', hex: '#0F5A45' },
                 { name: 'Platinum Grey', hex: '#8F9396' }
             ] },
@@ -5371,7 +5397,7 @@ const COLOR_FAMILIES = {
     reman: {
         body: [
             { tier: 'Remanufactured Colors', colors: [
-                { name: 'Cashmere', hex: '#CDBA96' }, { name: 'Black', hex: '#1C1D1F' }, { name: 'Cayenne', hex: '#A4402A' }
+                { name: 'Cashmere', hex: '#E3DACA' }, { name: 'Black', hex: '#1C1D1F' }, { name: 'Cayenne', hex: '#A4402A' }
             ] },
             { tier: 'Premium GC Custom Paint', colors: [
                 { name: '3D Paint', hex: 'linear-gradient(135deg, #C9CCD1, #5E6670, #E8EAEC)' },
@@ -5560,9 +5586,13 @@ function tempoCanopyOwn(product, i) {
     const code = tempoMatrix(product).canopy[tempoLayoutRow(product)][i];
     // Golfer 2+2 Golf and Scratch (2026-11-26): the document's names (the 80" GC Canopy; Scratch also the Onward 4-pass
     // in black, white or beige), not the Bundles'
+    // (the Golfer 2+2 Scratch: Black, White and Beige only, without the 80" GC Canopy: the website audit, 2026-11-30)
+    if (product.layout === '2+2' && i === 1 && product.version === 'golfer') return code.filter(n => !/^80"/.test(n));
     if (product.layout === '2+2' && i <= 1) return code;
     // Golfer 4 (2026-11-26): the document's 88" Canopy Black on every build, not the Bundles' "Canopy Set"
     // (the Lifestyle 4+2 too: it has the 4-seater canopy, 2026-11-26)
+    // (the Lifestyle 4+2 Elite in black or beige: the website audit, 2026-11-30)
+    if (product.version === 'lifestyle' && product.layout === '4+2' && i === 2) return [...code, '88" Canopy Beige'];
     if (tempoLayoutRow(product) === '4') return code;
     const names = catalogNames(product, i, 'canopy', code) || code;
     // Versions.docx (2026-11-26): Golf's 2-seater canopy is white or beige; a 2+2 takes 2+2 canopies, not 2-seater ones
@@ -5989,12 +6019,13 @@ function updateDetailBuildSummary() {
         ? (getProductBodyColors(product).find(c => c.name === detailBuild.body) || {}).hex
         : null;
     const pill = (label, value, hex) => value ? `
-        <span class="build-chip"><span class="detail-trim-dot" style="background:${hex}"></span><span class="text-ink-2">${label}</span> <span class="text-ink font-medium">${value}</span></span>` : '';
+        <span class="build-chip"><span class="detail-trim-dot" style="background:${hex}"></span><span class="text-ink-2">${label}</span> <span class="text-ink font-medium">${shownName(value)}</span></span>` : '';
     summary.innerHTML = pill('Body', detailBuild.body, bodyHex)
         + pill('Seat', detailBuild.seat, getTrimHex('seat', detailBuild.seat))
         + pill('Canopy', detailBuild.canopy, getTrimHex('canopy', detailBuild.canopy));
     updateDetailPreview();
     updateBuildPanel();
+    if (typeof pageTextRedrawn === 'function') pageTextRedrawn();
 }
 
 // MAGNIFIER on the color preview: a round lens that follows the mouse over the photo, showing it COLOR_LENS_ZOOM
@@ -6343,7 +6374,7 @@ function selectDetailTrim(type, value, fromVisitor) {
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
     const label = document.getElementById(`detail-${type}-name`);
-    if (label) label.textContent = value;
+    if (label) label.textContent = shownName(value);
     if (type === 'seat') updateSeatPhoto(value);
     if (type === 'seat' && detailBuild.options && detailBuild.options.flipSeat) {
         const product = currentDetailProduct();
@@ -6382,7 +6413,7 @@ function isMeaningful(value) {
 // Groups the flat product fields into BYD-style specification tables
 // Club Car spec sheets from the sales team, copied as written (a model's specSheet names its sheet; the Golfer
 // and Lifestyle versions of a cart share one)
-const SPEC_POWER_TEMPO = [['Engine', 'Battery Powered'], ['Horsepower', '3.3 HP'], ['Battery', 'Six (6) 8-volt, single-point watering'], ['Charger', '48 VDC, 13.5-amp DC high frequency'], ['Speed Range', 'Varies; 15 mph max. (24.1 kph)']];
+const SPEC_POWER_TEMPO = [['Power Source', 'Battery Powered'], ['Horsepower', '3.3 HP'], ['Battery', 'Six (6) 8-volt, single-point watering'], ['Charger', '48 VDC, 13.5-amp DC high frequency'], ['Speed Range', 'Varies; 15 mph max. (24.1 kph)']];
 const SPEC_BRAKES_TEMPO = [['Brakes', 'Self-Adjusting Rear Wheel Mechanical drum'], ['Park Brake', 'Foot Operated, Multi Lock']];
 const SPEC_SHEETS = {
     'tempo-base': [
@@ -6415,7 +6446,7 @@ const SPEC_SHEETS = {
     ],
     // The sheet leaves Tires blank
     'transporter-4': [
-        { title: 'Power', rows: [['Engine', '48 VDC'], ['Horsepower', '3.7 HP'], ['Battery', 'Eight (8) 6-volt Flooded Lead Acid'], ['Charger', 'DELTAQ Quip (1kw high frequency)'], ['Speed Range', 'Varies; 17 mph max. (27.3 kph)']] },
+        { title: 'Power', rows: [['Power Source', '48 VDC'], ['Horsepower', '3.7 HP'], ['Battery', 'Eight (8) 6-volt Flooded Lead Acid'], ['Charger', 'DELTAQ Quip (1kw high frequency)'], ['Speed Range', 'Varies; 17 mph max. (27.3 kph)']] },
         { title: 'Steering', rows: [['Steering', 'Self-adjusting rack and pinion'], ['Suspension', 'Independent Leaf Spring with Hydraulics'], ['Turn Radius', '5303.5 mm'], ['Clearance', '142mm']] },
         { title: 'Brakes', rows: [['Brakes', '4 Wheel Mechanical drum'], ['Park Brake', 'Foot Operated, Multi Lock']] },
         { title: 'Body and Tires', rows: [['Body Finish', 'Armorflex']] },
@@ -6436,7 +6467,8 @@ function getDetailSpecGroups(product) {
     }
     // A model's own copy of its spec sheet, when it was edited in the admin
     const sheet = product.specGroups || SPEC_SHEETS[product.specSheet];
-    if (sheet) return [...sheet, { title: 'Capacity', rows: [['Seating', product.seating]] }];
+    // ("Engine" is shown as "Power Source", also on a sheet edited in the admin before: the website audit, 2026-11-30)
+    if (sheet) return [...sheet.map(g => ({ ...g, rows: g.rows.map(([k, v]) => [k === 'Engine' ? 'Power Source' : k, v]) })), { title: 'Capacity', rows: [['Seating', product.seating]] }];
     const groups = [
         { title: 'Performance', rows: [['Range', product.range], ['Top Speed', product.speed], ['Powertrain', product.powertrain]] },
         { title: 'Battery & Charging', rows: [['Battery', product.battery], ['Charging Time', product.chargingTime]] },
@@ -6461,6 +6493,8 @@ function selectDetailColor(index, fromVisitor) {
     });
     const label = document.getElementById('detail-color-name');
     if (label) label.textContent = color.name;
+    const paint = document.getElementById('detail-paint-photo');
+    if (paint) paint.innerHTML = paintPhotoHtml(color.name);
     const quoteBtn = document.getElementById('detail-color-quote');
     if (quoteBtn) quoteBtn.dataset.color = color.name;
     // Show the real photo for this color when we have one. Carts with a live preview are then repainted by
@@ -6597,7 +6631,7 @@ function buildIncludedItems(product, i, o) {
         // The wheels by their full name, not the Bundles' code ("8in", 2026-11-27)
         if (g.id === 'wheels') return [g.title, wheelLabel(describeTempoChoice(product, i, g, o)).replace('rims with cover', 'rims with wheel cover')];
         return [g.title, describeTempoChoice(product, i, g, o)];
-    }).filter(([, v]) => v);
+    }).filter(([, v]) => v).map(([t, v]) => [t, shownName(v)]);
 }
 
 // Included as the build stands: fixed items, included choices, and the wheels while on a standard (not upgrade) wheel
@@ -6655,7 +6689,7 @@ function renderBuildPanel(product) {
     const row = (label, value, hex) => `
         <div class="build-panel-row">
             <dt>${label}</dt>
-            <dd>${hex ? `<span class="detail-trim-dot" style="background:${hex}"></span>` : ''}<span>${value}</span></dd>
+            <dd>${hex ? `<span class="detail-trim-dot" style="background:${hex}"></span>` : ''}<span>${shownName(value)}</span></dd>
         </div>`;
     return `
         <div class="build-panel-head">
@@ -7066,6 +7100,7 @@ function refreshTempoOptions() {
         document.querySelectorAll('.build-package-check').forEach(c => { c.checked = on && c.dataset.build === detailBuild.level; });
     }
     updateBuildSummaryLine();
+    if (typeof pageTextRedrawn === 'function') pageTextRedrawn(); // its new texts get their page edits again (2026-11-30)
 }
 
 // Photos for the equipment cards (image/Options), from the sales team's Drive library ("Step 3 Power,
@@ -7196,6 +7231,15 @@ const OPTION_PHOTOS = {
 };
 
 // A photo for an option (by option name, or by the group's id for single-item groups such as the ball washer)
+// An option's name as the page shows it (the website audit, 2026-11-30): the GC light kits without "Tempo" ("GC LED
+// Headlights and Taillights"), and the 4-seater and Onward canopies by their colour alone ("Black"). The quotation keeps
+// the full names it prices by
+function shownName(name) {
+    return String(name == null ? '' : name)
+        .replace(/^GC (Apex )?Tempo LED /, 'GC $1LED ').replace(/Headlights & Tail Lights/, 'Headlights and Taillights')
+        .replace(/^(?:88" Canopy|4 Pass Onward Canopy) (Black|White|Beige)$/, '$1');
+}
+
 function optionPhoto(key) {
     const file = OPTION_PHOTOS[key] || OPTION_PHOTOS[BUNDLE_VISUAL.option[key]];
     return file ? `image/Options/${file}.jpg` : null;
@@ -7486,7 +7530,7 @@ function renderTempoGroup(g, o, nested, cell = false, forceOpen = false) {
             const active = !g.locked && (multi ? (o[g.id] || []).includes(opt) : o[g.id] === opt);
             const locked = g.locked || ruleLock || (g.upgradeFrom && k >= g.upgradeFrom && !o.wheelUpgrade);
             cards.push(optionCard({
-                key: `${g.id}:${k}`, label: (g.labels && g.labels[opt]) || opt, photo: optionPhoto(opt) || (g.options.length === 1 ? optionPhoto(g.id) : null), active,
+                key: `${g.id}:${k}`, label: shownName((g.labels && g.labels[opt]) || opt), photo: optionPhoto(opt) || (g.options.length === 1 ? optionPhoto(g.id) : null), active,
                 onclick: multi ? `toggleTempoOption('${g.id}', ${k})` : `pickTempoOption('${g.id}', ${k})`,
                 kind: multi ? 'check' : 'radio',
                 note: g.locked ? 'Needs the lift kit' : ruleLock || (locked ? 'Upgrade' : '') || (lifestyleBuild() ? '' : OPTION_NOTES[opt]) || '',
@@ -7630,7 +7674,7 @@ function renderTempoOptions(product) {
         sub('More for this build', part('accessories').map(withSubs).join(''))
     ].join('');
     return `
-        <p class="text-sm text-ink-2">Showing the <span class="text-ink font-medium">${buildTitleHtml(product, level)}</span> build. <button type="button" onclick="scrollToDetailSection('build')" class="link">Change build</button></p>
+        <p class="text-sm text-ink-2"><span>Showing the</span> <span class="text-ink font-medium">${buildTitleHtml(product, level)}</span> <span>build.</span> <button type="button" onclick="scrollToDetailSection('build')" class="link">Change build</button></p>
         ${section('Included with your build', includedBody)}
         <div class="opt-section">${renderLiftUpgrade(groups, subs, o)}${liftParts}</div>
         ${section('Upgrades', renderTempoSection(upgrades, subs, o))}
@@ -7990,13 +8034,14 @@ function renderDetailColorPickers(product) {
         <div class="space-y-5">
             ${bodyColors.length ? `
                 <p class="text-lg text-ink">Body color: <span id="detail-color-name" class="font-semibold">${detailBuild.body || ''}</span></p>
+                <div id="detail-paint-photo">${paintPhotoHtml(detailBuild.body)}</div>
                 ${groups.map(group => `
                     <div class="space-y-3">
                         <p class="text-sm text-mute">${group.tier}</p>
                         <div class="flex flex-wrap gap-3" role="radiogroup" aria-label="${group.tier}">
                             ${group.colors.map(c => {
                                 const i = idx++;
-                                return `<button type="button" role="radio" aria-checked="${i === activeIdx}" onclick="selectDetailColor(${i}, true)" data-tip="${attrText(c.name)}" aria-label="${attrText(c.name)}" class="detail-swatch ${i === activeIdx ? 'detail-swatch-active' : ''}" style="background:${c.hex}"></button>`;
+                                return `<button type="button" role="radio" aria-checked="${i === activeIdx}" onclick="selectDetailColor(${i}, true)" data-tip="${attrText(c.name)}" aria-label="${attrText(c.name)}" class="detail-swatch ${i === activeIdx ? 'detail-swatch-active' : ''}" style="background:${swatchBackground(c)}"></button>`;
                             }).join('')}
                         </div>
                     </div>
@@ -8013,7 +8058,7 @@ function renderDetailColorPickers(product) {
             { type: 'canopy', title: 'Canopy', groups: canopyOptions.length ? [{ tier: null, options: canopyOptions }] : [] }
         ].filter(t => t.groups.length).map(t => `
             <div class="space-y-4 border-t border-line pt-8">
-                <p class="text-lg text-ink">${t.title}: <span id="detail-${t.type}-name" class="font-semibold">${detailBuild[t.type] || 'Standard'}</span></p>
+                <p class="text-lg text-ink">${t.title}: <span id="detail-${t.type}-name" class="font-semibold">${shownName(detailBuild[t.type]) || 'Standard'}</span></p>
                 ${t.groups.map(group => `
                     <div class="space-y-3">
                         ${group.tier && t.groups.length > 1 ? `<p class="text-sm text-mute">${group.tier}</p>` : ''}
@@ -8021,7 +8066,7 @@ function renderDetailColorPickers(product) {
                             ${group.options.map(opt => {
                                 const active = detailBuild[t.type] === opt;
                                 return `
-                                <button type="button" onclick="selectDetailTrim(this.dataset.type, this.dataset.value, true)" data-type="${t.type}" data-value="${attrText(opt)}" aria-pressed="${active}" aria-label="${attrText(opt)}" data-tip="${attrText(opt)}" class="detail-trim trim-swatch ${active ? 'detail-trim-active' : ''}" style="background:${getTrimHex(t.type, opt) || '#D6D6CE'}"></button>`;
+                                <button type="button" onclick="selectDetailTrim(this.dataset.type, this.dataset.value, true)" data-type="${t.type}" data-value="${attrText(opt)}" aria-pressed="${active}" aria-label="${attrText(shownName(opt))}" data-tip="${attrText(shownName(opt))}" class="detail-trim trim-swatch ${active ? 'detail-trim-active' : ''}" style="background:${getTrimHex(t.type, opt) || '#D6D6CE'}"></button>`;
                             }).join('')}
                         </div>
                     </div>
