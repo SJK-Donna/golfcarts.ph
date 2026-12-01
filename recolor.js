@@ -1029,3 +1029,8 @@ COLOR_PREVIEW['lifestyle-tempo-2-2:signature'].classicSeatPhoto = 'lifestyle-tem
 COLOR_PREVIEW['golfer-tempo-4:scratch'].classicSeatFrom = 'golfer-tempo-4:pro';
 COLOR_PREVIEW['lifestyle-tempo-4:signature'].classicSeatFrom = 'golfer-tempo-4:pro';
 COLOR_PREVIEW['lifestyle-tempo-4-2:signature'].classicSeatFrom = 'lifestyle-tempo-4-2:elite';
+// A one-colour seat on the Lifestyle 4 Signature shows on its folder's plain-seat photo whole (2026-12-01, the user's
+// check): copied onto the Tsunami photo, whose seats sit higher, it brought the cream body's lip under them along
+COLOR_PREVIEW['lifestyle-tempo-4:signature'].plainSeatPhoto = 'lifestyle-tempo-4:signature-plain';
+// (and the Lifestyle 4+2 Signature: copied in, its Tsunami headrests stayed dark above the plain seats)
+COLOR_PREVIEW['lifestyle-tempo-4-2:signature'].plainSeatPhoto = 'lifestyle-tempo-4-2:signature-plain';

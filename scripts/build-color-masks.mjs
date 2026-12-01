@@ -36,6 +36,11 @@ const G4_HANDLES = [
     [[267, 577], [280, 567], [300, 570], [315, 585], [340, 620], [365, 660], [372, 680], [362, 688], [345, 680], [325, 660], [305, 650], [290, 640], [275, 625], [267, 600]],
     [[505, 585], [520, 575], [540, 577], [560, 597], [590, 635], [620, 675], [630, 700], [620, 710], [600, 700], [580, 680], [560, 670], [540, 660], [520, 645], [507, 620]]
 ];
+// The Lifestyle 4 Signature plain-seat photo (cream): the cream paint the carried-over map misses (2026-12-01, the
+// user's check): the rear fender's top, the box's lower left curve and its right end by the windshield post
+// and its black charge port cap on the box, which stays black
+const L4P_PORT = [[[869, 760], [866, 767], [861, 773], [853, 775], [845, 773], [840, 767], [838, 760], [840, 752], [845, 746], [853, 744], [861, 746], [866, 752]]];
+const L4P_CREAM = { anywhere: true, sat: [0, 0.4], light: [0.42, 0.97], polys: [[[195, 615], [300, 612], [335, 640], [300, 660], [195, 660]], [[548, 775], [592, 775], [592, 860], [548, 860]], [[840, 722], [905, 722], [905, 780], [840, 780]]] };
 // Lifestyle 4 (the Essential, Signature and Elite photos, one camera): the seats' outline, and what is cut out of it
 // (the grab handles and the windshield post in front of the seats)
 const L4_SEATS = [
@@ -100,9 +105,10 @@ const G22P_PANEL = { anywhere: true, sat: [0, 0.3], light: [0.25, 0.92], polys: 
 const G22P_CREASE = { anywhere: true, sat: [0, 0.3], light: [0.08, 0.92], polys: [[[450, 711], [517, 726], [515, 736], [452, 735]]] };
 // Their roof, all of it (2026-12-01, the user's check: a white canopy left the front lip, the rear lip and the underside
 // black; the old Pro map only had the top's middle): any grey to black inside the outline, less the three posts
-const G22P_ROOF = { anywhere: true, sat: [0, 0.3], light: [0, 0.62], polys: [[[262, 243], [295, 212], [415, 173], [555, 136], [695, 102], [843, 86],
+// (and its light highlights, to 0.85: the front lip's top stayed grey, 2026-12-01)
+const G22P_ROOF = { anywhere: true, sat: [0, 0.3], light: [0, 0.85], polys: [[[262, 243], [295, 212], [415, 173], [555, 136], [695, 102], [843, 86],
     [1000, 100], [1120, 130], [1198, 158], [1200, 184], [1100, 205], [950, 212], [820, 215], [760, 255], [661, 282], [480, 268], [288, 253]]] };
-const G22P_POSTS = [[[760, 140], [802, 140], [834, 320], [792, 320]], [[425, 266], [462, 266], [462, 330], [425, 330]], [[1118, 178], [1166, 178], [1166, 330], [1118, 330]]];
+const G22P_POSTS = [[[760, 140], [802, 140], [834, 320], [792, 320]], [[425, 266], [462, 266], [462, 330], [425, 330]], [[1118, 191], [1166, 191], [1166, 330], [1118, 330]]];
 const G22P_CUT = [[[330, 682], [356, 682], [356, 732], [330, 732]], [[878, 612], [950, 603], [1005, 600], [1005, 612], [950, 622], [890, 636], [876, 632]]];
 const MASKS = {
     // Essential 4 (the red Elite photo): two-tone seats, black bolsters and grey panels, painted tone by tone so a
@@ -323,7 +329,10 @@ const MASKS = {
     'lifestyle-4-essential-cream': { body: { hue: [40, 30], sat: [0.03, 0.5], light: [0.42, 0.98], keepWhite: true, close: 3, minArea: 600, fillHoles: 400, polys: L4C_BODY },
         seat: { diffWith: 'lifestyle-4-essential-white', light: [0, 1], keepWhite: true, close: 3, minArea: 400, polys: L4C_SEATS } },
     'lifestyle-4-signature-green': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX] }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
-    'lifestyle-4-signature-plain': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX] }, seat: { from: 'lifestyle-4-signature', fromAt: { scale: 0.9455, dx: 27.5, dy: 14 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
+    // (2026-12-01, the user's check: the seats are found on this photo by colour; the Signature map, carried over, was
+    // the Tsunami seats' larger outline and took the cream body's lip with them), out to the right seat's edge, less the grab handles
+    // (the dark windshield post fails the colour test) and the rear body's cream lip left of the seats
+    'lifestyle-4-signature-plain': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, L4P_CREAM], exclude: L4P_PORT }, seat: { hue: [38, 25], sat: [0.03, 0.6], light: [0.3, 0.97], keepWhite: true, close: 2, minArea: 400, fillHoles: 300, polys: [L4_SEATS_LOOSE[0].map(([x, y]) => [x > 880 && y <= 520 ? x + 20 : x, y])], exclude: [...L4_HANDLES.slice(0, 2), [[215, 612], [335, 612], [335, 656], [215, 656]]] } },
     // Lifestyle 4+2: a new camera, no older map. The Elite photo's green body is found by colour; the others take it.
     // Seats: where a photo differs from one with other seats (diffWith; the body, found first, is never seat), or the
     // Essential's beige seats by colour. The Tsunami seats (black bolsters, grey panels, silver stripes) get tone maps
@@ -331,7 +340,9 @@ const MASKS = {
         // (and the paint in deep shadow, darker still but as green: checked at full size on a white body)
         body: { any: [{ hue: [158, 22], sat: [0.12, 1], light: [0.03, 0.92] }, { hue: [158, 30], sat: [0.25, 1], light: [0.008, 0.03] }], close: 4, minArea: 600, fillHoles: 300, polys: L42_BODY },
         // Its roof (2026-11-30: the Elite comes in a black or beige canopy, the website audit), not the speaker bar under it
-        canopy: { sat: [0, 0.3], light: [0.04, 0.65], close: 2, minArea: 2000, polys: [[[110, 205], [150, 180], [330, 140], [600, 110], [800, 100], [1000, 112], [1210, 145], [1212, 165], [1150, 170], [830, 178], [800, 200], [600, 215], [400, 228], [250, 232], [110, 225]]] },
+        // (2026-12-01: the outline reaches the raised top at the back, and the roof's light highlights count, or a
+        // beige or white roof kept grey patches)
+        canopy: { sat: [0, 0.3], light: [0.04, 0.9], close: 3, minArea: 2000, fillHoles: 400, polys: [[[110, 205], [150, 180], [300, 135], [340, 118], [470, 110], [600, 104], [800, 95], [1000, 104], [1212, 140], [1214, 165], [1150, 170], [830, 178], [800, 200], [600, 215], [400, 228], [250, 232], [110, 225]]] },
         // Its seats (checked at full size): the Signature photo's larger Tsunami seats, less the backdrop where those have
         // headrests and the two rear roof posts in front of the seat backs (the difference from the Essential photo also
         // caught the posts and frame, and missed the black side bolsters). The Signature map is read from disk, so after a
@@ -344,7 +355,9 @@ const MASKS = {
     },
     'lifestyle-4-2-signature-plain': {
         body: { from: 'lifestyle-4-2-elite', light: [0, 1], keepWhite: true, close: 1, minArea: 600 },
-        seat: { from: 'lifestyle-4-2-essential', light: [0, 1], keepWhite: true, close: 1, minArea: 100 }
+        // (2026-12-01, the user's check: its beige seats by colour, as the Essential's; the Essential map, carried over,
+        // missed the rear seat's back and took in the windshield's edge)
+        seat: { hue: [30, 22], sat: [0.08, 0.8], light: [0.15, 0.95], close: 3, minArea: 100, fillHoles: 300, polys: L42_SEATS, exclude: [...L42_GLASS, [[885, 440], [960, 440], [960, 475], [885, 475]], [[120, 500], [215, 500], [215, 525], [120, 525]]] }
     },
     'lifestyle-4-2-signature': {
         body: { from: 'lifestyle-4-2-elite', light: [0, 1], keepWhite: true, close: 1, minArea: 600 },

@@ -2839,7 +2839,8 @@ function showToast(message) {
 
 // Smooth scrolling, unless the visitor asked for reduced motion
 function scrollBehavior() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    // Jump straight to the place, no gliding scroll (2026-12-01, the user's choice)
+    return 'instant';
 }
 
 function navigateTo(page, slug = null, options = {}) {
