@@ -120,12 +120,22 @@ COLOR_PREVIEW['golfer-tempo-2-2:pro-striped'] = {
     seatTones: 'image/Products/builds/masks/golfer-2-2-pro-striped-tones.png', stripedSeat: true
 };
 COLOR_PREVIEW['golfer-tempo-2-2:pro'].patternSeatFrom = 'golfer-tempo-2-2:pro-striped';
+// (and its Classic seat's two tones, for Black & Gray, 2026-12-01)
+COLOR_PREVIEW['golfer-tempo-2-2:pro'].seatTones = 'image/Products/builds/masks/golfer-2-2-pro-tones.png';
 // Lifestyle 2+2 Elite (2026-11-28): the same two Platinum photos as the Pro (the sales team's Elite photos are those)
 COLOR_PREVIEW['lifestyle-tempo-2-2:elite'] = COLOR_PREVIEW['golfer-tempo-2-2:pro'];
+// The Golfer 2+2 Pro takes its own folder's photos (2026-12-01, the IMAGES/2+2 Pro folder): the same cart and camera to the
+// pixel, without the side mirrors the Elite's have; the same outlines
+COLOR_PREVIEW['golfer-tempo-2-2:pro-golfer-striped'] = { ...COLOR_PREVIEW['golfer-tempo-2-2:pro-striped'],
+    base: 'image/Products/builds/golfer-2-2-pro-golfer-striped.jpg', mask: 'image/Products/builds/masks/golfer-2-2-pro-golfer-striped.png',
+    seatTones: 'image/Products/builds/masks/golfer-2-2-pro-golfer-striped-tones.png' };
+COLOR_PREVIEW['golfer-tempo-2-2:pro'] = { ...COLOR_PREVIEW['lifestyle-tempo-2-2:elite'],
+    base: 'image/Products/builds/golfer-2-2-pro-golfer.jpg', mask: 'image/Products/builds/masks/golfer-2-2-pro-golfer.png',
+    seatTones: 'image/Products/builds/masks/golfer-2-2-pro-golfer-tones.png', patternSeatFrom: 'golfer-tempo-2-2:pro-golfer-striped' };
 // Lifestyle 2+2 Signature (2026-11-28, the sales team's IMAGES/2+2 Signature folder): its model is the Scratch 2+2 cart with
 // striped seats, its plain-seat swatch the Golfer 2+2 cart, both from the same cameras as the Scratch 2+2 photos, so
 // it is previewed exactly as Scratch 2+2
-COLOR_PREVIEW['lifestyle-tempo-2-2:signature'] = COLOR_PREVIEW['golfer-tempo-2-2:scratch'];
+COLOR_PREVIEW['lifestyle-tempo-2-2:signature'] = { ...COLOR_PREVIEW['golfer-tempo-2-2:scratch'] };
 // The Golfer 2 photos are shot from different angles, so the Scratch photo has no plain seat to borrow. A one-color
 // seat shows instead on the Lifestyle 2 Essential photo (`plainSeatPhoto`): the same cart from the same side, with a
 // plain seat. `look` is that photo's own colors (Essential's in app.js), which are left as photographed.
@@ -153,6 +163,10 @@ COLOR_PREVIEW['golfer-tempo-2:pro'].patternSeatPhoto = 'golfer-tempo-2:pro-patte
     };
 });
 COLOR_PREVIEW['lifestyle-tempo-2'] = COLOR_PREVIEW['lifestyle-tempo-2:essential'];
+// Lifestyle 2 Signature and Elite too (2026-12-01, the user's check): no Lifestyle 2-seater photo has Tsunami seats, so a
+// Tsunami seat shows on this one (the Golfer 2 Scratch cart: its bag cover and cooler come with it) rather than as
+// stripes painted on the standard seat
+['signature', 'elite'].forEach(level => { COLOR_PREVIEW[`lifestyle-tempo-2:${level}`].patternSeatPhoto = 'golfer-tempo-2:pro-pattern'; });
 // Lifestyle 4: one photo per build, as on Golfer 2+2 (one cart, one camera; paint maps by
 // scripts/build-color-masks.mjs). The Elite photo's seats are two-tone (black bolsters, grey panels, traced in its
 // tone map), like the Scratch 2+2 photo's Tsunami seats: a patterned choice is painted on them tone by tone, and a
@@ -196,12 +210,15 @@ const imagesPhoto = (name, look, extra) => ({
 const imagesStriped = (name, look, extra) => imagesPhoto(name, look, { seatTones: `image/Products/builds/masks/${name}-tones.png`, stripedSeat: true, ...extra });
 // Lifestyle 4 Elite has no new photo: it keeps its own, and its plain seat stays the old Essential photo's (same camera)
 COLOR_PREVIEW['lifestyle-tempo-4:elite-plain'] = COLOR_PREVIEW['lifestyle-tempo-4:essential'];
-COLOR_PREVIEW['lifestyle-tempo-4:elite'].plainSeatFrom = 'lifestyle-tempo-4:elite-plain';
+// (2026-12-01, the seat designs: a one-colour seat on its own Classic seat, not the Essential's standard one; a Tsunami seat
+// on the Lifestyle 4 Signature photo, which has real Tsunami seats)
+delete COLOR_PREVIEW['lifestyle-tempo-4:elite'].plainSeatFrom;
+COLOR_PREVIEW['lifestyle-tempo-4:elite'].patternSeatPhoto = 'lifestyle-tempo-4:signature';
 Object.assign(COLOR_PREVIEW, {
     'golfer-tempo-4:golf': imagesPhoto('golfer-4-golf-cream', { body: 'Cashmere', seat: 'Beige' }),
     'golfer-tempo-4:scratch': imagesStriped('golfer-4-scratch-green', { body: 'Green', seat: 'Tsunami Red' }, { plainSeatFrom: 'golfer-tempo-4:pro' }),
     // (its orange paint isn't one of the swatches: any body colour is painted)
-    'golfer-tempo-4:pro': imagesPhoto('golfer-4-pro-orange', { seat: 'Camello' }, { patternSeatFrom: 'golfer-tempo-4:pro-striped' }),
+    'golfer-tempo-4:pro': imagesPhoto('golfer-4-pro-orange', { seat: 'Camello' }, { patternSeatFrom: 'golfer-tempo-4:pro-striped', seatTones: 'image/Products/builds/masks/golfer-4-pro-orange-tones.png' }),
     'golfer-tempo-4:pro-striped': imagesStriped('golfer-4-pro-striped', {}),
     'lifestyle-tempo-4:essential': imagesPhoto('lifestyle-4-essential-cream', { body: 'Cashmere', seat: 'Beige' }),
     'lifestyle-tempo-4:signature': imagesStriped('lifestyle-4-signature-green', { body: 'Green', seat: 'Tsunami Silver Red & Black' }, { plainSeatFrom: 'lifestyle-tempo-4:signature-plain' }),
@@ -210,7 +227,7 @@ Object.assign(COLOR_PREVIEW, {
     'lifestyle-tempo-4-2:signature': imagesStriped('lifestyle-4-2-signature', { body: 'Cashmere', seat: 'Tsunami Gray' }, { plainSeatFrom: 'lifestyle-tempo-4-2:signature-plain' }),
     'lifestyle-tempo-4-2:signature-plain': imagesPhoto('lifestyle-4-2-signature-plain', {}),
     // (its seats are two-tone: a one-colour choice is painted on the Essential photo's plain seat, same camera)
-    'lifestyle-tempo-4-2:elite': imagesPhoto('lifestyle-4-2-elite', { body: 'Green', seat: 'Black & Gray', canopy: '88" Canopy Black' }, { patternSeatFrom: 'lifestyle-tempo-4-2:elite-striped', plainSeatFrom: 'lifestyle-tempo-4-2:essential' }),
+    'lifestyle-tempo-4-2:elite': imagesPhoto('lifestyle-4-2-elite', { body: 'Green', seat: 'Black & Gray', canopy: '88" Canopy Black' }, { patternSeatFrom: 'lifestyle-tempo-4-2:elite-striped' }),
     'lifestyle-tempo-4-2:elite-striped': imagesStriped('lifestyle-4-2-elite-striped', {})
 });
 
@@ -964,12 +981,18 @@ async function renderCartPreview(slug, choice) {
         // Seats photographed striped (Scratch) are painted tone by tone, so a one-color seat loses the photo's
         // stripes; shading them like paint kept the black-and-grey Tsunami stripes under every color
         const patterned = choice.seatBands && choice.seatBands.length;
-        if (cfg.plainSeatFrom && !patterned) await paintDonorSeat(out, regions, cfg.plainSeatFrom, seat.hsl);
-        else if (cfg.patternSeatFrom && patterned) await paintDonorSeat(out, regions, cfg.patternSeatFrom, seat.hsl, choice.seatBands);
+        // A seat of another design is painted on a photo of that design (2026-12-01, the user's check: "the design is
+        // different, not only the colours"): a Tsunami seat (`seatStriped`) on a photo with Tsunami seats; any other on
+        // the build's own seat, or its plain one. Black & Gray is a two-tone Classic Premium seat, not a Tsunami one: it
+        // stays on the Classic seat, painted tone by tone where the photo has a tone map
+        const striped = choice.seatStriped != null ? !!choice.seatStriped : patterned;
+        if (cfg.classicSeatFrom && choice.seatClassic) await paintDonorSeat(out, regions, cfg.classicSeatFrom, seat.hsl, patterned ? choice.seatBands : undefined);
+        else if (cfg.plainSeatFrom && !striped && !(patterned && cfg.seatTones && !cfg.stripedSeat)) await paintDonorSeat(out, regions, cfg.plainSeatFrom, seat.hsl, patterned ? choice.seatBands : undefined);
+        else if (cfg.patternSeatFrom && striped) await paintDonorSeat(out, regions, cfg.patternSeatFrom, seat.hsl, choice.seatBands);
         else if (cfg.seatTones && (cfg.stripedSeat || patterned)) paintToneSeat(out, base, regions.seat, seat.hsl, choice.seatBands, cfg.seatShadowDepth, !!cfg.whiteSeat);
         else if (cfg.shade) shadeRegion(out, base, regions.seat, seat.hsl, null);
         else paintRegion(out, base, regions.seat, seat.hsl, null, seatBands, cfg.seatContrast);
-        if (cfg.mask && !(cfg.plainSeatFrom && !patterned) && !(cfg.patternSeatFrom && patterned)) blendRegionEdges(out, base, regions.seat, cfg.seatStrays !== false);
+        if (cfg.mask && !(cfg.classicSeatFrom && choice.seatClassic) && !(cfg.plainSeatFrom && !striped) && !(cfg.patternSeatFrom && striped)) blendRegionEdges(out, base, regions.seat, cfg.seatStrays !== false);
     }
     const body = parseSwatch(choice.body);
     if (body && regions.body) {
@@ -992,3 +1015,17 @@ async function renderCartPreview(slug, choice) {
     canvas.getContext('2d').putImageData(new ImageData(out, base.w, base.h), 0, 0);
     return base.opaque ? canvas.toDataURL('image/jpeg', 0.94) : canvas.toDataURL('image/png');
 }
+
+// A Classic Premium seat (GC Black) on a Scratch or Signature build (2026-12-01, the user's check): its own photo has Tsunami
+// seats and its plain one standard seats, so the Classic seat comes from the Pro / Elite photo of the same model: copied in
+// where the two photos line up to the pixel (`classicSeatFrom`), else that photo is shown (`classicSeatPhoto`, with its
+// own colours as `look`)
+Object.assign(COLOR_PREVIEW['golfer-tempo-2:pro'], { look: { body: 'Platinum Grey', seat: 'Classic Premium Seat Camello', canopy: '2 Pass Canopy Black' } });
+Object.assign(COLOR_PREVIEW['golfer-tempo-2-2:pro'], { look: { body: 'Platinum Grey', seat: 'Camello', canopy: '2+2 Black' } });
+Object.assign(COLOR_PREVIEW['lifestyle-tempo-2-2:elite'], { look: { body: 'Platinum Grey', seat: 'Camello', canopy: '2+2 Black' } });
+COLOR_PREVIEW['golfer-tempo-2:scratch'].classicSeatPhoto = 'golfer-tempo-2:pro';
+COLOR_PREVIEW['golfer-tempo-2-2:scratch'].classicSeatPhoto = 'golfer-tempo-2-2:pro';
+COLOR_PREVIEW['lifestyle-tempo-2-2:signature'].classicSeatPhoto = 'lifestyle-tempo-2-2:elite';
+COLOR_PREVIEW['golfer-tempo-4:scratch'].classicSeatFrom = 'golfer-tempo-4:pro';
+COLOR_PREVIEW['lifestyle-tempo-4:signature'].classicSeatFrom = 'golfer-tempo-4:pro';
+COLOR_PREVIEW['lifestyle-tempo-4-2:signature'].classicSeatFrom = 'lifestyle-tempo-4-2:elite';

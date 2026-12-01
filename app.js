@@ -1229,7 +1229,8 @@ const PAINT_PHOTOS = {
     'Chameleon (3 colors) White': 'image/Paints/chameleon-3-white.jpg'
 };
 // The swatch's background: the paint's photo when it has one, else its colour
-const swatchBackground = c => PAINT_PHOTOS[c.name] ? `center / cover url("${PAINT_PHOTOS[c.name]}")` : c.hex;
+// (single quotes: the swatch's style attribute is in double quotes; 2026-12-01, the photos didn't show)
+const swatchBackground = c => PAINT_PHOTOS[c.name] ? `center / cover url('${PAINT_PHOTOS[c.name]}')` : c.hex;
 
 // The picked paint's photo under the swatches, or nothing
 function paintPhotoHtml(name) {
@@ -5357,7 +5358,8 @@ const SEAT_PHOTOS = {
     'GC White with Arm Rest': ['gc-white-front', 'gc-white-rear'],
     'GC Beige with Arm Rest': ['gc-brown-rear'],
     'GC Dark Brown with Arm Rest': ['gc-dark-brown-rear'],
-    // (the black seat cushion photo from the website audit, 2026-11-30)
+    // (the Classic Premium black seat, as the Pro previews it: the sales team's folder, 2026-12-01; the audit's photo was
+    // a plain bench of another design)
     'GC Black Premium Seat': ['gc-black']
 };
 
@@ -6025,6 +6027,9 @@ function updateDetailBuildSummary() {
         + pill('Canopy', detailBuild.canopy, getTrimHex('canopy', detailBuild.canopy));
     updateDetailPreview();
     updateBuildPanel();
+    // the paint photo follows the body chosen, whatever changed it (a build change too)
+    const paint = document.getElementById('detail-paint-photo');
+    if (paint) paint.innerHTML = paintPhotoHtml(detailBuild.body);
     if (typeof pageTextRedrawn === 'function') pageTextRedrawn();
 }
 
@@ -6310,15 +6315,24 @@ let livePreviewAvailable = location.protocol !== 'file:';
 // Repaints the color preview photo for the current body / seat / canopy choices (see recolor.js)
 // The photo the color preview repaints: on Golfer 2 / 2+2, the photo of the chosen build (Golfer, Scratch or
 // Pro); on other models, the model's studio photo (the same engine as the homepage preview)
+// A Tsunami seat (striped, with headrests): previewed on a photo with Tsunami seats. Black & Gray is two-tone but a
+// Classic Premium seat (2026-12-01)
+const seatIsTsunami = name => /tsunami/i.test(visualName('seat', name || '') || name || '');
+// A Classic Premium seat: GC Black, Camello, Black & Gray (2026-12-01)
+const seatIsClassic = name => /gc black|camello|classic|black (&|and) gr/i.test(visualName('seat', name || '') || name || '');
+
 function detailPreviewKey(product) {
     const key = `${product.slug}:${detailBuild.level}`;
     if (!hasLiveColorPreview(key)) return product.slug;
     // A one-color seat on a build photographed with a striped seat shows on its plain-seat photo, when it has one
     const plain = COLOR_PREVIEW[key].plainSeatPhoto;
-    if (plain && detailBuild.seat && !getSeatPattern(detailBuild.seat)) return plain;
+    // a Classic Premium seat (GC Black) on a build photographed without one: a photo with Classic seats, when it has one
+    const classic = COLOR_PREVIEW[key].classicSeatPhoto;
+    if (classic && detailBuild.seat && seatIsClassic(detailBuild.seat)) return classic;
+    if (plain && detailBuild.seat && !seatIsTsunami(detailBuild.seat)) return plain;
     // and a patterned seat on a build photographed with a plain one shows on a photo with real patterned seats, when it has one
     const pattern = COLOR_PREVIEW[key].patternSeatPhoto;
-    return pattern && detailBuild.seat && getSeatPattern(detailBuild.seat) ? pattern : key;
+    return pattern && detailBuild.seat && seatIsTsunami(detailBuild.seat) ? pattern : key;
 }
 
 function updateDetailPreview() {
@@ -6341,6 +6355,8 @@ function updateDetailPreview() {
         body: keep('body') ? null : (body ? body.hex : null),
         seat: keep('seat') ? null : getTrimHex('seat', own('seat')),
         seatBands: keep('seat') ? null : getSeatPattern(own('seat')),
+        seatStriped: keep('seat') ? null : seatIsTsunami(own('seat')),
+        seatClassic: keep('seat') ? null : seatIsClassic(own('seat')),
         canopy: keep('canopy') ? null : getTrimHex('canopy', own('canopy'))
     }).then(url => {
         // Ignore results from an older click that finished after a newer one
@@ -7237,7 +7253,7 @@ const OPTION_PHOTOS = {
 function shownName(name) {
     return String(name == null ? '' : name)
         .replace(/^GC (Apex )?Tempo LED /, 'GC $1LED ').replace(/Headlights & Tail Lights/, 'Headlights and Taillights')
-        .replace(/^(?:88" Canopy|4 Pass Onward Canopy) (Black|White|Beige)$/, '$1');
+        .replace(/^(?:88" Canopy|4 Pass Onward Canopy|2+2) (Black|White|Beige)$/, '$1');
 }
 
 function optionPhoto(key) {
