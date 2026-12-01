@@ -2705,7 +2705,9 @@
     }
     .banner-slide.is-active {
         opacity: 1;
+        cursor: pointer;
     }
+    .page-editing .banner-slide.is-active { cursor: auto; }
     .banner-slide img,
     .banner-slide video {
         display: block;

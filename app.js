@@ -3565,7 +3565,7 @@ function renderHomeBanners() {
             <div class="banner-bar">
                 <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 py-4 flex flex-wrap items-center justify-between gap-4">
                     <div id="home-banner-ctas">
-                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''} class="btn btn-primary ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(b.cta)}</a>`).join('')}
+                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" ${b.route === 'segment' && b.slug === 'private' ? 'onclick="event.preventDefault(); openFinder()" aria-haspopup="dialog"' : `data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''}`} class="btn btn-primary ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(b.cta)}</a>`).join('')}
                     </div>
                     <div class="flex items-center gap-4">
                         <p class="text-sm text-mute tabular-nums hidden sm:block"><span id="home-banner-index">1</span> / ${total}</p>
@@ -3687,7 +3687,13 @@ function initHomeBanners() {
     // The previous, pause and next buttons were removed (the user's choice, 2026-11-11): the lines still jump to a banner
     const onClick = e => {
         const go = e.target.closest('[data-banner-go]');
-        if (go) show(+go.dataset.bannerGo, true);
+        if (go) return show(+go.dataset.bannerGo, true);
+        // Clicking the banner's picture goes where its button goes (2026-12-01, the user's choice; a Private Golf Carts banner
+        // opens the cart finder, as the menu does); not while editing the page
+        const slide = e.target.closest('.banner-slide');
+        if (!slide || document.body.classList.contains('page-editing') || document.body.classList.contains('page-building')) return;
+        const cta = section.querySelector(`[data-banner-cta="${[...slide.parentNode.children].indexOf(slide)}"]`);
+        if (cta) cta.click();
     };
     const hover = on => () => { state.hovered = on; restart(); };
     const focus = on => () => { state.focused = on && section.contains(document.activeElement); restart(); };
