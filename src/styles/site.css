@@ -4117,3 +4117,33 @@
     .home-stage-cart { width: min(44vw, 600px); top: 39%; }
     .home-stage-ui > .home-stage-feats-box { bottom: 40px; }
 }
+
+/* The Service & Support hero, hidden once a path is chosen (2026-12-02) */
+.svc-stage[hidden] { display: none !important; }
+
+/* The parts shop (2026-12-02): the categories in a side menu, kept in view on desktop; a scrolling row on phones */
+.parts-shop { display: grid; gap: 1.5rem; }
+.parts-shop-side-title { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); margin-bottom: 0.5rem; }
+.parts-shop-side ul { display: flex; gap: 0.375rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 0.25rem; }
+.parts-shop-side button { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; white-space: nowrap; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); font-size: 0.875rem; color: var(--ink-2); text-align: left; }
+.parts-shop-side button span { font-size: 0.75rem; color: var(--mute); }
+.parts-shop-side button:hover { color: var(--ink); border-color: var(--ink); }
+.parts-shop-side button[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.parts-shop-side button[aria-current="true"] span { color: var(--paper); }
+@media (min-width: 1024px) {
+    .parts-shop { grid-template-columns: 15rem minmax(0, 1fr); gap: 2rem; align-items: start; }
+    .parts-shop-side { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow-y: auto; scrollbar-width: thin; }
+    .parts-shop-side ul { display: block; overflow: visible; }
+    .parts-shop-side li + li { margin-top: 2px; }
+    .parts-shop-side button { border-color: transparent; background: transparent; white-space: normal; }
+    .parts-shop #parts-shop-list ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* A part in the cart: − its count + (2026-12-02) */
+.parts-qty { display: grid; grid-template-columns: 2.5rem 1fr 2.5rem; align-items: center; min-height: 2.5rem; border: 1px solid var(--green); border-radius: var(--radius); background: var(--paper); }
+.parts-qty button { height: 100%; min-height: 2.5rem; font-size: 1.125rem; font-weight: 700; color: var(--ink); background: var(--green); }
+.parts-qty button:hover { filter: brightness(0.92); }
+.parts-qty span { text-align: center; font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+
+/* Service & Support sections hidden on a path (data-svc-hide, 2026-12-02): their grid or flex classes would show them */
+[data-svc-hide][hidden] { display: none !important; }
