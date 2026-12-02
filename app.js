@@ -9699,10 +9699,10 @@ function setPartsShop(key, value) {
 function partsBuyRow(i) {
     const inCart = (partsCart.find(x => x.id === i.id) || {}).qty || 0;
     const id = attrText(i.id);
+    // one bar: − | Add to cart (qty) | + (2026-12-02, the user's choice); the middle adds the chosen quantity
     return `<div class="mt-auto space-y-2">
-            <div class="parts-qty" role="group" aria-label="Quantity"><button type="button" onclick="partsPickBy(this, -1)" data-id="${id}" aria-label="One fewer">−</button><span aria-live="polite" data-pick="${id}">${partsPick.get(i.id) || 1}</span><button type="button" onclick="partsPickBy(this, 1)" data-id="${id}" aria-label="One more">+</button></div>
-            <button type="button" onclick="addToPartsCart(this.dataset.id, partsPick.get(this.dataset.id) || 1)" data-id="${id}" class="btn btn-primary btn-sm w-full">Add to cart</button>
-            ${inCart ? `<p class="text-xs text-green-text font-semibold text-center">${inCart} in your cart</p>` : ''}
+            <div class="parts-qty parts-buy" role="group" aria-label="Quantity and add to cart"><button type="button" onclick="partsPickBy(this, -1)" data-id="${id}" aria-label="One fewer">−</button><button type="button" onclick="addToPartsCart(this.dataset.id, partsPick.get(this.dataset.id) || 1)" data-id="${id}" class="parts-buy-add">Add to cart (<span aria-live="polite" data-pick="${id}">${partsPick.get(i.id) || 1}</span>)</button><button type="button" onclick="partsPickBy(this, 1)" data-id="${id}" aria-label="One more">+</button></div>
+            <p class="text-xs text-green-text font-semibold text-center min-h-4">${inCart ? `${inCart} in your cart` : ''}</p>
         </div>`;
 }
 function partsPickBy(btn, by) {
