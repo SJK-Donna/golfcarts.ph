@@ -9663,7 +9663,6 @@ function partsFind(id) {
 let partsShopQuery = '', partsShopCategory = '';
 // The shop's detail view (2026-12-02, the user's choice): the part shown in full, '' for the list
 let partsShopOpen = '';
-const partsPick = new Map(); // id -> the quantity chosen with − / + before Add to cart
 let partsZoho = null; // data/parts.json, loaded once: [{ id, name, sku, part, category, sub, image }]
 let partsPhotos = null; // SKU -> photo in image/Parts (data/parts-photos.json, written by the build)
 function loadPartsZoho() {
@@ -9699,17 +9698,8 @@ function setPartsShop(key, value) {
 function partsBuyRow(i) {
     const inCart = (partsCart.find(x => x.id === i.id) || {}).qty || 0;
     const id = attrText(i.id);
-    // one bar: − | Add to cart (qty) | + (2026-12-02, the user's choice); the middle adds the chosen quantity
-    return `<div class="mt-auto space-y-2">
-            <div class="parts-qty parts-buy" role="group" aria-label="Quantity and add to cart"><button type="button" onclick="partsPickBy(this, -1)" data-id="${id}" aria-label="One fewer">−</button><button type="button" onclick="addToPartsCart(this.dataset.id, partsPick.get(this.dataset.id) || 1)" data-id="${id}" class="parts-buy-add">Add to cart (<span aria-live="polite" data-pick="${id}">${partsPick.get(i.id) || 1}</span>)</button><button type="button" onclick="partsPickBy(this, 1)" data-id="${id}" aria-label="One more">+</button></div>
-            <p class="text-xs text-green-text font-semibold text-center min-h-4">${inCart ? `${inCart} in your cart` : ''}</p>
-        </div>`;
-}
-function partsPickBy(btn, by) {
-    const id = btn.dataset.id;
-    const qty = Math.max(1, Math.min(99, (partsPick.get(id) || 1) + by));
-    partsPick.set(id, qty);
-    btn.parentElement.querySelector('[data-pick]').textContent = qty;
+    // one bar: − | Add to cart (number in the cart) | + (2026-12-02, the user's choice); − and + change the cart itself
+    return `<div class="parts-qty parts-buy mt-auto" role="group" aria-label="Quantity in your cart"><button type="button" onclick="changePartsQty(this.dataset.id, -1)" data-id="${id}" aria-label="One fewer"${inCart ? '' : ' disabled'}>−</button><button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${id}" class="parts-buy-add">Add to cart (<span aria-live="polite">${inCart}</span>)</button><button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${id}" aria-label="One more">+</button></div>`;
 }
 function openPartsDetail(id) {
     partsShopOpen = id;
@@ -9795,12 +9785,11 @@ function savePartsCart() {
     if (panel && !panel.hidden) panel.innerHTML = renderPartsCartPanel();
 }
 
-function addToPartsCart(id, qty = 1) {
+function addToPartsCart(id) {
     const item = partsFind(id);
     if (!item) return;
     const row = partsCart.find(x => x.id === id);
-    partsPick.delete(id);
-    if (row) row.qty += qty; else partsCart.push({ id, qty, name: item.name, sku: item.sku || '', image: item.image || '' });
+    if (row) row.qty += 1; else partsCart.push({ id, qty: 1, name: item.name, sku: item.sku || '', image: item.image || '' });
     savePartsCart();
     showToast(`Added to your cart: ${typeof shownName === 'function' ? shownName(item.name) : item.name}`);
 }
