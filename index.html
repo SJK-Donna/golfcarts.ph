@@ -78,7 +78,7 @@
             <nav aria-label="Mobile" class="px-5 sm:px-8 pt-4 pb-10 flex flex-col">
                 <!-- The header's items in the same order (built from MAIN_NAV and NAV_SEGMENTS in app.js) -->
                 <div id="mobile-segment-menus"></div>
-                <a href="carts/?category=Accessories" onclick="event.preventDefault(); setCategoryAndNavigate('Accessories')" class="mobile-nav-link">Parts &amp; Accessories</a>
+                <a href="service/" onclick="event.preventDefault(); toggleMobileMenu(false); openServicePath('parts')" class="mobile-nav-link">Parts &amp; Accessories</a>
                 <a href="carts/" data-route="products" class="mobile-nav-link">All carts</a>
                 <a href="about/" data-route="about" class="mobile-nav-link">About</a>
                 <a href="contact/" data-route="contact" class="mobile-nav-link">Contact</a>
@@ -213,7 +213,7 @@
                     <ul id="footer-company" class="space-y-2.5">
                         <li><a href="about/" data-route="about" class="footer-link">About</a></li>
                         <li><a href="service/" data-route="service" class="footer-link">Service and support</a></li>
-                        <li><a href="carts/?category=Accessories" onclick="event.preventDefault(); setCategoryAndNavigate('Accessories')" class="footer-link">Parts and accessories</a></li>
+                        <li><a href="service/" onclick="event.preventDefault(); openServicePath('parts')" class="footer-link">Parts and accessories</a></li>
                         <li><a href="blog/" data-route="blogs" class="footer-link">Stories and guides</a></li>
                         <li><a href="contact/" data-route="contact" class="footer-link">Contact</a></li>
                     </ul>

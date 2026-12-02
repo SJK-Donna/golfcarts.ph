@@ -4147,3 +4147,10 @@
 
 /* Service & Support sections hidden on a path (data-svc-hide, 2026-12-02): their grid or flex classes would show them */
 [data-svc-hide][hidden] { display: none !important; }
+
+/* Parts shop: a card's photo and name open the part's detail view (2026-12-02) */
+.parts-card-name:hover { text-decoration: underline; }
+.parts-detail-specs { display: grid; gap: 0.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.parts-detail-specs > div { display: grid; grid-template-columns: 8rem 1fr; gap: 1rem; font-size: 0.875rem; }
+.parts-detail-specs dt { color: var(--mute); }
+.parts-detail-specs dd { color: var(--ink); font-weight: 600; }
