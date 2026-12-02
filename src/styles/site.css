@@ -16,11 +16,13 @@
         /* Section by section (2026-12-01, the user's choice): scrolling settles at the top of the nearest section, below the
            fixed 4rem header; tall sections still scroll freely. Links jump straight to a section, no glide */
         scroll-snap-type: y proximity;
-        scroll-padding-top: 4rem;
     }
 
-    #app-viewport > section {
+    /* Each section stops below the fixed header; a section with its own scroll-mt (a model page's, below its sticky
+       tabs too) keeps that, so the room isn't counted twice */
+    :where(#app-viewport > section) {
         scroll-snap-align: start;
+        scroll-margin-top: 4rem;
     }
 
     body {
@@ -149,6 +151,25 @@
     .link:hover {
         text-decoration-color: var(--ink);
     }
+    /* Every action link looks like a button (2026-12-01, the user's choice); phone numbers, emails and a link inside a
+       sentence ("Already a member? Log in") stay underlined text */
+    .link:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link):not(.auth-forgot) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.5rem;
+        padding: 0 1rem;
+        border: 1px solid currentColor;
+        border-radius: var(--radius);
+        font-size: 0.875rem;
+        line-height: 1.2;
+        text-align: center;
+        text-decoration: none;
+        transition: background-color 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
+    }
+    .link.text-xs:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link) { min-height: 2rem; padding: 0 0.625rem; font-size: 0.75rem; }
+    .link:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link):not(.auth-forgot):hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+    .link:disabled { opacity: 0.4; pointer-events: none; }
 
     /* ---- Header menus (pillar dropdowns in the header) ---- */
     .header-nav-link {
@@ -399,6 +420,7 @@
         display: grid;
         gap: 0.5rem;
     }
+    .field[hidden] { display: none; } /* the quote pop-up's Model field (2026-12-02): .field's grid overrode hidden */
     .field label {
         font-size: 0.875rem;
         font-weight: 500;
@@ -588,7 +610,7 @@
         position: absolute;
         z-index: 1;
         left: 57%;
-        top: 54%;
+        top: 42%; /* was 54%: higher, so the Included Accessories circles don't cover the cart (2026-12-01) */
         width: min(52vw, 740px);
         aspect-ratio: 4 / 3;
         translate: -50% -46%;
@@ -603,6 +625,16 @@
         0%, 100% { transform: translateY(0); }
         50% { transform: translateY(-14px); }
     }
+
+    /* Above the stage (2026-12-01): "Choose your build. Choose your gift." */
+    .home-stage-intro { padding-top: clamp(3rem, 6vw, 5rem); padding-bottom: clamp(2rem, 4vw, 3rem); }
+    .home-stage-intro-title { font-family: var(--font-display); font-weight: 450; font-size: clamp(1.5rem, 1rem + 2vw, 2.75rem); line-height: 1.2; letter-spacing: -0.015em; }
+    /* Handwritten, green (2026-12-02): Golfer and Lifestyle in the heading above the stage */
+    .hand-script { font-family: 'Dancing Script Variable', cursive; font-weight: 700; font-size: 1.3em; line-height: 1; color: var(--green-text); letter-spacing: 0; }
+    /* Golfer / Lifestyle toggle, above Choose a build (2026-12-01) */
+    .home-stage-lines { display: inline-flex; gap: 0.25rem; padding: 0.25rem; margin-bottom: 1.25rem; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.6); }
+    .home-stage-line { min-height: 2.5rem; padding: 0 1.25rem; border-radius: 999px; font-size: 0.9375rem; font-weight: 600; color: var(--ink-2); }
+    .home-stage-line[aria-pressed="true"] { background: var(--green); color: var(--on-green); }
 
     /* Text and controls */
     .home-stage-copy { grid-column: 1; grid-row: 1; align-self: start; max-width: 26rem; display: flex; flex-direction: column; gap: 1.25rem; }
@@ -632,8 +664,18 @@
     .home-stage-feats li:hover { z-index: 3; }
     .home-stage-feats img:hover { transform: scale(1.6); }
     /* Under the circles, a caption (a pseudo-element, so the page editor's texts keep their places) */
-    .home-stage-feats-box::after { content: 'Included Accessories'; margin-top: 1rem; text-align: center; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-2); }
+    .home-stage-feats-box::after { content: 'Included Accessories ' attr(data-more); margin-top: 1rem; text-align: center; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-2); }
     .home-stage-swap { transition: opacity 0.35s var(--ease), translate 0.35s var(--ease); }
+    /* A higher build's extra accessories (2026-12-02): each pops in, in turn, ringed in green with a "+" badge */
+    .home-stage-feats li.is-new { animation: home-feat-pop 0.6s var(--ease) both; animation-delay: calc(0.35s + var(--k, 0) * 0.12s); }
+    .home-stage-feats li.is-new img { box-shadow: 0 0 0 3px var(--green), 0 8px 18px -8px rgba(79, 110, 34, 0.7); }
+    .home-stage-feats li.is-new::after { content: '+'; position: absolute; top: -2px; right: -2px; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--green); color: #fff; font-size: 0.875rem; font-weight: 700; line-height: 1.25rem; text-align: center; pointer-events: none; }
+    @keyframes home-feat-pop {
+        0% { opacity: 0; transform: scale(0.2); }
+        65% { opacity: 1; transform: scale(1.18); }
+        100% { opacity: 1; transform: scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) { .home-stage-feats li.is-new { animation: none; } }
     .home-stage-swap.is-out { opacity: 0; translate: 0 10px; }
 
     .home-stage-models { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; display: flex; flex-direction: column; align-items: flex-end; gap: 0.75rem; }
@@ -964,7 +1006,7 @@
         border-top: 1px solid var(--line);
     }
     .stat-strip > div {
-        padding: 1.75rem 1.25rem 1.75rem 0;
+        padding: 0.75rem 1.25rem 0.75rem 0; /* was 1.75rem: shorter, so the build section fits (2026-12-02) */
         border-bottom: 1px solid var(--line);
     }
     @media (min-width: 1024px) {
@@ -979,9 +1021,10 @@
     /* Colors section of a model page: compact enough that the preview, body, seat and canopy fit on one screen
        (below the header and the page's section bar) without scrolling */
     .colors-fit.home-section { padding-top: 2rem; padding-bottom: 2.5rem; }
+    #build.home-section { padding-top: 2.5rem; } /* closer under the figures, so the build cards fit (2026-12-01) */
     .colors-fit-title { font-family: var(--font-display); font-size: clamp(1.75rem, 2.6vw, 2.25rem); line-height: 1.1; letter-spacing: -0.015em; margin-bottom: 1.25rem; }
     .colors-fit .lg\:top-36 { top: 8.5rem; }
-    .colors-fit-frame { aspect-ratio: 16 / 11; max-height: calc(100vh - 19rem); margin: 0 auto; }
+    .colors-fit-frame { aspect-ratio: 16 / 11; max-height: calc(100vh - 27rem); margin: 0 auto; } /* room for the caption and summary under it, so the box ends on screen (2026-12-01; was 19rem) */
     .colors-fit-frame img { max-height: 100%; }
     /* Focus (app.js applyColorFocus): a seat or canopy pick eases in on that part, a body pick back out */
     #detail-color-img { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
@@ -1046,6 +1089,24 @@
     .options-fit .opt-card-name { font-size: 0.875rem; }
     .options-fit .opt-card-detail, .options-fit .opt-card-note { font-size: 0.75rem; }
     .options-fit .opt-card-media { padding: 0.5rem; }
+    /* shorter photo tiles in Equipment and upgrades (2026-12-02), so a row of choices fits under Your build */
+    @media (min-width: 1024px) {
+        .options-fit .opt-card-media { aspect-ratio: auto; height: 5.25rem; }
+        /* four cards to a row */
+        .options-fit #detail-options .opt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .build-panel-change { margin-left: 0.75rem; font-family: var(--font-text); font-size: 0.8125rem; vertical-align: middle; }
+    .options-fit.home-section { padding-top: 1rem; }
+    /* the section uses the page's full width on desktop (2026-12-02, the user's choice) */
+    @media (min-width: 1024px) {
+        /* Your build in the side column stays in view while the choices scroll (2026-12-02; top set by placeBuildPanel) */
+        #options .build-panel-sticky { position: sticky; top: 7.75rem; }
+    }
+    .options-fit #detail-options .opt-group { padding-top: 0.625rem; }
+    .options-fit .build-panel-wide .build-panel-sub { margin-top: 0.5rem; }
+    .options-fit #detail-options > .opt-section:first-child { margin-top: 0.75rem; }
+    .options-fit .build-panel-wide { padding: 1rem 1.25rem; }
+    .options-fit .build-panel-wide .build-panel-row { padding: 0.25rem 0; }
     .options-fit .build-panel { padding: 1.25rem; }
     .options-fit .build-panel-row { padding: 0.375rem 0; font-size: 0.8125rem; }
     .options-fit .build-panel-head .type-md { font-size: 1.375rem; }
@@ -1073,6 +1134,10 @@
     .parts-cart-btn { position: fixed; right: 1rem; bottom: 1rem; z-index: 60; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
     .parts-cart-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 70; width: min(26rem, 100%); overflow-y: auto;
         background: var(--paper); border-left: 1px solid var(--line); padding: 1.25rem; box-shadow: -8px 0 30px rgba(0, 0, 0, 0.18); }
+    /* The cart's two tabs (2026-12-01): Build Carts and Parts and Accessories */
+    .cart-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: var(--radius); }
+    .cart-tab { min-height: 2.5rem; padding: 0.375rem 0.5rem; border-radius: var(--radius); font-size: 0.875rem; font-weight: 500; color: var(--ink-2); line-height: 1.2; }
+    .cart-tab[aria-selected="true"] { background: var(--ink); color: var(--paper); }
     .parts-cart-panel[hidden], .parts-cart-btn[hidden], [data-svc-paths][hidden], #svc-search-field[hidden] { display: none !important; }
     .detail-trim {
         display: inline-flex;
@@ -1354,6 +1419,37 @@
     .build-panel-head {
         padding-bottom: 0.25rem;
     }
+    /* Your build across the top of Equipment and upgrades (2026-12-02): the photo, then the build and its lists in
+       columns (colours, included, upgrades), the buttons last; stacked on phones */
+    .build-panel-wide .build-panel-photo { margin: 0 0 1rem; }
+    .build-panel-wide .build-panel-scroll { display: grid; gap: 0 1.5rem; }
+    @media (min-width: 768px) { .build-panel-wide .build-panel-scroll { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); } }
+    @media (min-width: 1024px) {
+        .build-panel-wide { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) minmax(0, 12rem); grid-template-rows: auto 1fr; gap: 0 2rem; align-items: start; }
+        .build-panel-wide .build-panel-photo { grid-column: 1; grid-row: 1 / 3; margin: 0; }
+        .build-panel-wide .build-panel-head { grid-column: 2; }
+        /* colours, included, then upgrades in a column of their own only when there are any */
+        .build-panel-wide .build-panel-scroll { grid-column: 2; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); grid-auto-columns: minmax(0, 1fr); }
+        /* the included items in two columns, so the panel stays short (2026-12-02: the panel and the choices on one screen) */
+        .build-panel-wide .build-panel-col-included .build-panel-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1.25rem; }
+        /* label above its value, so the three columns don't wrap every value */
+        .build-panel-wide .build-panel-row { display: block; }
+        .build-panel-wide .build-panel-row dt { font-size: 0.6875rem; }
+        .build-panel-wide .build-panel-row dd { margin-top: 0.125rem; }
+        .build-panel-wide .build-panel-foot { grid-column: 3; grid-row: 1 / 3; align-self: end; padding-top: 0; }
+    }
+    .build-panel-col > .build-panel-sub:first-child { margin-top: 0.75rem; }
+    .build-panel-links { grid-column: 1 / -1; }
+    /* An upgraded item in Included with your build: a "+" and an Upgrade tag (2026-12-02) */
+    .build-included-list li.is-upgrade .build-included-check { background: var(--ink); color: var(--paper); }
+    .build-upgrade-tag { display: inline-block; margin-left: 0.375rem; padding: 0 0.375rem; border-radius: 999px; background: var(--green); color: var(--on-green); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 1px; }
+    /* Your build: Included and Upgrades headings, and the price note (2026-12-02) */
+    .build-panel-sub { margin-top: 1rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-band-mute); }
+    .build-panel-sub + .build-panel-list { margin-top: 0.25rem; }
+    .build-panel-note { margin-top: 0.5rem; font-size: 0.75rem; color: var(--on-band-mute); }
+    /* The cart in its chosen colours, at the top of Your build (2026-12-02) */
+    .build-panel-photo { margin: -0.25rem -0.25rem 0.75rem; padding: 0.5rem; background: #F2F2EE; border-radius: var(--radius); }
+    .build-panel-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; mix-blend-mode: multiply; }
     .build-panel-foot {
         padding-top: 1.25rem;
     }
@@ -1376,21 +1472,7 @@
     /* Text-link buttons are about 20px tall: an invisible margin takes their tap area past 32px, without moving anything */
     .build-panel-link, button.link { position: relative; }
     .build-panel-link::after, button.link::after { content: ''; position: absolute; inset: -0.5rem -0.25rem; }
-    /* On desktop the panel fits under the section bar: if the build gets long its list scrolls inside it,
-       so the build name and the quote button stay in view */
-    @media (min-width: 1024px) {
-        .build-panel {
-            display: flex;
-            flex-direction: column;
-            max-height: calc(100vh - 11rem);
-        }
-        .build-panel-scroll {
-            min-height: 0;
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            scrollbar-width: thin;
-        }
-    }
+    /* The panel in one piece, no scrolling inside it (2026-12-02, the user's choice) */
 
     /* ---- Equipment and upgrades (Tempo builds): photo cards ---- */
     .opt-section {
@@ -1827,7 +1909,7 @@
     .confirm-gate { position: sticky; top: 8.5rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem 1.25rem; max-width: 46rem; margin: 0 auto 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-left: 6px solid var(--green); background: var(--paper); box-shadow: 0 18px 40px -20px rgba(21, 23, 20, 0.45); text-align: center; }
     .confirm-gate p { font-weight: 600; color: var(--ink); }
     /* The homepage stats (branches, clients, carts sold): centred under the logos, large and in the accent green (2026-11-26) */
-    .home-trust-stats .type-lg { font-size: clamp(2.25rem, 10vw, 3.25rem); line-height: 1; }
+    .home-trust-stats .type-lg { font-size: clamp(1.625rem, 8.5vw, 3.25rem); line-height: 1; } /* fits three across on a 320px phone (2026-12-01) */
     @media (min-width: 1024px) { .home-trust-stats .type-lg { font-size: clamp(3.5rem, 5vw, 5rem); } }
     /* "Included with your build": a box under the Your build panel; the panel and the box stay in view together */
     .build-included:empty { display: none; }
@@ -1838,7 +1920,7 @@
     .build-included-label { display: block; font-size: 0.6875rem; color: var(--mute); }
     .build-included-check { flex: none; display: inline-grid; place-items: center; width: 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--green); color: var(--on-green); font-size: 0.6875rem; font-weight: 700; }
     @media (min-width: 1024px) {
-        .build-side { display: flex; flex-direction: column; max-height: calc(100vh - 11rem); }
+        .build-side { display: flex; flex-direction: column; } /* no height limit: the panel shows whole (2026-12-02) */
         .build-side .build-panel { max-height: none; min-height: 0; flex: 1 1 auto; }
         .build-side .build-included { flex: 0 1 auto; overflow-y: auto; }
     }
@@ -1846,8 +1928,6 @@
        Accessories' sub-sections; and the Side attachment's left and right columns */
     .opt-included-list { margin-top: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem 1.5rem; font-size: 0.9375rem; }
     .opt-included-list .build-included-label { font-size: 0.75rem; }
-    .opt-customize { display: inline-flex; align-items: center; gap: 0.625rem; margin-top: 1.25rem; padding: 0.625rem 1rem; border: 1px solid var(--line); background: var(--paper); font-weight: 600; cursor: pointer; }
-    .opt-customize input { width: 1.125rem; height: 1.125rem; accent-color: var(--green); }
     .opt-lift-parts { margin-top: 0; }
     .opt-subsection { padding-top: 1.75rem; }
     .opt-subsection + .opt-subsection { margin-top: 0.5rem; border-top: 1px solid var(--line); }
@@ -1885,9 +1965,11 @@
     /* "Step 3: Choose your build", "Step 4: Choose your color" above those sections (after the finder's Use and Seats) */
     /* A green pill with a number badge, so the step stands out above the heading (2026-11-19) */
     .detail-step { display: inline-flex; align-items: center; gap: 0.625rem; margin-bottom: 1rem; padding: 0.5rem 1.125rem 0.5rem 0.5rem; border-radius: 999px; background: var(--green); color: var(--on-green); font-size: 1rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; box-shadow: 0 8px 20px -10px rgba(79, 110, 34, 0.7); }
+    .detail-step:not([data-step]) { padding-left: 1.125rem; } /* no number badge (2026-12-01) */
+    .detail-step:not([data-step])::before { display: none; }
     .detail-step::before { content: attr(data-step); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--paper); color: var(--green-text); font-size: 1rem; font-weight: 700; }
     /* Compact (2026-11-19): the three cards fit on one screen, so they can be compared at a glance */
-    .build-tiers .build-card-photo { aspect-ratio: 5 / 2; margin-bottom: -0.25rem; }
+    .build-tiers .build-card-photo { aspect-ratio: 16 / 10; margin-bottom: -0.25rem; } /* taller cards, bigger carts (2026-12-02; was 5 / 2) */
     .build-tiers .build-card > button { padding: 1rem 1.25rem 0.75rem; gap: 0.625rem; }
     .build-tiers .build-card .type-md { font-size: 1.5rem; }
     .build-tiers .build-card .home-list { font-size: 0.8125rem; line-height: 1.4; }
@@ -2371,6 +2453,7 @@
         position: absolute;
         inset: 0;
         pointer-events: none;
+        overflow: hidden; /* glitter at the right edge made phones scroll sideways (2026-12-01) */
     }
     .promo-fall {
         position: absolute;
@@ -2691,6 +2774,13 @@
         width: 100%;
         aspect-ratio: 2880 / 864;
     }
+    /* Each banner's button on its picture, bottom left under the banner's own text (2026-12-02) */
+    .banner-cta-over { position: absolute; z-index: 2; left: 5%; bottom: 7%; max-width: 90%; }
+    .banner-cta-over .btn { box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.55); }
+    @media (max-width: 767px) {
+        .banner-cta-over { left: 4%; bottom: 6%; }
+        .banner-cta-over .btn { min-height: 2rem; padding: 0 0.75rem; font-size: 0.75rem; }
+    }
     .banner-bar {
         background: var(--paper);
         border-bottom: 1px solid var(--line);
@@ -2886,9 +2976,10 @@
     .photo-trio-card.is-left:hover, .photo-trio-card.is-right:hover { filter: none; }
     @media (max-width: 639px) {
         .photo-trio { height: 92vw; }
-        .photo-trio-card { width: 62%; }
-        .photo-trio-card.is-left { transform: translate(-108%, -50%) scale(0.72); }
-        .photo-trio-card.is-right { transform: translate(8%, -50%) scale(0.72); }
+        /* The side photos stay inside the screen (2026-12-01; they stuck out on phones) */
+        .photo-trio-card { width: 58%; }
+        .photo-trio-card.is-left { transform: translate(-100%, -50%) scale(0.7); }
+        .photo-trio-card.is-right { transform: translate(0%, -50%) scale(0.7); }
     }
     @media (prefers-reduced-motion: reduce) {
         .photo-trio-card { transition: none; }
@@ -3528,7 +3619,7 @@
     .edits-pending .home-banners .banner-stage { background: var(--stone); }
 
     /* Stories and Guides page: a lead story, more stories, then the guides in their own band */
-    #stories-news, #guides { scroll-margin-top: 1rem; }
+    #stories-news, #guides { scroll-margin-top: 5rem; }
     .story-jump { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2rem; }
     .story-jump a { padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.875rem; color: var(--ink-2); transition: border-color 0.2s, color 0.2s; }
     .story-jump a:hover { border-color: var(--green); color: var(--ink); }
@@ -3997,3 +4088,32 @@
 .stock-ok { background: var(--adm-good); color: var(--adm-on-good); }
 .stock-short, .stock-out { background: var(--adm-bad); color: var(--adm-on-bad); }
 .stock-none { background: var(--stone); color: var(--mute); }
+
+/* Full-screen sections on the homepage (2026-12-02, the user's choice): on desktops and laptops each section fills
+   the screen below the header with its content centred, and a taller one keeps its height. The hero keeps the
+   banners' own shape (filling the screen would crop their text). The "Choose your build" heading and the stage
+   share one screen; the warranty note under the stage keeps its own small height (2026-12-02). Phones and tablets keep their natural heights */
+@media (min-width: 1024px) and (min-height: 600px) {
+    #app-viewport[data-page="home"] > section:not(.home-banners):not(.home-stage-intro):not(.home-stage):not(.home-inside):not(.home-promo):not(#home-clubcar) {
+        min-height: calc(100svh - 4rem);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    #app-viewport[data-page="home"] > section:not(.home-banners):not(.home-stage-intro):not(.home-stage):not(.home-inside):not(.home-promo):not(#home-clubcar) > :not(.sr-only):not(.promo-fx) { width: 100%; }
+    /* Less open space (2026-12-02): the centring spaces these sections, so little padding of their own; the content
+       uses more of a wide screen (110rem instead of 85rem), so the lineup, photos and text are bigger; the Christmas
+       banner sits flush at its own height */
+    #app-viewport[data-page="home"] > section.home-section:not(.home-promo) { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+    #app-viewport[data-page="home"] .max-w-site { max-width: 110rem; }
+    #app-viewport[data-page="home"] #home-battery .max-w-5xl { max-width: 80rem; }
+    #app-viewport[data-page="home"] > section.home-promo { padding-top: 0; }
+    #app-viewport[data-page="home"] .home-stage-intro { height: 10rem; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; justify-content: center; }
+    #app-viewport[data-page="home"] .home-stage { height: max(680px, calc(100svh - 14rem)); }
+}
+/* Shorter laptop screens (2026-12-02): the stage's cart a little smaller and higher, so the Included Accessories
+   circles under it don't cover its wheels */
+@media (min-width: 1024px) and (max-height: 940px) {
+    .home-stage-cart { width: min(44vw, 600px); top: 39%; }
+    .home-stage-ui > .home-stage-feats-box { bottom: 40px; }
+}

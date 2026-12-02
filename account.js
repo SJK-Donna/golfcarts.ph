@@ -118,6 +118,8 @@ function renderLoadError(message) {
 
 // --- Header: "Be a Golfer" when logged out, the golfer's first name when logged in, "Admin" for signed-in staff ---
 function refreshGolferUI() {
+    // Each Member has their own cart builds (2026-12-02): the cart's count follows who is signed in
+    if (typeof renderPartsCartButton === 'function') try { renderPartsCartButton(); } catch (e) { /* the page isn't ready */ }
     const golfer = currentGolfer(), admin = currentAdmin();
     // The header's link is an icon on laptops, with its label from 1600px; the mobile menu's is text only
     document.querySelectorAll('.golfer-link').forEach(link => {
@@ -949,10 +951,13 @@ function applyPageTextEl(el, e) {
     // Never wider than the window. A text's height only grows its box (a shorter box would spill the text over what
     // follows it); a button's sets its height
     const screenW = document.documentElement.clientWidth;
-    if ((e.w && e.w !== 100) || (e.h && e.h !== 100)) {
+    // Inside a block laid out by the page itself (data-txt-fixed, 2026-12-02): no saved width or move, which only
+    // lined up at the screen size they were made on
+    const fixed = !!el.closest('[data-txt-fixed]');
+    if (!fixed && ((e.w && e.w !== 100) || (e.h && e.h !== 100))) {
         const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
         if (cs.display === 'inline') el.style.display = 'inline-block';
-        if (e.w && e.w !== 100) { el.style.width = `${Math.min(r.width * e.w / 100, screenW - 16)}px`; el.style.maxWidth = 'none'; el.style.boxSizing = 'border-box'; }
+        if (e.w && e.w !== 100) { el.style.width = `${Math.min(r.width * e.w / 100, screenW - 16)}px`; el.style.maxWidth = '100%'; el.style.boxSizing = 'border-box'; } // never past its column (2026-12-01; was 'none', which spilled past the page's side margins on phones)
         if (e.h && e.h !== 100) {
             if (el.matches('a, button')) el.style.height = `${r.height * e.h / 100}px`;
             else if (e.h > 100) el.style.minHeight = `${r.height * e.h / 100}px`;
@@ -963,7 +968,7 @@ function applyPageTextEl(el, e) {
     if (e.align) el.style.textAlign = e.align;
     // A move (2026-11-17): across, a share of the window it was made at (ref), so it scales with the screen; and the
     // box is kept inside the window, so a move made on a wide screen never pushes it off a narrower one
-    if (e.x || e.y) {
+    if (!fixed && (e.x || e.y)) {
         const { x, y } = pageTextShift(e);
         el.style.translate = `${x}px ${y}px`;
         const r = el.getBoundingClientRect();
@@ -1010,7 +1015,9 @@ function applyPageText() {
         const live = e && e.orig === el.dataset.txtOrig ? e : null;
         applyPageTextEl(el, live);
         if (!pageTextIsPhoto(el)) el.dataset.txtShown = pageTextNorm(el.textContent);
-        if (live && live.del) deleted.push(live.del === 'section' ? el.closest('section') : live.del === 'box' ? pageTextBox(el) : el);
+        // A part marked data-txt-keep stays, whatever was deleted before (2026-12-02: the banners' buttons, now on the pictures)
+        const gone = live && live.del && (live.del === 'section' ? el.closest('section') : live.del === 'box' ? pageTextBox(el) : el);
+        if (gone && !gone.matches('[data-txt-keep]')) deleted.push(gone);
     });
     deleted.forEach(x => x && x.classList.add('pt-deleted'));
     if (pageTextSelected && !pageTextSelected.isConnected) pageTextSelected = null;
@@ -4742,7 +4749,8 @@ const MATCH_SYNONYMS = { grey: 'gray', cleaner: 'washer', headlight: 'light', ta
 // it (8in rims bring their wheel cover; Side Mirror + 5 pannel doesn't bring Side Mirror too). Choosing Triton wheels must not bring the Hela line too because both say 12in. Multi parts
 // take every option the row names. No row: the part wasn't chosen.
 const BUNDLE_PART_ROWS = {
-    wheel: ['Wheels and tires'], '14in wheel': ['Wheels and tires'], windshield: ['Windshield'], mirror: ['Mirrors', 'Side mirrors', 'Overhead attachment'],
+    // (the row is "Wheels" since 2026-12-02; older requests say "Wheels and tires")
+    wheel: ['Wheels', 'Wheels and tires'], '14in wheel': ['Wheels', 'Wheels and tires'], windshield: ['Windshield'], mirror: ['Mirrors', 'Side mirrors', 'Overhead attachment'],
     'steeing wheel': ['Steering wheel'], 'steering wheel': ['Steering wheel'], 'scorecard holder': ['Scorecard holder'], light: ['Lighting', 'Headlight'], 'bag cover': ['Bag cover'], 'accessories 1': ['Sand bottle'],
     'accessories 2': ['Golf accessory, left side'], 'accessories 3': ['Golf accessory, right side'], 'premium caddie cooler': ['Premium caddie cooler'], 'caddy stand': ['Caddy stand'],
     'add-on': ['Audio', 'Audio and storage', 'Electronics and audio', 'Overhead attachment'], charger: ['Charging'], 'speed code': ['Speed code'], floormat: ['Floor mat'],

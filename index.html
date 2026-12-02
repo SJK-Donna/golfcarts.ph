@@ -54,7 +54,6 @@
             <nav id="main-nav" aria-label="Main" class="hidden min-[1360px]:flex items-center"></nav>
 
             <div class="hidden min-[1360px]:flex items-center gap-1 flex-shrink-0">
-                <button type="button" onclick="buildYourCart()" class="btn btn-primary min-h-[2.5rem] px-5 text-sm">Build your cart</button>
                 
                 <a href="carts/" onclick="event.preventDefault(); openPartsCart()" data-parts-cart class="nav-link header-icon parts-cart-link" aria-label="Your cart" title="Your cart"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg></a>
                 <!-- Be a Golfer: optional sign up / log in; shows the golfer's name once logged in (account.js) -->
@@ -77,7 +76,6 @@
         <!-- Mobile menu -->
         <div id="mobile-drawer" class="min-[1360px]:hidden hidden fixed inset-x-0 top-16 bottom-0 bg-paper border-t border-line overflow-y-auto">
             <nav aria-label="Mobile" class="px-5 sm:px-8 pt-4 pb-10 flex flex-col">
-                <a href="./" data-route="home" class="mobile-nav-link">Home</a>
                 <!-- The header's items in the same order (built from MAIN_NAV and NAV_SEGMENTS in app.js) -->
                 <div id="mobile-segment-menus"></div>
                 <a href="carts/?category=Accessories" onclick="event.preventDefault(); setCategoryAndNavigate('Accessories')" class="mobile-nav-link">Parts and accessories</a>
@@ -86,7 +84,6 @@
                 <a href="contact/" data-route="contact" class="mobile-nav-link">Contact</a>
                 <button type="button" onclick="toggleMobileMenu(false); golferHeaderClick();" class="golfer-link mobile-nav-link text-left">Be a Member</button>
                 <div class="pt-8 grid gap-3">
-                    <button type="button" onclick="toggleMobileMenu(); buildYourCart();" class="btn btn-primary w-full">Build your cart</button>
                     <a href="fleet/" data-route="solutions" class="btn btn-outline w-full">Request a fleet proposal</a>
                 </div>
             </nav>
@@ -113,7 +110,8 @@
                     <div id="quote-summary" aria-live="polite"></div>
                     <!-- The same summary as text, submitted with the form -->
                     <textarea id="quote-details" name="details" hidden></textarea>
-                    <div class="field">
+                    <!-- Hidden (2026-12-01, the user's choice): the model comes from where the pop-up was opened -->
+                    <div class="field" hidden>
                         <label for="modal-product-select">Model</label>
                         <select id="modal-product-select" name="model" onchange="onQuoteModelChange()">
                             <!-- Filled by populateModalProductDropdown() in app.js -->
@@ -205,7 +203,6 @@
                     <ul class="space-y-2.5">
                         <li><a href="use/private/" data-route="segment" data-slug="private" class="footer-link">Private golf carts</a></li>
                         <li><a href="fleet/" data-route="solutions" class="footer-link">Fleet solutions</a></li>
-                        <li><a href="custom-carts/" data-route="custom-carts" class="footer-link">Custom carts</a></li>
                         <li><a href="use/resort/" data-route="segment" data-slug="resort" class="footer-link">Resort and hospitality</a></li>
                         <li><a href="use/remanufactured/" data-route="segment" data-slug="remanufactured" class="footer-link">Rebuilt and pre owned</a></li>
                     </ul>

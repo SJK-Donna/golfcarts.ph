@@ -1054,7 +1054,7 @@ function tempoLevelIncludesLegacy(line, i, layout = '2') {
         : find('ballWasher') ? 'Bag cover, sand bottle (max 2), ball washers and Caddy Master coolers'
         : find('bagCover') ? 'GC bag cover, black' : null;
     return [
-        `${m.battery[i]} battery`,
+        shownName(`${m.battery[i]} battery`),
         wheels.length > 1 ? `${wheels[0]}, or ${wheels.length - 1} other wheel choices` : wheels[0],
         !lights ? 'No headlights' : lights.type === 'fixed' ? lights.value : lightKitsText(lights.options),
         `${tempoBodyNames({ version: line, layout }, i).length} body colors, ${m.seat[i].length} seat colors`,
@@ -1102,7 +1102,7 @@ function getTempoOptionGroupsLegacy(product, i) {
     // Wheels: the document's "Rims & Tires" are the standard choices; its "Rims Upgrade" (14", and the 12" with
     // 23x10.5 tires) are locked until the visitor turns the upgrade on (`wheelUpgrade`)
     const standardWheels = m.wheels[i], upgradeWheels = m.wheelUpgrades[i];
-    add({ id: 'wheels', section: 'Wheels and lighting', title: 'Wheels and tires', type: 'single',
+    add({ id: 'wheels', section: 'Wheels and lighting', title: 'Wheels', type: 'single',
         options: [...standardWheels, ...upgradeWheels], upgradeFrom: upgradeWheels.length ? standardWheels.length : undefined });
 
     // Golf accessories (included) and the rear flip seat (included on +2 models)
@@ -1211,12 +1211,14 @@ function tempoMatrix(product) {
     return isLegacyTempo(product) ? TEMPO_MATRIX_LEGACY : TEMPO_MATRIX;
 }
 
-// Swatches for the document's paint names that the Club Car list doesn't have (approximate screen colours)
+// Swatches for the document's paint names that the Club Car list doesn't have (approximate screen colours; the
+// Chameleon White's pearl pink, mint and blue, and the 3D Paint's holographic sweep, made stronger 2026-12-02 so the
+// cart preview shows the finish, not a plain white or grey)
 const TEMPO_EXTRA_BODY_HEX = {
     'Chameleon (7 colors) Black Red': 'linear-gradient(135deg, #1C1D1F, #8E1B22, #C4161C)',
     'Chameleon (7 colors) Violet Blue': 'linear-gradient(135deg, #5B2C83, #1F4FBF, #2F5D8A)',
     'Chameleon (7 colors) Green Blue': 'linear-gradient(135deg, #2E9E6B, #1F6FB2, #0F5A45)',
-    'Chameleon (3 colors) White': 'linear-gradient(135deg, #F5F5F2, #C9CCD1, #E3D5C3)'
+    'Chameleon (3 colors) White': 'linear-gradient(135deg, #F4F4F2, #EFE6F1, #E6F1EC, #E8EDF6)'
 };
 
 // Photos of the premium GC custom paints on a hood (the website audit, 2026-11-30): a flat swatch can't show a
@@ -1297,7 +1299,7 @@ function tempoLevelIncludes(line, i, layout = '2') {
     const wheels = find('wheels'), standard = wheels.upgradeFrom || wheels.options.length;
     const lights = find('lighting'), steering = find('steering');
     return [
-        `${m.battery[i]} battery`,
+        shownName(`${m.battery[i]} battery`),
         standard > 1 ? `${wheels.options[0]}, or ${standard - 1} other wheel choices` : wheels.options[0],
         lights ? lights.value : 'No headlights',
         `${tempoBodyNames({ version: line, layout }, i).length} body colors, ${m.seat[i].length} seat colors`,
@@ -1599,11 +1601,13 @@ function golferDocWheels() {
 // All Black rim, though its website name says Machined Black; the tire still shown as the Kraken, 2026-11-28), and the 12"
 // Triton and Hela on Kraken 23x10-12. The Golfer 2 Golf and Lifestyle 4+2 Essential have no lift. Lifted, the 12" street
 // wheels stay on offer too (the sheet lists them for the build without the lift; 2026-11-28, the user's choice: "include
-// the 12 in lift"). null: a build the sheet doesn't have (Lifestyle 2 and 4).
+// the 12 in lift"). Lifestyle 2 and 4, not in the sheet, take its Lifestyle wheels (2026-12-02).
 // With `options`, the lists as the build's wheel group names them (names it doesn't have are left out)
 const SHEET_KRAKEN_14 = ['Nokken with Chrome inserts', 'Aerion Gloss Black', 'Aerion PVD Black', 'Zeus Gloss Black and Machined', 'Athena Solid Gloss Black'];
 function sheetWheels(product, i, options) {
-    const inSheet = product.version === 'golfer' ? ['2', '2+2', '4'].includes(product.layout) : ['2+2', '4+2'].includes(product.layout);
+    // Lifestyle 2 and 4 aren't in the sheet: they follow its Lifestyle wheels too, as the 2+2 and 4+2 have them (2026-12-02, the
+    // user's choice: "match it to Bundles 11.27.26"; they had the Versions document's Golfer wheels, the Elite lifted on 78)
+    const inSheet = product.version === 'golfer' ? ['2', '2+2', '4'].includes(product.layout) : ['2', '2+2', '4', '4+2'].includes(product.layout);
     if (!inSheet) return null;
     const w = (size, rim, tire) => wheelCombo(size, rim, tire);
     const street12 = [w(12, 'Triton Machined Black', '215/35-12'), w(12, 'Hela Bright Chrome', 'Kruizer 205/40-R12')];
@@ -1611,7 +1615,9 @@ function sheetWheels(product, i, options) {
     let up = [];
     if (liftOffered(product, i)) {
         up = SHEET_KRAKEN_14.map(r => w(14, r, 'Kraken 23x10-14'));
-        if (product.version === 'golfer' && product.layout === '2') up.push(w(14, 'Gridlock Gloss Black', '225/30-14'), w(14, 'Gridlock Machined Black', '225/30-14'),
+        // (the Lifestyle 2 too: each Lifestyle build has its Golfer match's tires, Essential = Golfer, Signature = Scratch,
+        // Elite = Pro; 2026-12-02, the user's choice)
+        if (product.layout === '2') up.push(w(14, 'Gridlock Gloss Black', '225/30-14'), w(14, 'Gridlock Machined Black', '225/30-14'),
             w(14, 'Gridlock Gloss Black', 'Kraken 23x10-14'), w(12, 'Triton Machined Black', 'Kraken 23X10-12'), w(12, 'Hela Bright Chrome', 'Kraken 23X10-12'));
         if (i > 0) up.push(...street12);
     }
@@ -1696,7 +1702,13 @@ function versionsWheelsGroup(g) {
         VERSIONS_WHEELS[size].rims.forEach(rim => rims[size].push({ rim, tires: VERSIONS_WHEELS[size].tires }));
         extra[size].forEach(rim => rims[size].push({ rim, tires: [size === 14 ? 'Kraken 23x10-14' : VERSIONS_WHEELS[size].tires[0]] }));
     });
-    if (!rims[14].some(r => r.rim === 'Nokken with Chrome inserts')) rims[14].push({ rim: 'Nokken with Chrome inserts', tires: [LIFT_KRAKEN_TIRE] });
+    // every 14" wheel the Bundles sheet lists, on its Kraken tire (the Nokken, and the Aerion PVD Black: 2026-12-02, Lifestyle 2
+    // and 4 follow the sheet's Lifestyle wheels and their list didn't have it)
+    SHEET_KRAKEN_14.forEach(rim => {
+        const r = rims[14].find(x => x.rim === rim);
+        if (!r) rims[14].push({ rim, tires: [LIFT_KRAKEN_TIRE] });
+        else if (!r.tires.includes(LIFT_KRAKEN_TIRE)) r.tires = [...r.tires, LIFT_KRAKEN_TIRE];
+    });
     const combos = size => rims[size].flatMap(r => r.tires.map(t => wheelCombo(size, r.rim, t)));
     const options = [...std, ...combos(12), ...combos(14)];
     const labels = Object.fromEntries(options.map(n => { const p = parseWheel(n); return [n, p ? `${p.size}" ${p.rim} rims, ${p.tire} tires` : n === WHEEL_STEEL_8 ? '8" steel rims with cover, standard tires' : '10" 5-spoke gunmetal alloy rims, standard tires']; }));
@@ -1760,7 +1772,7 @@ function codeTempoOptionGroups(product, i) {
     // upgrade on (`wheelUpgrade`)
     const standardWheels = s.plainRims ? [m.wheelsPlain] : m.wheels[i];
     const upgradeWheels = s.wheels14 ? m.wheels14 : [];
-    add({ id: 'wheels', section: 'Wheels and lighting', title: 'Wheels and tires', type: 'single',
+    add({ id: 'wheels', section: 'Wheels and lighting', title: 'Wheels', type: 'single',
         options: [...standardWheels, ...upgradeWheels], upgradeFrom: upgradeWheels.length ? standardWheels.length : undefined });
 
     // Golf accessories (Golfer 2 and 4): bag cover, sand bottle, and a cooler or a ball and club cleaner each side
@@ -1900,7 +1912,7 @@ const NAV_SEGMENTS = [
         description: 'Essential, Signature and Elite builds with optional upgrades, for family transport and life around a private property.',
         image: 'image/Products/Tempo 2+2 - Family.png',
         version: 'lifestyle',
-        links: [{ label: 'Compare builds', anchor: 'compare' }, { label: 'Explore lifted packages', anchor: 'lifted' }],
+        links: [{ label: 'Compare builds', anchor: 'compare' }], // (Explore lifted packages went with its section, 2026-12-02)
         subcategories: [
             // menuHeading: false: the dropdown lists the models without a 'Models' heading above them
             { id: 'models', label: 'Models', menuHeading: false, groups: [{ label: 'Models', items: ['l-tempo-2', 'l-tempo-2-2', 'l-tempo-4', 'l-tempo-4-2'] }] }
@@ -1942,8 +1954,6 @@ const NAV_SEGMENTS = [
         description: 'Rebuilt golf and lifestyle carts, with utility where available. Each unit is quoted with its seating layout, rebuild scope, battery type and condition, included equipment, warranty terms and available upgrades.',
         image: 'image/Products/reman 4.png',
         // The page's hero (2026-11-19): three rebuilt carts, the middle one in front (renderPhotoTrio)
-        // Under the photos, after a line (2026-11-19): the cart market banner, coming soon
-        heroBanner: { src: 'image/reman/cart-market-coming-soon.jpg', alt: 'Cart Market, a marketplace for your cart: coming soon' },
         heroTrio: [
             { src: 'image/reman/reman-red.jpg', alt: 'A rebuilt red Tempo, lifted, with off-road tires, alloy wheels and a chrome grille' },
             { src: 'image/reman/reman-silver.jpg', alt: 'A rebuilt silver Precedent four-seater with striped seats, and its dashboard' },
@@ -1956,24 +1966,19 @@ const NAV_SEGMENTS = [
                 intro: 'Availability changes as units are rebuilt. Ask for the current units, photos and rebuild details.',
                 groups: [{ label: 'Available Builds', items: ['r-tempo-2', 'r-tempo-2-custom', 'r-tempo-2-2', 'r-tempo-2-2-lifted', 'r-tempo-4'] }]
             }
-        ],
-        // Coming soon (2026-11-19): Golfers (account holders) will post and sell their own carts here; until then the
-        // section says so, and the menu lists it marked as coming
-        comingSoon: {
-            id: 'sell',
-            label: 'Sell your cart',
-            title: 'Sell your cart here, as a Member.',
-            text: 'Soon, Members will be able to post their own carts on this page, with photos and details, for other buyers to see. Sign up as a Member now and you\'ll be ready when it opens.'
-        }
+        ]
+        // The Coming soon parts (Cart Market banner, Sell your cart section and menu item) were taken out (2026-12-01, the user's choice)
     }
 ];
 
 // Header navigation order from the website review (30 Oct 2026): private carts first, then fleet, custom
 // builds, resort, rebuilt carts, aftersales and stories. Parts and Accessories sits under Service and Support.
 const MAIN_NAV = [
+    { label: 'Home', href: './', page: 'home' },
     { segment: 'private' },
     { label: 'Fleet Solutions', href: 'fleet/', page: 'solutions' },
-    { label: 'Custom Carts', href: 'custom-carts/', page: 'custom-carts' },
+    // Custom Carts hidden for now (2026-12-01, the user's choice)
+    // { label: 'Custom Carts', href: 'custom-carts/', page: 'custom-carts' },
     { segment: 'resort' },
     { segment: 'remanufactured' },
     { label: 'Service & Support', href: 'service/', page: 'service' },
@@ -2971,8 +2976,8 @@ function renderFinder() {
     const trail = [use && use.label, model && model.label].filter(Boolean);
     dialog.innerHTML = `
         <div class="finder-head">
-            <ol class="finder-steps" aria-label="Step ${finder.step} of 2">
-                ${['Use', 'Seats'].map((s, i) => `<li${i + 1 === finder.step ? ' aria-current="step"' : ''}${i + 1 < finder.step ? ' class="is-done"' : ''}><span class="finder-step-num" aria-hidden="true">${i + 1 < finder.step ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25"><path d="M3.5 8.5l3 3 6-7"/></svg>' : i + 1}</span>${s}</li>`).join('')}
+            <ol class="finder-steps" aria-label="Steps">
+                ${['Use', 'Seats'].map((s, i) => `<li${i + 1 === finder.step ? ' aria-current="step"' : ''}${i + 1 < finder.step ? ' class="is-done"' : ''}><span class="finder-step-num" aria-hidden="true">${i + 1 < finder.step ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}</span>${s}</li>`).join('')}
             </ol>
             <button type="button" onclick="closeFinder()" aria-label="Close" class="auth-close">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -2983,7 +2988,6 @@ function renderFinder() {
         <div class="finder-grid ${{ 2: 'finder-grid-2', 3: 'finder-grid-3', 4: 'finder-grid-4' }[cards.length] || ''}">${cards.join('')}</div>
         <div class="finder-foot">
             ${finder.step > 1 ? '<button type="button" onclick="finderBack()" class="btn btn-outline min-h-[2.75rem] px-5 text-sm">Back</button>' : '<span></span>'}
-            <a href="${routeHref('segment', finder.use || 'private')}" data-route="segment" data-slug="${finder.use || 'private'}" onclick="closeFinder()" class="link text-sm">See all ${use ? use.short : 'Private Golf Carts'} models</a>
         </div>`;
     const first = dialog.querySelector('.finder-card');
     if (first) setTimeout(() => first.focus(), 0);
@@ -3111,7 +3115,8 @@ function populateModalProductDropdown() {
     if (select) {
         // Values are product slugs (two carts share the name "Tempo 2"); menu models without a page use their name
         const extraModels = Object.values(VEHICLE_MODELS).filter(m => !m.slug);
-        select.innerHTML = PRODUCTS_DATA.map(p => `<option value="${p.slug}">${p.name} (${categoryLabel(p.category)})</option>`).join('')
+        // A blank first: the Model field is hidden (2026-12-01), so a pop-up opened without a model sends none
+        select.innerHTML = '<option value=""></option>' + PRODUCTS_DATA.map(p => `<option value="${p.slug}">${p.name} (${categoryLabel(p.category)})</option>`).join('')
             + extraModels.map(m => `<option value="${m.name}">${m.name}</option>`).join('');
     }
 }
@@ -3193,6 +3198,7 @@ function openQuoteModal(productName = '', notes = '') {
     const notesField = document.getElementById('modal-notes');
     if (notesField) notesField.value = notes;
     if (modal) {
+        if (select) select.value = '';
         if (productName && select) {
             const match = findProductRef(productName);
             if (match) select.value = match.slug;
@@ -3329,7 +3335,7 @@ function renderQuoteSummary() {
         <p class="text-sm font-medium text-ink mb-2">Your request</p>
         <dl class="border-y border-line divide-y divide-line text-sm">
             ${getQuoteSummaryRows().map(([k, v]) => `
-                <div class="grid grid-cols-[7rem_1fr] gap-3 py-2"><dt class="text-mute">${k}</dt><dd class="text-ink">${v}</dd></div>
+                <div class="grid grid-cols-[7rem_1fr] gap-3 py-2"><dt class="text-mute">${k}</dt><dd class="text-ink">${shownName(v)}</dd></div>
             `).join('')}
         </dl>`;
 }
@@ -3344,6 +3350,7 @@ function renderApp() {
     if (homeStage) { homeStage.stop(); homeStage = null; }
     if (detailDepth) { detailDepth.stop(); detailDepth = null; }
 
+    viewport.dataset.page = currentPage;
     if (currentPage === 'home') {
         viewport.innerHTML = renderHomePage();
         initHomePage();
@@ -3444,9 +3451,10 @@ function renderBatteryBar(value, side) {
 function renderHomeBatteryCompare() {
     return `
         <section id="home-battery" class="rise home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12">
-            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mb-12 lg:mb-16">
-                <h2 class="type-xl text-ink lg:col-span-7">Lead-acid or lithium?</h2>
-                <p class="measure lg:col-span-5">It comes down to a lower price today, or lower costs and less upkeep over the life of the cart.</p>
+            <!-- Centred, the line under the heading, at every screen size (2026-12-02, the user's choice) -->
+            <div class="flex flex-col items-center text-center gap-4 lg:gap-6 mb-12 lg:mb-16" data-txt-fixed>
+                <h2 class="type-xl text-ink">Lead-acid or lithium?</h2>
+                <p class="measure">It comes down to a lower price today, or lower costs and less upkeep over the life of the cart.</p>
             </div>
 
             <div class="max-w-5xl mx-auto">
@@ -3562,12 +3570,13 @@ function renderHomeBanners() {
                             : `<img src="${attrText(b.image)}" alt="${attrText(b.alt)}" width="2880" height="864" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`}
                     </div>
                 `).join('')}
+                <!-- Each banner's button, on its picture (2026-12-02, the user's choice) -->
+                <div id="home-banner-ctas" class="banner-cta-over" data-txt-keep>
+                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" ${b.route === 'segment' && b.slug === 'private' ? 'onclick="event.preventDefault(); openFinder()" aria-haspopup="dialog"' : `data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''}`} class="btn btn-primary ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(b.cta || 'Learn more')}</a>`).join('')}
+                    </div>
             </div>
             <div class="banner-bar">
-                <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 py-4 flex flex-wrap items-center justify-between gap-4">
-                    <div id="home-banner-ctas">
-                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" ${b.route === 'segment' && b.slug === 'private' ? 'onclick="event.preventDefault(); openFinder()" aria-haspopup="dialog"' : `data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''}`} class="btn btn-primary ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(b.cta)}</a>`).join('')}
-                    </div>
+                <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 py-4 flex flex-wrap items-center justify-end gap-4">
                     <div class="flex items-center gap-4">
                         <p class="text-sm text-mute tabular-nums hidden sm:block"><span id="home-banner-index">1</span> / ${total}</p>
                         <div class="banner-progress" aria-hidden="true" data-txt-pass>
@@ -3731,7 +3740,6 @@ function renderHomeRange() {
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-6 lg:mb-8">
                     <h2 id="home-range-title" class="type-xl text-ink max-w-[13ch]">Available from two to 23 seats.</h2>
-                    <a href="${routeHref('products')}" data-route="products" class="link self-start md:self-auto">See every cart</a>
                 </div>
                 <ul class="lineup lineup-range" aria-label="Model families">
                     ${HOME_LINEUP.map((c, i) => `
@@ -4060,13 +4068,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWarrant
 
 function renderHomeInside() {
     return `
-        <section class="rise home-inside" aria-labelledby="home-inside-title">
-            <!-- Centred (2026-11-17): the warranty's small print and its button in one column. The heading is for screen
+        <section class="rise home-inside" aria-labelledby="home-inside-title" data-txt-fixed>
+            <!-- Centred (2026-11-17), the page's full width (2026-12-02): the warranty's small print and its button in one column. The heading is for screen
                  readers only (2026-11-18); it stays in place so the page editor's saved edits keep their positions -->
-            <div class="max-w-3xl mx-auto px-5 sm:px-8 py-12 lg:py-[4.5rem] text-center">
+            <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 py-12 lg:py-[4.5rem] text-center">
                 <h2 id="home-inside-title" class="sr-only">Warranty.</h2>
                 <div class="space-y-6">
-                    <p class="text-[0.8125rem] leading-relaxed text-mute measure mx-auto">*The Club Car Golf Carts comes with comprehensive warranty coverage for added peace of mind, including a limited lifetime warranty on the vehicle mainframe, up to 5 years on lithium batteries, 4 years on FLA batteries, suspension, electric components, seats, canopy, and other major parts, and 3 years on the electric powertrain and body group. AGM batteries and other remaining components are covered for 2 years, while the lithium charger has a 1.5-year warranty. Warranty coverage is subject to applicable operating-hour limits and Club Car's terms and conditions.</p>
+                    <p class="text-[0.8125rem] leading-relaxed text-mute mx-auto">*The Club Car Golf Carts comes with comprehensive warranty coverage for added peace of mind, including a limited lifetime warranty on the vehicle mainframe, up to 5 years on lithium batteries, 4 years on FLA batteries, suspension, electric components, seats, canopy, and other major parts, and 3 years on the electric powertrain and body group. AGM batteries and other remaining components are covered for 2 years, while the lithium charger has a 1.5-year warranty. Warranty coverage is subject to applicable operating-hour limits and Club Car's terms and conditions.</p>
                     <button type="button" onclick="openWarrantyModal()" class="btn btn-primary btn-sm">Click for more info</button>
                 </div>
             </div>
@@ -4081,24 +4089,30 @@ function renderHomeInside() {
 // picking another build drives the cart off and the next one in. Still for reduced motion. (The drifting leaves
 // were taken out 2026-11-26.)
 // ==========================================
-const HOME_STAGE_SLUG = 'golfer-tempo-2';
+// Golfer / Lifestyle toggle (2026-12-01, the user's choice): the stage shows the Golfer 2 or the Lifestyle 2
+const HOME_STAGE_LINES = { golfer: 'golfer-tempo-2', lifestyle: 'lifestyle-tempo-2' };
+let homeStageLine = 'golfer';
+const homeStageSlug = () => HOME_STAGE_LINES[homeStageLine];
 // Backdrop per build: centre, middle and edge of the radial gradient
 const HOME_STAGE_BACKDROPS = {
     golf: ['#FBFBF8', '#E9EEE0', '#C9D4B8'],
     scratch: ['#FCFAF6', '#EFE8DA', '#D6C9AE'],
-    pro: ['#FAFBFB', '#E6EAEC', '#C3CCD1']
+    pro: ['#FAFBFB', '#E6EAEC', '#C3CCD1'],
+    essential: ['#FBFBF8', '#ECEEE6', '#CDD3C3'],
+    signature: ['#FCFAF6', '#EFE9DE', '#D8CCB4'],
+    elite: ['#FAFAFB', '#E8E8EC', '#C8C8D0']
 };
 
 let homeStage = null;
 let homeStageIndex = 0;
 
-// The Golfer 2's builds, each with its photo, the body colour in that photo, its standard body colours and its backdrop
+// The shown line's builds, each with its photo, the body colour in that photo, its standard body colours and its backdrop
 function homeStageBuilds() {
-    const product = PRODUCTS_DATA.find(p => p.slug === HOME_STAGE_SLUG);
-    return TEMPO_LINES.golfer.levels.map((level, k) => ({
+    const product = PRODUCTS_DATA.find(p => p.slug === homeStageSlug());
+    return TEMPO_LINES[homeStageLine].levels.map((level, k) => ({
         level, product,
         photo: product.buildPhotos[level.id],
-        body: product.buildLooks[level.id].body,
+        body: (product.buildLooks[level.id] || {}).body || '',
         colors: getProductBodyColors(product, k).filter(c => c.tier === 'Standard Club Car Colors'),
         backdrop: HOME_STAGE_BACKDROPS[level.id]
     }));
@@ -4129,7 +4143,7 @@ const HOME_COMPARE_ROWS = [
         [OPT('light-cc-deluxe'), 'Club Car Tempo Deluxe Light Kit, or no headlight']]],
     ['Colors', 'colors'],
     ['Canopy', [[null, '2 Pass Canopy: white or beige'], [null, '2 Pass Canopy: white, beige or black'], [null, '2 Pass Canopy: white, beige or black']]],
-    ['Battery', [[OPT('battery-trojan-8v'), 'Trojan FLA'], [OPT('battery-trojan-8v'), 'Trojan FLA'], [OPT('battery-battlite'), 'Battlite lithium']]],
+    ['Battery', [[OPT('battery-trojan-8v'), 'Lead-acid'], [OPT('battery-trojan-8v'), 'Lead-acid'], [OPT('battery-battlite'), 'Lithium']]],
     ['Rims & tires', [[OPT('wheel-8-steel'), '8" steel rims with cover'],
         [OPT('wheel-8-steel'), '8" steel rims with cover, 12" Triton Machined Black (215/35-12 tires) or 12" Hela Bright Chrome (Kruizer 205/40-R12 tires)'],
         [OPT('wheel-10-5spoke-gunmetal'), '10" 5 Spoke Alloy Wheel in Gunmetal, 12" Triton Machined Black (215/35-12 tires) or 12" Hela Bright Chrome (Kruizer 205/40-R12 tires)']]],
@@ -4185,8 +4199,10 @@ function renderHomeCompare(product, buildSet) {
 
 let homeCompareReturnFocus = null;
 function openHomeStageCompare() {
-    const product = PRODUCTS_DATA.find(p => p.slug === HOME_STAGE_SLUG);
+    // The pop-up compares the Golfer builds; the Lifestyle builds are compared on the Lifestyle page
+    const product = PRODUCTS_DATA.find(p => p.slug === homeStageSlug());
     const buildSet = getProductBuildSet(product);
+    const lifestyle = homeStageLine === 'lifestyle';
     if (!buildSet) return;
     let modal = document.getElementById('home-compare-modal');
     if (!modal) {
@@ -4201,9 +4217,9 @@ function openHomeStageCompare() {
             <button type="button" onclick="closeHomeStageCompare()" class="absolute top-3 right-3 w-10 h-10 flex items-center justify-center text-ink" aria-label="Close">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
-            <p class="text-xs text-mute">${product.name} · Club Car Tempo</p>
+            <p class="text-xs text-mute">${lifestyle ? `Lifestyle ${product.layout}` : product.name} · Club Car Tempo</p>
             <h2 id="home-compare-title" class="type-md text-ink mt-1 mb-3">Compare ${buildSet.builds.map(buildLabelHtml).join(', ')}.</h2>
-            ${renderHomeCompare(product, buildSet)}
+            ${lifestyle ? `<div class="home-compare-scroll">${renderBuildCompareTable(tempoBuildSet('lifestyle'))}</div>` : renderHomeCompare(product, buildSet)}
             <div class="flex flex-wrap gap-3 mt-4">
                 <a href="${routeHref('product-details', product.slug)}" data-route="product-details" data-slug="${product.slug}" onclick="closeHomeStageCompare()" class="btn btn-primary min-h-[2.5rem] text-sm">Build your ${product.name}</a>
                 <button type="button" onclick="closeHomeStageCompare()" class="btn btn-outline min-h-[2.5rem] text-sm">Close</button>
@@ -4266,8 +4282,20 @@ const HOME_STAGE_FEATURES = {
     scratch: ['charger', 'ballHolder', 'cups', 'cooler', 'mirror', 'sand', 'speaker'],
     pro: ['charger', 'ballHolder', 'cups', 'cooler', 'mirror', 'sand', 'steering', 'carplay']
 };
-const homeStageFeats = level => (HOME_STAGE_FEATURES[level.id] || []).map(k => HOME_STAGE_FEATURE[k])
-    .map(f => `<li><img src="${f.image}" alt="${f.alt}" title="${f.alt}" width="320" height="320" loading="lazy"><span aria-hidden="true">${f.name}</span></li>`).join('');
+// prev (2026-12-02): the features of the build shown before; the ones this build adds pop in, ringed in green with a
+// "+" (in turn, --k), so a higher build's extras stand out
+const homeStageFeats = (level, prev) => {
+    let added = 0;
+    return (HOME_STAGE_FEATURES[level.id] || []).map(key => {
+        const f = HOME_STAGE_FEATURE[key], isNew = prev && !prev.includes(key);
+        return `<li${isNew ? ` class="is-new" style="--k:${added++}"` : ''}><img src="${f.image}" alt="${f.alt}" title="${f.alt}" width="320" height="320" loading="lazy"><span aria-hidden="true">${f.name}</span></li>`;
+    }).join('');
+};
+// The caption's note: how many this build adds to the one before (blank when none)
+const homeStageFeatsMore = (level, prev) => {
+    const n = prev ? (HOME_STAGE_FEATURES[level.id] || []).filter(k => !prev.includes(k)).length : 0;
+    return n ? `+${n} with ${level.name}` : '';
+};
 
 function renderHomeStage() {
     const builds = homeStageBuilds();
@@ -4279,16 +4307,16 @@ function renderHomeStage() {
                 <div class="home-stage-cart" aria-hidden="true">
                     <div class="home-stage-bob">
                         <div class="home-stage-tilt">
-                            <div class="home-stage-drive"><img src="${photo}" alt=""></div>
+                            <div class="home-stage-drive"><img src="${photo}" alt="" onerror="if(!this.dataset.retry&&/\.webp$/.test(this.src)){this.dataset.retry=1;this.src=this.src.replace(/\.webp$/,'')}"></div>
                         </div>
                     </div>
                 </div>
 
                 <div class="home-stage-copy">
-                    <p class="home-stage-eyebrow">${product.name} · Club Car Tempo</p>
+                    <p class="home-stage-eyebrow">${homeStageLine === 'lifestyle' ? `Lifestyle ${product.layout}` : product.name} · Club Car Tempo</p>
                     <h2 id="home-stage-title" class="home-stage-title home-stage-swap" data-txt-scope="${level.id}">${buildLabelHtml(level)}</h2>
                     <p id="home-stage-tagline" class="home-stage-tagline home-stage-swap" data-txt-scope="${level.id}">${level.tagline}</p>
-                    <p id="home-stage-desc" class="home-stage-desc home-stage-swap" data-txt-scope="${level.id}">${level.about || level.blurb}</p>
+                    <p id="home-stage-desc" class="home-stage-desc home-stage-swap" data-txt-scope="${level.id}">${level.about || level.blurb || level.tagline}</p>
                     <div class="flex flex-wrap gap-3 pt-1">
                         <button type="button" onclick="buildFromHomeStage()" class="btn btn-primary" data-txt-scope="${level.id}"><span id="home-stage-build">Build the ${buildLabelHtml(level)}</span></button>
                         <button type="button" onclick="quoteFromHomeStage()" class="btn btn-outline">Get a quote</button>
@@ -4303,11 +4331,14 @@ function renderHomeStage() {
                 </div>
 
                 <div class="home-stage-models">
+                    <div class="home-stage-lines" role="group" aria-label="Cart line">
+                        ${Object.keys(HOME_STAGE_LINES).map(k => `<button type="button" class="home-stage-line" aria-pressed="${k === homeStageLine}" onclick="setHomeStageLine('${k}')">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}
+                    </div>
                     <p id="home-stage-models-label" class="home-stage-eyebrow">Choose a build</p>
                     <div class="home-stage-cards" role="group" aria-labelledby="home-stage-models-label" data-txt-pass>
                         ${builds.map((b, k) => `
                             <button type="button" class="home-stage-card" data-build="${k}" aria-pressed="${k === 0}">
-                                <img src="${b.photo}" alt="" loading="lazy">
+                                <img src="${b.photo}" alt="" loading="lazy" onerror="if(!this.dataset.retry&&/\.webp$/.test(this.src)){this.dataset.retry=1;this.src=this.src.replace(/\.webp$/,'')}">
                                 <span>${buildLabelHtml(b.level)}</span>
                             </button>
                         `).join('')}
@@ -4315,7 +4346,7 @@ function renderHomeStage() {
                     <!-- The body colours, under the build cards (2026-11-17) -->
                     <div class="home-stage-shown">
                         <div class="home-stage-swatches" role="radiogroup" aria-label="Body color" hidden>${homeStageSwatches(builds[0])}</div>
-                        <p>Shown in <b id="home-stage-body">${body}</b></p>
+                        <p${body ? '' : ' hidden'}>Shown in <b id="home-stage-body">${body}</b></p>
                         <button type="button" onclick="openHomeStageCompare()" class="btn btn-outline home-stage-compare">Compare builds</button>
                     </div>
                 </div>
@@ -4326,10 +4357,23 @@ function renderHomeStage() {
     `;
 }
 
+// The toggle: the stage again, for the other line
+function setHomeStageLine(line) {
+    if (line === homeStageLine || !HOME_STAGE_LINES[line]) return;
+    homeStageLine = line;
+    const section = document.getElementById('home-stage');
+    if (!section) return;
+    if (typeof releasePageText === 'function') releasePageText(section);
+    section.outerHTML = renderHomeStage();
+    document.getElementById('home-stage').classList.add('is-visible');
+    initHomeStage();
+    if (typeof applyPageText === 'function') applyPageText();
+}
+
 // The stage's Build button opens the Golfer 2 builder on the shown build
 function buildFromHomeStage() {
     const { level } = homeStageBuilds()[homeStageIndex];
-    navigateTo('product-details', HOME_STAGE_SLUG);
+    navigateTo('product-details', homeStageSlug());
     setTimeout(() => {
         focusBuildLevel(level.id);
         scrollToDetailSection('build');
@@ -4338,7 +4382,7 @@ function buildFromHomeStage() {
 
 function quoteFromHomeStage() {
     const { level } = homeStageBuilds()[homeStageIndex];
-    openQuoteModal(HOME_STAGE_SLUG, `Build: ${level.name}`);
+    openQuoteModal(homeStageSlug(), `Build: ${level.name}`);
 }
 
 function initHomeStage() {
@@ -4367,6 +4411,7 @@ function initHomeStage() {
     const setBackdrop = stops => ['--stage-inner', '--stage-mid', '--stage-outer'].forEach((v, k) => section.style.setProperty(v, stops[k]));
 
     const showBuild = i => {
+        const prevFeats = HOME_STAGE_FEATURES[homeStageBuilds()[homeStageIndex].level.id] || [];
         homeStageIndex = i;
         colorToken++; // drops a repaint of the previous build that's still on its way
         const build = homeStageBuilds()[i];
@@ -4376,10 +4421,12 @@ function initHomeStage() {
         swatches.innerHTML = homeStageSwatches(build);
         find('#home-stage-title').innerHTML = buildLabelHtml(build.level);
         find('#home-stage-tagline').textContent = build.level.tagline;
-        find('#home-stage-desc').textContent = build.level.about || build.level.blurb;
+        find('#home-stage-desc').textContent = build.level.about || build.level.blurb || build.level.tagline;
         find('#home-stage-build').innerHTML = `Build the ${buildLabelHtml(build.level)}`;
         find('#home-stage-body').textContent = build.body;
-        feats.innerHTML = homeStageFeats(build.level);
+        find('#home-stage-body').parentElement.hidden = !build.body;
+        feats.innerHTML = homeStageFeats(build.level, prevFeats);
+        feats.parentElement.dataset.more = homeStageFeatsMore(build.level, prevFeats);
         feats.scrollLeft = 0;
         updateArrows();
         section.querySelectorAll('.home-stage-card').forEach((c, k) => c.setAttribute('aria-pressed', String(k === i)));
@@ -4425,10 +4472,11 @@ function initHomeStage() {
         if (!color) return;
         swatches.querySelectorAll('.home-stage-swatch').forEach(b => b.setAttribute('aria-checked', String(b.dataset.color === name)));
         find('#home-stage-body').textContent = name;
+        find('#home-stage-body').parentElement.hidden = false;
         const token = ++colorToken;
         setBackdrop(name === build.body ? build.backdrop : homeStageTint(color.hex));
         if (name === build.body) { photo.src = build.photo; return; }
-        renderCartPreview(`${HOME_STAGE_SLUG}:${build.level.id}`, { body: color.hex }).then(url => {
+        renderCartPreview(`${homeStageSlug()}:${build.level.id}`, { body: color.hex }).then(url => {
             if (url && token === colorToken) photo.src = url;
         }).catch(() => {
             livePreviewAvailable = false;
@@ -4665,7 +4713,7 @@ function renderHomeTrust() {
                 </div>
                 <!-- Branches, clients and carts sold (2026-11-25, the user's figures), under the heading and the logos (2026-11-26) -->
                 <div class="lg:col-span-12">
-                    <dl class="home-trust-stats grid grid-cols-3 gap-6 border-t border-line pt-10 max-w-4xl mx-auto text-center">
+                    <dl class="home-trust-stats grid grid-cols-3 gap-3 sm:gap-6 border-t border-line pt-10 max-w-4xl mx-auto text-center">
                         <div><dt class="text-sm lg:text-base text-mute">Branches</dt><dd class="mt-2"><a href="./#home-branches" onclick="event.preventDefault(); goToHomeSection('home-branches')" class="group block"><span class="type-lg text-green block">${BRANCHES.length}</span><span class="link text-sm">See the map</span></a></dd></div>
                         <div><dt class="text-sm lg:text-base text-mute">Clients</dt><dd class="type-lg text-green mt-2">1,300+</dd></div>
                         <div><dt class="text-sm lg:text-base text-mute">Carts sold</dt><dd class="type-lg text-green mt-2">2,000+</dd></div>
@@ -5080,6 +5128,10 @@ function renderHomePage() {
         ${renderHomeRange()}
         ${renderHomeUses()}
         ${renderHomePromo()}
+        <section class="home-stage-intro max-w-site mx-auto px-5 sm:px-8 lg:px-12" aria-labelledby="home-stage-intro-title">
+            <!-- (2026-12-02, the user's wording; Golfer and Lifestyle in green, handwritten) -->
+            <h2 id="home-stage-intro-title" class="home-stage-intro-title text-ink text-center">Play Without Limits with <span class="hand-script">Golfer</span>.<br>Live Without Compromise with <span class="hand-script">Lifestyle</span>.</h2>
+        </section>
         ${renderHomeStage()}
         ${renderHomeInside()}
         ${renderHomeBatteryCompare()}
@@ -5395,7 +5447,7 @@ const COLOR_FAMILIES = {
                 { name: 'Metallic Black', hex: '#2A2B2E' }
             ] },
             { tier: 'Premium GC Custom Paint', colors: [
-                { name: '3D Paint', hex: 'linear-gradient(135deg, #C9CCD1, #5E6670, #E8EAEC)' },
+                { name: '3D Paint', hex: 'linear-gradient(135deg, #AEB3BB, #B98AC9, #7FB8D1, #9EC48A, #CDB87A, #AEB3BB)' },
                 { name: 'Chameleon (7 colors)', hex: CHAMELEON_SWATCH },
                 { name: 'Chameleon (3 colors)', hex: CHAMELEON_SWATCH }
             ] }
@@ -5409,7 +5461,7 @@ const COLOR_FAMILIES = {
                 { name: 'Cashmere', hex: '#E3DACA' }, { name: 'Black', hex: '#1C1D1F' }, { name: 'Cayenne', hex: '#A4402A' }
             ] },
             { tier: 'Premium GC Custom Paint', colors: [
-                { name: '3D Paint', hex: 'linear-gradient(135deg, #C9CCD1, #5E6670, #E8EAEC)' },
+                { name: '3D Paint', hex: 'linear-gradient(135deg, #AEB3BB, #B98AC9, #7FB8D1, #9EC48A, #CDB87A, #AEB3BB)' },
                 { name: 'Chameleon (7 colors)', hex: CHAMELEON_SWATCH },
                 { name: 'Chameleon (3 colors)', hex: CHAMELEON_SWATCH }
             ] }
@@ -6535,7 +6587,19 @@ function selectDetailColor(index, fromVisitor) {
     updateDetailBuildSummary();
 }
 
+// A lifted cart needs its wheels chosen before it's quoted or saved (2026-12-02)
+function liftWheelsMissing() {
+    const product = currentDetailProduct();
+    const o = detailBuild.options || {};
+    if (!product || !isTempoVersion(product) || !o.lift || o.wheels) return false;
+    showToast('Choose the wheels and tires for your lifted cart first.');
+    const box = document.querySelector('#detail-options [data-opt-key^="wheels:"]');
+    if (box) box.closest('.opt-group, .opt-subpanel, .opt-section')?.scrollIntoView({ block: 'center' });
+    return true;
+}
+
 function requestQuoteInColor() {
+    if (liftWheelsMissing()) return;
     const product = PRODUCTS_DATA.find(p => p.slug === currentSlug);
     if (product) openQuoteModal(product.slug);
 }
@@ -6549,6 +6613,7 @@ function showDetailOptions() {
     const section = document.getElementById('options');
     if (!section) return;
     section.hidden = false;
+    updateBuildPanel();
     scrollToDetailSection('options');
 }
 
@@ -6650,11 +6715,11 @@ function updateBuildSummaryLine() {
 function buildIncludedItems(product, i, o) {
     const all = getTempoOptionGroups(product, i);
     return all.filter(g => isIncludedNow(g, o)).map(g => {
-        if (g.type === 'fixed') { const up = all.find(u => u.replaces === g.id), v = up && describeTempoChoice(product, i, up, o); return [g.title, v || g.value]; }
+        if (g.type === 'fixed') { const up = all.find(u => u.replaces === g.id), v = up && describeTempoChoice(product, i, up, o); return [g.title, v || g.value, !!v]; }
         // The wheels by their full name, not the Bundles' code ("8in", 2026-11-27)
         if (g.id === 'wheels') return [g.title, wheelLabel(describeTempoChoice(product, i, g, o)).replace('rims with cover', 'rims with wheel cover')];
         return [g.title, describeTempoChoice(product, i, g, o)];
-    }).filter(([, v]) => v).map(([t, v]) => [t, shownName(v)]);
+    }).filter(([, v]) => v).map(([t, v, up]) => [t, shownName(v), !!up]);
 }
 
 // Included as the build stands: fixed items, included choices, and the wheels while on a standard (not upgrade) wheel
@@ -6709,31 +6774,43 @@ function renderBuildPanel(product) {
         .filter(g => !isIncludedNow(g, o))
         .map(g => [g.title, describeTempoChoice(product, i, g, o)])
         .filter(([, v]) => v);
+    const upgraded = new Set(choices.map(([t]) => t));
+    const included = buildIncludedItems(product, i, o).filter(([t]) => !upgraded.has(t));
+    const tagged = (label, value) => row(`${label} <span class="build-upgrade-tag">Upgrade</span>`, value);
     const row = (label, value, hex) => `
         <div class="build-panel-row">
             <dt>${label}</dt>
             <dd>${hex ? `<span class="detail-trim-dot" style="background:${hex}"></span>` : ''}<span>${shownName(value)}</span></dd>
         </div>`;
+    // The cart in its chosen colours, as the colour preview shows it (2026-12-02, the user's choice; kept in step by
+    // syncBuildPanelPhoto)
+    const preview = document.getElementById('detail-color-img');
+    const photo = preview && preview.getAttribute('src');
     return `
+        ${photo ? `<div class="build-panel-photo"><img src="${attrText(photo)}" alt="${attrText(product.name)} in the chosen colors" onload="placeBuildPanel()"></div>` : ''}
         <div class="build-panel-head">
             <p class="text-sm text-on-band-mute">Your build</p>
-            <p class="type-md mt-1">${buildTitleHtml(product, level)}</p>
+            <p class="type-md mt-1">${buildTitleHtml(product, level)} <button type="button" onclick="scrollToDetailSection('build')" class="build-panel-link build-panel-change">Change build</button></p>
         </div>
         <div class="build-panel-scroll">
-            <dl class="build-panel-list">
+            <div class="build-panel-col"><p class="build-panel-sub">Colors</p><dl class="build-panel-list">
                 ${colors.map(([l, v, h]) => row(l, v, h)).join('')}
-            </dl>
+            </dl></div>
+            <!-- (2026-12-02, the user's choice) what the build includes, and the upgrades chosen; an included item that is
+                 upgraded (the battery to lithium, the wheels) moves from Included to Upgrades -->
+            <div class="build-panel-col build-panel-col-included"><p class="build-panel-sub">Included</p>
             <dl class="build-panel-list">
-                ${choices.map(([l, v]) => row(l, v)).join('')}
+                ${included.map(([l, v]) => row(l, v)).join('')}
+            </dl></div>
+            ${choices.length ? `<div class="build-panel-col"><p class="build-panel-sub">Upgrades</p>
+            <dl class="build-panel-list">
+                ${choices.map(([l, v]) => tagged(l, v)).join('')}
             </dl>
-            <p class="build-panel-links">
-                <button type="button" onclick="scrollToDetailSection('build')" class="build-panel-link">Change build</button>
-                <button type="button" onclick="scrollToDetailSection('colors')" class="build-panel-link">Change colors</button>
-                <button type="button" onclick="saveCurrentBuild()" class="build-panel-link">Save this build</button>
-            </p>
+            <p class="build-panel-note">Upgrades may change the price. We confirm it in your quote.</p></div>` : ''}
         </div>
         <div class="build-panel-foot">
             <button type="button" onclick="requestQuoteInColor()" class="btn btn-primary w-full">Get a quote for this build</button>
+            <button type="button" onclick="addBuildToCart()" class="btn btn-on-dark w-full mt-2" data-cart-add>${cartButtonLabel(product)}</button>
             <p class="text-xs text-on-band-mute mt-2">We confirm inclusions, pricing and availability in the quote.</p>
         </div>`;
 }
@@ -6742,8 +6819,31 @@ function updateBuildPanel() {
     const panel = document.getElementById('detail-build-panel');
     const product = currentDetailProduct();
     if (panel && product && isTempoVersion(product)) panel.innerHTML = renderBuildPanel(product);
+    syncBuildPanelPhoto();
+    placeBuildPanel();
     const box = document.getElementById('detail-included');
     if (box && product && isTempoVersion(product)) box.innerHTML = renderBuildIncluded(product);
+}
+
+// The side panel stays in view under the header and the section bar; when it's taller than the screen it scrolls with
+// the page until its foot shows, then stays there (a sticky top that goes negative)
+function placeBuildPanel() {
+    const panel = document.getElementById('detail-build-panel');
+    if (!panel) return;
+    panel.style.top = `${Math.min(124, window.innerHeight - panel.offsetHeight - 16)}px`;
+}
+window.addEventListener('resize', () => placeBuildPanel());
+
+// The build panel's photo follows the colour preview's (each repaint changes its src)
+function syncBuildPanelPhoto() {
+    const preview = document.getElementById('detail-color-img');
+    if (!preview || preview._panelSync) return;
+    preview._panelSync = new MutationObserver(() => {
+        const img = document.querySelector('#detail-build-panel .build-panel-photo img');
+        if (img) img.src = preview.getAttribute('src');
+        else updateBuildPanel();
+    });
+    preview._panelSync.observe(preview, { attributes: true, attributeFilter: ['src'] });
 }
 
 // Choices for a new build level: keeps each earlier choice the new level still offers
@@ -6797,7 +6897,14 @@ function fixTempoSubChoices(product, i, o) {
     const flipColor = getTempoSubGroups(product, i, o).find(x => x.id === 'flipSeatColor');
     o.flipSeatColor = flipColor ? chosenSeatName(product, i) : '';
     if (!o.enclosure) o.cooling = false;
-    if (!o.lift) o.liftAddOns = []; // the lift's parts go with it (2026-11-19)
+    // the lift's parts go with it (2026-11-19); once lifted, its add-ons (brush guard, side step) start ticked, and can
+    // be unticked (2026-12-02, the user's choice; liftDefaulted: done once per lift, so an untick stays)
+    if (!o.lift) { o.liftAddOns = []; o.liftDefaulted = false; }
+    else if (!o.liftDefaulted) {
+        const addOns = getTempoSubGroups(product, i, o).find(x => x.id === 'liftAddOns');
+        if (addOns) o.liftAddOns = addOns.options.slice();
+        o.liftDefaulted = true;
+    }
     if (!hasTailLights(product, i, o)) {
         if (Array.isArray(o.mirrors)) o.mirrors = o.mirrors.filter(n => !/turn signal/i.test(n));
         else if (/turn signal/i.test(o.mirrors || '')) o.mirrors = '';
@@ -6832,7 +6939,7 @@ function updateConfirmGate() {
         section.classList.toggle('needs-confirm', locked);
         let note = section.querySelector(':scope > .confirm-gate');
         if (locked && !note) {
-            section.insertAdjacentHTML('afterbegin', `<div class="confirm-gate" role="note"><p>${CONFIRM_NOTE}</p><button type="button" onclick="scrollToDetailSection('build')" class="btn btn-primary btn-sm">Go to Step 3: Choose your build</button></div>`);
+            section.insertAdjacentHTML('afterbegin', `<div class="confirm-gate" role="note"><p>${CONFIRM_NOTE}</p><button type="button" onclick="scrollToDetailSection('build')" class="btn btn-primary btn-sm">Go to Choose your build</button></div>`);
         } else if (!locked && note) note.remove();
     });
 }
@@ -6866,7 +6973,7 @@ function selectBuildLevel(id) {
         // Another build starts over (2026-11-26, the user's rule): its own colours, no lift, no upgrades ticked and
         // Customize package closed; nothing picked on the previous build carries over
         const i = detailLevelIndex(product);
-        if (changed) Object.assign(detailBuild, { body: null, seat: null, canopy: null, colorsPicked: false, customize: false });
+        if (changed) Object.assign(detailBuild, { body: null, seat: null, canopy: null, colorsPicked: false });
         if (!tempoSeatNames(product, i).includes(detailBuild.seat)) detailBuild.seat = null;
         if (!getDetailCanopyOptions(product).includes(detailBuild.canopy)) detailBuild.canopy = null;
         applyBuildLook(product);
@@ -7016,7 +7123,8 @@ function syncLiftWheels(product, i, o) {
     if (wheels && wheels.allowed) {
         const { std, up } = wheels.allowed;
         o.wheelUpgrade = !!o.lift && up.length > 0;
-        if (o.lift && up.length && !up.includes(o.wheels)) o.wheels = up[0];
+        // lifted: no wheel picked until the visitor chooses one (2026-12-02, the user's choice; was the first upgrade wheel)
+        if (o.lift && up.length && !up.includes(o.wheels)) o.wheels = '';
         if ((!o.lift || !up.length) && !std.includes(o.wheels)) o.wheels = std[0];
         return;
     }
@@ -7025,8 +7133,9 @@ function syncLiftWheels(product, i, o) {
     const cur = parseWheel(o.wheels);
     // Not lifted: no 14", and no 12" on off-road tires
     if (!o.lift && (wheels.options.indexOf(o.wheels) >= wheels.upgradeFrom || (cur && cur.size === 12 && isOffroad12(cur.tire)))) o.wheels = wheels.options[0];
-    // Lifted: a 12" on off-road tires or any 14"; anything else starts on the first 14" Kraken wheel
-    if (o.lift && !(cur && (cur.size === 14 || (cur.size === 12 && isOffroad12(cur.tire))))) o.wheels = wheelCombo(14, LIFT_KRAKEN_RIMS[0], LIFT_KRAKEN_TIRE);
+    // Lifted: a 12" on off-road tires or any 14" stays; anything else is cleared, for the visitor to choose (2026-12-02, the
+    // user's choice; it started on the first 14" Kraken wheel)
+    if (o.lift && !(cur && (cur.size === 14 || (cur.size === 12 && isOffroad12(cur.tire))))) o.wheels = '';
 }
 
 // The 14" wheel upgrade: on, the 14" wheels can be picked; off, they lock again and a 14" choice goes back to
@@ -7268,7 +7377,11 @@ function shownName(name) {
         .replace(/^GC Brush Guard$/, 'Brush Guard')
         .replace(/^(?:Tempo )?Fenders?$/, 'Fender').replace(/\(Tempo Fenders?\)/, '(Fender)')
         .replace(/^Nerf Bar$/, 'Side Step')
-        .replace(/Caddy Master cooler/g, 'Caddy Master Cooler');
+        .replace(/Caddy Master cooler/g, 'Caddy Master Cooler')
+        // The battery without its brand (2026-12-01, the user's choice)
+        .replace(/Trojan FLA lead-acid|Trojan FLA/g, 'Lead-acid').replace(/Battlite lithium/g, 'Lithium')
+        // The tyres without their brand, the size kept: 'Kraken 23x10-14 tires' as '23x10-14 tires' (2026-12-02, the user's choice)
+        .replace(/\b(?:Kraken|Kruizer|Morpheus) (?=\d)/gi, '').replace(/,? ?\bKraken tires\b/gi, ' tires');
 }
 
 function optionPhoto(key) {
@@ -7434,7 +7547,11 @@ function renderWheelPicker(g, o) {
         const list = o.lift && g.allowed.up.length ? g.allowed.up : g.allowed.std;
         // One wheel (Golf's 8" steel rims) isn't a choice: it's in the Included list (2026-11-26)
         if (list.length < 2) return '';
-        if (list.length > 16 || (g.groupedLift && o.lift)) return renderWheelGroups(g, o, list);
+        // (and any lifted list with more than one size or tire, the Pro / Elite ones too: 2026-12-02, the user's check, they
+        // showed the 12" and 14" wheels on four tires as one row of cards, with no size or tire to choose)
+        const parsed = list.map(parseWheel).filter(Boolean);
+        const mixed = new Set(parsed.map(p => p.size)).size > 1 || new Set(parsed.map(p => p.tire)).size > 1;
+        if (list.length > 16 || (o.lift && (g.groupedLift || mixed))) return renderWheelGroups(g, o, list);
         return `
         <div class="opt-group" role="group" aria-label="${g.title}">
             <div class="opt-group-head"><p class="opt-group-title">${g.title}</p><p class="opt-group-hint">${o.lift && g.allowed.up.length ? 'Lifted wheels' : list.length > 1 ? 'Choose one' : 'Included'}</p></div>
@@ -7448,7 +7565,7 @@ function renderWheelPicker(g, o) {
             active: !!cur && cur.size === size && cur.rim === r.rim && allow(cur.tire), onclick: `pickWheelRim(${size}, '${attrText(r.rim).replace(/'/g, "\\'")}', '${mode}')`, kind: 'radio', inline: true }));
         const chosen = cur && cur.size === size && allow(cur.tire) && rims.find(r => r.rim === cur.rim);
         const tires = chosen ? chosen.tires.filter(allow) : [];
-        return `<div class="opt-grid">${cards.join('')}</div>${tires.length > 1 ? `<div class="wheel-tires"><p class="opt-group-title">Tire for the ${size}" ${chosen.rim}</p>${optionSegments(tires.map(t => ({ key: `wheels:tire:${t}`, label: t, active: cur.tire === t, onclick: `pickWheelTire('${t}', '${mode}')` })))}</div>` : ''}`;
+        return `<div class="opt-grid">${cards.join('')}</div>${tires.length > 1 ? `<div class="wheel-tires"><p class="opt-group-title">Tire for the ${size}" ${chosen.rim}</p>${optionSegments(tires.map(t => ({ key: `wheels:tire:${t}`, label: shownName(t), active: cur.tire === t, onclick: `pickWheelTire('${t}', '${mode}')` })))}</div>` : ''}`;
     };
     let body;
     if (!o.lift) {
@@ -7462,7 +7579,7 @@ function renderWheelPicker(g, o) {
         if (size === 12) {
             body += `<div class="mt-3">${rimCards(12, isOffroad12, 'offroad')}</div>`;
         } else {
-            body += `<p class="opt-group-title mt-4">Tire type</p>${optionSegments([['kraken', 'Kraken'], ['standard', 'Standard']].map(([k, label]) => ({ key: `wheels:type:${k}`, label, active: (k === 'kraken') === kraken, onclick: `pickLiftedTireType('${k}')` })))}`;
+            body += `<p class="opt-group-title mt-4">Tire type</p>${optionSegments([['kraken', shownName(LIFT_KRAKEN_TIRE)], ['standard', 'Standard']].map(([k, label]) => ({ key: `wheels:type:${k}`, label, active: (k === 'kraken') === kraken, onclick: `pickLiftedTireType('${k}')` })))}`;
             body += kraken
                 ? `<div class="opt-grid mt-3">${LIFT_KRAKEN_RIMS.map(r => { const n = wheelCombo(14, r, LIFT_KRAKEN_TIRE); return card(n, `14" ${r.replace('Nokken with Chrome inserts', 'Nokken Chrome')} rims, ${LIFT_KRAKEN_TIRE} tires`); }).join('')}</div>`
                 : `<div class="mt-3">${rimCards(14, t => !isKrakenTire(t), 'standard')}</div>`;
@@ -7493,7 +7610,7 @@ function renderWheelGroups(g, o, list) {
             <div class="opt-group-head"><p class="opt-group-title">${g.title}</p><p class="opt-group-hint">Lifted wheels</p></div>
             <p class="opt-group-title">Wheel size</p>${optionSegments(sizes.map(s => ({ key: `wheels:size:${s}`, label: `${s}"`, active: s === cur.p.size,
                 onclick: pick((all.filter(x => x.p.size === s && x.p.tire === cur.p.tire && x.p.rim === cur.p.rim)[0] || keepRim(all.filter(x => x.p.size === s))).n) })))}
-            <p class="opt-group-title mt-4">Tire</p>${optionSegments(tires.map(t => ({ key: `wheels:tire:${t}`, label: t, active: t === cur.p.tire, onclick: pick(keepRim(inSize.filter(x => x.p.tire === t)).n) })))}
+            <p class="opt-group-title mt-4">Tires & Rims</p>${optionSegments(tires.map(t => ({ key: `wheels:tire:${t}`, label: shownName(t), active: t === cur.p.tire, onclick: pick(keepRim(inSize.filter(x => x.p.tire === t)).n) })))}
             <div class="opt-grid mt-3">${cards.join('')}</div>
         </div>`;
 }
@@ -7669,11 +7786,17 @@ function renderTempoOptions(product) {
     // Included: the list, then the included choices behind "Customize package"
     // Golf / Essential have no customization (2026-11-26, the user's rule): no "Customize package" there
     const canCustomize = i > 0;
-    const customize = canCustomize && !!detailBuild.customize;
+    const customize = canCustomize;
     // Only what isn't shown again below (2026-11-26, the user's rule): the headlight, side attachments and driver
     // attachment are in their own sections, so they're left out of this list
     const ownSection = new Set(groups.filter(g => g.part && g.part !== 'included' && isIncludedNow(g, o)).map(g => g.title));
     const included = buildIncludedItems(product, i, o).filter(([t]) => !ownSection.has(t));
+    // and the upgrades chosen (2026-12-02, the user's choice): listed with what's included, tagged Upgrade
+    const listed = new Set(included.map(([t]) => t));
+    getTempoOptionGroups(product, i).filter(g => !isIncludedNow(g, o))
+        .map(g => [g.title, describeTempoChoice(product, i, g, o)])
+        .filter(([t, v]) => v && !listed.has(t))
+        .forEach(([t, v]) => included.push([t, shownName(v), true]));
     // (an included item with one option, like the rear flip seat on Golf and Scratch, isn't a choice: it's in the
     // list above, 2026-11-26)
     const choices = part('included').filter(g => g.type !== 'fixed' && g.id !== 'lighting' && !(g.id === 'wheels' && o.lift)
@@ -7681,8 +7804,7 @@ function renderTempoOptions(product) {
     // The battery first (the colours line was taken out, 2026-11-26, the user's choice), then the other included choices
     const batteryChoice = choices.find(g => g.id === 'batteryUpgrade');
     const includedBody = `
-        <ul class="build-included-list opt-included-list">${included.map(([t, v]) => `<li><span class="build-included-check" aria-hidden="true">✓</span><span><span class="build-included-label">${t}</span>${v}</span></li>`).join('')}</ul>
-        ${canCustomize ? `<label class="opt-customize"><input type="checkbox" ${customize ? 'checked' : ''} onchange="setCustomizePackage(this.checked)"> <span>Customize package</span></label>` : ''}
+
         ${customize ? `<div class="opt-subpanel">
             ${batteryChoice ? renderBatteryChoice(product, i, batteryChoice, o) : ''}
             ${choices.filter(g => g !== batteryChoice).map(g => renderTempoGroup(g, o, true, false, true) + (subs.some(s => s.parent === g.id) ? subs.filter(s => s.parent === g.id).map(s => renderTempoGroup(s, o, true)).join('') : '')).join('')}
@@ -7705,23 +7827,17 @@ function renderTempoOptions(product) {
         sub('More for this build', part('accessories').map(withSubs).join(''))
     ].join('');
     return `
-        <p class="text-sm text-ink-2"><span>Showing the</span> <span class="text-ink font-medium">${buildTitleHtml(product, level)}</span> <span>build.</span> <button type="button" onclick="scrollToDetailSection('build')" class="link">Change build</button></p>
-        ${section('Included with your build', includedBody)}
+        ${customize ? `<div class="opt-section">${includedBody}</div>` : ''}
         <div class="opt-section">${renderLiftUpgrade(groups, subs, o)}${liftParts}</div>
         ${section('Upgrades', renderTempoSection(upgrades, subs, o))}
         ${section('Accessories', accessories)}`;
-}
-
-function setCustomizePackage(on) {
-    detailBuild.customize = !!on;
-    refreshTempoOptions();
 }
 
 // The battery under Customize package, as text (2026-11-26, the user's choice): the included lead-acid, or the
 // lithium upgrade
 function renderBatteryChoice(product, i, g, o) {
     const base = (getTempoOptionGroups(product, i).find(x => x.id === 'battery') || {}).value || 'Lead-acid';
-    const items = [[false, base], [true, 'Battlite lithium']].map(([on, label]) => ({
+    const items = [[false, shownName(base)], [true, 'Lithium']].map(([on, label]) => ({
         key: `batteryUpgrade:${on}`, label, active: !!o.batteryUpgrade === on, onclick: `setBatteryUpgrade(${on})`
     }));
     return `
@@ -7957,7 +8073,7 @@ function renderBuildSection(product, buildSet) {
         <section id="build" class="detail-section rise scroll-mt-32 home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12">
             <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mb-8">
                 <div class="lg:col-span-7">
-                    ${isTempoVersion(product) ? '<p class="detail-step" data-step="3"><span class="sr-only">Step 3: </span>Choose your build</p>' : ''}
+                    ${isTempoVersion(product) ? '<p class="detail-step">Choose your build</p>' : ''}
                     ${isTempoVersion(product) ? '' : `<h2 class="type-lg text-ink">${buildSet.title}</h2>`}
                 </div>
                 ${buildSet.note ? `<p class="measure lg:col-span-5">${buildSet.note}</p>` : ''}
@@ -8020,7 +8136,7 @@ function updateDetailBuildText(product) {
     // A build's overview: the model's layout sentence, then what the build adds
     const layout = (product.description.match(/^[^.]*\./) || [product.description])[0];
     set('detail-description', base || !level.about ? product.description : `${layout} ${level.about}`);
-    if (isTempoVersion(product)) set('detail-battery', base ? product.battery : TEMPO_MATRIX.battery[i]);
+    if (isTempoVersion(product)) set('detail-battery', shownName(base ? product.battery : TEMPO_MATRIX.battery[i]));
     // The header photo follows the build when the model has one for it
     const photo = product.galleryLevels ? product.galleryLevels.indexOf(level.id) : -1;
     if (photo >= 0) {
@@ -8246,7 +8362,6 @@ function renderProductDetailsPage() {
                 <div class="flex items-center -ml-3 overflow-x-auto scrollbar-none">
                     ${tabs.map((t, i) => `<button type="button" onclick="scrollToDetailSection('${t.id}')" data-target="${t.id}" ${t.covers ? `data-covers="${t.covers.join(' ')}"` : ''} class="detail-tab ${i === 0 ? 'detail-tab-active' : ''}">${t.label}</button>`).join('')}
                 </div>
-                <button type="button" onclick="openQuoteModal('${safeName}')" class="inline-flex btn btn-primary min-h-[2.5rem] px-4 sm:px-5 text-sm flex-shrink-0">Get a quote</button>
             </div>
         </nav>
 
@@ -8302,9 +8417,9 @@ function renderProductDetailsPage() {
                 <dl class="stat-strip" style="--stat-cols:${stats.length}">
                     ${stats.map(s => `
                         <div>
-                            <dt class="text-sm text-mute">${s.label}</dt>
-                            <dd class="mt-3 text-ink font-display leading-none"><span class="text-[clamp(2.5rem,1.8rem+2.4vw,4.5rem)] tracking-[-0.03em]">${s.number}</span>${s.unit ? `<span class="text-xl ml-1">${s.unit}</span>` : ''}</dd>
-                            ${s.note ? `<dd class="text-sm text-mute mt-2">${s.note}</dd>` : ''}
+                            <dt class="text-xs text-mute">${s.label}</dt>
+                            <dd class="mt-1 text-ink font-display leading-none"><span class="text-[clamp(1.5rem,1.2rem+0.8vw,2rem)] tracking-[-0.02em]">${s.number}</span>${s.unit ? `<span class="text-sm ml-1">${s.unit}</span>` : ''}</dd>
+                            ${s.note ? `<dd class="text-xs text-mute mt-1">${s.note}</dd>` : ''}
                         </div>
                     `).join('')}
                 </dl>
@@ -8327,8 +8442,9 @@ function renderProductDetailsPage() {
         <!-- Colors: the preview stays pinned on desktop while the pickers scroll past it -->
         <section id="colors" class="detail-section colors-fit rise scroll-mt-32 home-section border-t border-line">
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
-                ${isTempoVersion(product) ? '<p class="detail-step" data-step="4"><span class="sr-only">Step 4: </span>Choose your color</p>' : ''}
-                <h2 class="colors-fit-title text-ink">${bodyColors.length ? 'Your color. Your seat.' : 'Make it yours.'}</h2>
+                ${isTempoVersion(product) ? '<p class="detail-step">Choose your color</p>' : ''}
+                <!-- Under the Choose your color pill, for screen readers only (2026-12-02, the user's choice) -->
+                <h2 class="${isTempoVersion(product) ? 'sr-only' : 'colors-fit-title text-ink'}">${bodyColors.length ? 'Your color. Your seat.' : 'Make it yours.'}</h2>
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
                     <div class="lg:col-span-6 lg:sticky lg:top-36">
                         <div class="relative bg-stone px-4 sm:px-6 py-5">
@@ -8356,7 +8472,8 @@ function renderProductDetailsPage() {
                         <div class="flex flex-wrap gap-3">
                             ${tempo
                                 ? `<button type="button" onclick="showDetailOptions()" class="btn btn-primary">Next section</button>`
-                                : `<button type="button" id="detail-color-quote" onclick="requestQuoteInColor()" class="btn btn-primary">${bodyColors.length || canopyOptions.length ? 'Get a quote for this build' : 'Get a quote'}</button>`}
+                                : `<button type="button" id="detail-color-quote" onclick="requestQuoteInColor()" class="btn btn-primary">${bodyColors.length || canopyOptions.length ? 'Get a quote for this build' : 'Get a quote'}</button>
+                                   <button type="button" onclick="addBuildToCart()" class="btn btn-outline" data-cart-add>${cartButtonLabel(product)}</button>`}
                         </div>
                     </div>
                 </div>
@@ -8367,23 +8484,24 @@ function renderProductDetailsPage() {
         ${tempo ? `
         <!-- Equipment and upgrades: what the chosen build includes and what can be added (the "Versions" document) -->
         <section id="options" class="detail-section options-fit rise scroll-mt-32 home-section border-t border-line"${detailOptionsOpen === product.slug ? '' : ' hidden'}>
-            <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-                <!-- Your build: stays in view beside the choices on desktop -->
-                <aside class="lg:col-span-4 lg:self-stretch space-y-8" aria-label="Your build">
-                    <div>
-                        <h2 class="colors-fit-title text-ink">Equipment and upgrades.</h2>
-                        <p class="text-sm text-ink-2 measure">What your build includes, and what you can add to it. The choices change with the build level.</p>
-                    </div>
-                    <div class="build-side lg:sticky lg:top-36">
-                        <div id="detail-build-panel" class="build-panel" aria-live="polite">${renderBuildPanel(product)}</div>
-                    </div>
-                </aside>
+            <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid lg:grid-cols-12 gap-x-10 gap-y-4 items-start">
+                <!-- Your build: at the top, across the page (2026-12-02, the user's choice; it was a column beside the choices) -->
+                <!-- (2026-12-02, the user's choice) the panel full width and kept in view under the menu while the choices scroll;
+                     the choices in the page's usual column -->
+                <div class="lg:col-span-12 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                    <h2 class="colors-fit-title text-ink !mb-0">Equipment and upgrades.</h2>
+                    <p class="text-sm text-ink-2">What your build includes, and what you can add to it. The choices change with the build level.</p>
+                </div>
+                <!-- (2026-12-02, the user's choice) Your build back as a column beside the choices, kept in view while they scroll;
+                     a panel taller than the screen scrolls with the page until its buttons show (placeBuildPanel) -->
+                <div class="lg:col-span-4 lg:self-stretch"><div id="detail-build-panel" class="build-panel build-panel-sticky" aria-label="Your build" aria-live="polite">${renderBuildPanel(product)}</div></div>
                 <div class="lg:col-span-8">
                     <div id="detail-options">${renderTempoOptions(product)}</div>
                     <!-- The "More accessories" list was taken out (2026-11-26, the user's choice): the builder's
                          Accessories section is the one place to choose them -->
                     <div class="mt-12 flex flex-wrap gap-3">
                         <button type="button" onclick="requestQuoteInColor()" class="btn btn-primary">Get a quote for this build</button>
+                        <button type="button" onclick="addBuildToCart()" class="btn btn-outline" data-cart-add>${cartButtonLabel(product)}</button>
                     </div>
                 </div>
             </div>
@@ -8529,7 +8647,7 @@ function renderSegmentPage() {
 
     return `
         <!-- A page with the photo trio (2026-11-19): a smaller heading above the photos, then a line and its banner -->
-        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 ${segment.heroTrio ? 'pt-10 lg:pt-14' : 'pt-16 lg:pt-24'}">
+        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 ${segment.heroTrio ? 'pt-6 lg:pt-8' : 'pt-6 lg:pt-8'}">
             <div>
             <p class="text-sm text-mute">${segment.label}</p>
             <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mt-4">
@@ -8549,7 +8667,8 @@ function renderSegmentPage() {
 
         ${segment.subcategories.map(sub => `
             <section id="${segment.id}-${sub.id}" class="home-section scroll-mt-20 max-w-site mx-auto px-5 sm:px-8 lg:px-12">
-                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-line pb-6 mb-10">
+                ${sub.id === 'models' ? `<h2 class="sr-only">${sub.label}</h2>` : ''}
+                <div class="${sub.id === 'models' ? 'hidden' : 'flex'} flex-col md:flex-row md:items-end justify-between gap-4 border-b border-line pb-6 mb-10">
                     <h2 class="type-lg text-ink">${sub.label}</h2>
                     ${sub.intro ? `<p class="measure md:text-right md:max-w-md">${sub.intro}</p>` : ''}
                     ${sub.page ? `<a href="${routeHref('segment', sub.page)}" data-route="segment" data-slug="${sub.page}" class="link text-sm self-start md:self-auto">Compare builds</a>` : ''}
@@ -8597,23 +8716,6 @@ function renderSegmentPage() {
                 </div>
                 ${renderBuildCompareTable(buildSet)}
                 ${buildSet.confirmed ? '' : '<p class="text-sm text-mute mt-4">Build names and package contents are proposed and may change.</p>'}
-            </section>
-        ` : ''}
-
-        ${segment.id === 'lifestyle' ? `
-            <section id="lifestyle-lifted" class="bg-stone scroll-mt-20">
-                <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 py-12 lg:py-[4.5rem] grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-                    <div class="lg:col-span-5 space-y-6">
-                        <p class="text-sm text-ink-2">Lifted package</p>
-                        <h2 class="type-xl text-ink">Ready for rougher ground.</h2>
-                        <p class="measure text-ink-2">A 3.5-inch GC lift kit with your choice of fenders, an optional brush guard and nerf bars, and 12- or 14-inch wheels with tires for the surface you drive on. Available on the Signature and Elite builds.</p>
-                        <p class="text-sm text-ink-2">Offered only for approved model and component combinations. Private-use configurations are not approved for public roads.</p>
-                        <a href="${routeHref('product-details', 'lifestyle-tempo-2-2')}" data-route="product-details" data-slug="lifestyle-tempo-2-2" class="btn btn-primary">Build a lifted Tempo 2+2</a>
-                    </div>
-                    <div class="lg:col-span-7">
-                        <img src="image/Products/Tempo 2+2 - Lifted.png" alt="Tempo 2+2 with the lifted package" loading="lazy" class="w-full aspect-[4/3] object-contain mix-blend-multiply">
-                    </div>
-                </div>
             </section>
         ` : ''}
     `;
@@ -9441,7 +9543,7 @@ function renderServiceLiftPanel() {
     const tires = [...new Set(wheels.filter(x => x.w.size === size).map(x => x.w.tire))];
     const tire = tires.includes(serviceLift.tire) ? serviceLift.tire : tires[0];
     const rims = wheels.filter(x => x.w.size === size && x.w.tire === tire);
-    const seg = (items, active, fn) => `<div class="flex flex-wrap gap-2">${items.map(v => `<button type="button" onclick="${fn}(this.dataset.v)" data-v="${attrText(String(v))}" aria-pressed="${v === active}" class="detail-trim${v === active ? ' detail-trim-active' : ''}">${attrText(typeof v === 'number' ? v + '"' : v)}</button>`).join('')}</div>`;
+    const seg = (items, active, fn) => `<div class="flex flex-wrap gap-2">${items.map(v => `<button type="button" onclick="${fn}(this.dataset.v)" data-v="${attrText(String(v))}" aria-pressed="${v === active}" class="detail-trim${v === active ? ' detail-trim-active' : ''}">${attrText(typeof v === 'number' ? v + '"' : shownName(v))}</button>`).join('')}</div>`;
     return `
         <div class="bg-paper border border-line p-5 mt-6 space-y-5" aria-label="Upgrade to lift">
             <div class="flex gap-4 items-center">
@@ -9597,7 +9699,7 @@ function changePartsQty(id, by) {
 function renderPartsCartButton() {
     if (!document.body) return;
     // (2026-12-01, the user's choice: the header's cart icon opens the parts cart, its count beside it)
-    const count = partsCart.reduce((s, x) => s + x.qty, 0);
+    const count = partsCart.reduce((s, x) => s + x.qty, 0) + getBuildCart().length;
     document.querySelectorAll('[data-parts-cart]').forEach(a => {
         a.setAttribute('aria-label', `Your cart, ${count} item${count === 1 ? '' : 's'}`);
         a.title = 'Your cart';
@@ -9618,31 +9720,164 @@ function renderPartsCartButton() {
     }
     btn.hidden = !count;
     btn.textContent = `Cart (${count})`;
-    btn.setAttribute('aria-label', `Your parts cart, ${count} item${count === 1 ? '' : 's'}`);
+    btn.setAttribute('aria-label', `Your cart, ${count} item${count === 1 ? '' : 's'}`);
+}
+
+// Build Carts (2026-12-01, the user's choice): cart builds added from a model page ("Add to cart") beside the parts.
+// The header's cart has two tabs, Build Carts and Parts and Accessories, each sent on its own.
+// For Members only (2026-12-02, the user's choice): Add to cart asks a visitor to sign up or log in first; each Member's
+// builds are kept under their account in this browser. A build in the cart can be edited: Edit reopens its model page
+// with its build, colours and options, and the page's Add to cart then reads Update cart
+const BUILD_CART_KEY = 'gcph-build-cart';
+let cartTab = 'builds';
+let editingCartBuild = null; // the id of the cart build being edited
+
+function buildCartKey() {
+    const golfer = typeof currentGolfer === 'function' ? currentGolfer() : null;
+    return golfer ? `${BUILD_CART_KEY}:${golfer.id}` : null;
+}
+function getBuildCart() {
+    const key = buildCartKey();
+    if (!key) return [];
+    try { return JSON.parse(localStorage.getItem(key) || '[]') || []; } catch (e) { return []; }
+}
+function setBuildCart(list) {
+    const key = buildCartKey();
+    if (key) try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* private mode: not kept */ }
+    renderPartsCartButton();
+    const panel = document.getElementById('parts-cart-panel');
+    if (panel && !panel.hidden) panel.innerHTML = renderPartsCartPanel();
+}
+const editingBuildHere = product => {
+    const b = editingCartBuild && getBuildCart().find(x => x.id === editingCartBuild);
+    return !!(b && product && b.slug === product.slug);
+};
+const cartButtonLabel = product => editingBuildHere(product) ? 'Update cart' : 'Add to cart';
+
+function addBuildToCart() {
+    if (liftWheelsMissing()) return;
+    const golfer = typeof currentGolfer === 'function' ? currentGolfer() : null;
+    if (!golfer) {
+        if (typeof currentAdmin === 'function' && currentAdmin()) { showToast('The cart is for Member accounts; you are signed in as staff.'); return; }
+        openGolferModal('signup', 'Sign up as a Member to keep builds in your cart. It takes a minute.', addBuildToCart);
+        return;
+    }
+    const details = getBuildDetails();
+    if (!details) return;
+    const product = PRODUCTS_DATA.find(p => p.slug === details.slug);
+    const level = (details.rows.find(([k]) => k === 'Build') || [])[1];
+    const title = level ? `${product.name} ${level}` : product.name;
+    const photo = (product.buildPhotos && product.buildPhotos[detailBuild.level]) || product.image || '';
+    // What the builder needs to open it again
+    const state = { level: detailBuild.level, body: detailBuild.body, seat: detailBuild.seat, canopy: detailBuild.canopy,
+        options: JSON.parse(JSON.stringify(detailBuild.options || {})) };
+    const list = getBuildCart();
+    const editing = editingBuildHere(product) ? list.findIndex(b => b.id === editingCartBuild) : -1;
+    const item = { id: editing >= 0 ? list[editing].id : Date.now().toString(36), slug: product.slug, title, photo, rows: details.rows, bundleOptions: details.bundleOptions, state };
+    if (editing >= 0) list[editing] = item; else list.push(item);
+    editingCartBuild = null;
+    cartTab = 'builds';
+    setBuildCart(list);
+    updateBuildPanel();
+    document.querySelectorAll('[data-cart-add]').forEach(b => { b.textContent = 'Add to cart'; });
+    showToast(`${editing >= 0 ? 'Updated in' : 'Added to'} your cart: ${title}`);
+}
+
+function removeBuildFromCart(id) {
+    if (editingCartBuild === id) editingCartBuild = null;
+    setBuildCart(getBuildCart().filter(b => b.id !== id));
+}
+
+// Edit: the build's model page, set back to the build as it was saved
+function editCartBuild(id) {
+    const b = getBuildCart().find(x => x.id === id);
+    if (!b) return;
+    editingCartBuild = id;
+    closePartsCart();
+    navigateTo('product-details', b.slug);
+    setTimeout(() => restoreCartBuild(b), 400);
+}
+
+function restoreCartBuild(b) {
+    const product = currentDetailProduct();
+    if (!product || product.slug !== b.slug || !b.state) { showToast('This build was saved before it could be edited: build it again, then press Update cart.'); return; }
+    const s = b.state;
+    if (s.level) confirmBuildLevel(s.level);
+    const bodies = detailBodyColors(product);
+    const bi = bodies.findIndex(x => x.name === s.body);
+    if (bi >= 0) selectDetailColor(bi, true);
+    if (s.seat) selectDetailTrim('seat', s.seat, true);
+    if (s.canopy) selectDetailTrim('canopy', s.canopy, true);
+    if (s.options) detailBuild.options = JSON.parse(JSON.stringify(s.options));
+    if (isTempoVersion(product)) refreshTempoOptions();
+    updateDetailBuildSummary();
+    showDetailOptions();
+    showToast(`Editing ${b.title}. Change anything, then press Update cart.`);
+}
+
+function setCartTab(tab) {
+    cartTab = tab;
+    const panel = document.getElementById('parts-cart-panel');
+    if (panel) panel.innerHTML = renderPartsCartPanel();
 }
 
 function renderPartsCartPanel() {
     const count = partsCart.reduce((s, x) => s + x.qty, 0);
+    const buildCart = getBuildCart();
+    const member = typeof currentGolfer === 'function' && !!currentGolfer();
     const name = n => attrText(typeof shownName === 'function' ? shownName(n) : n);
+    const builds = cartTab === 'builds';
+    const tab = (id, label, n) => `<button type="button" role="tab" aria-selected="${cartTab === id}" onclick="setCartTab('${id}')" class="cart-tab">${label}${n ? ` (${n})` : ''}</button>`;
+    const empty = builds ? !buildCart.length : !count;
     return `
         <div class="flex items-center justify-between mb-4"><h2 class="type-md text-ink">Your cart</h2><button type="button" onclick="closePartsCart()" class="w-10 h-10" aria-label="Close">✕</button></div>
-        ${!count ? '<p class="text-ink-2">Your cart is empty.</p>' : `
+        <div class="cart-tabs" role="tablist" aria-label="Cart">${tab('builds', 'Build Carts', buildCart.length)}${tab('parts', 'Parts and Accessories', count)}</div>
+        ${builds && !member ? `<p class="text-ink-2">Cart builds are kept for Members. Log in or sign up to see yours.</p><button type="button" onclick="closePartsCart(); openGolferModal('login', 'Log in to see the builds in your cart.', openPartsCart)" class="btn btn-primary mt-4">Log in or sign up</button>` : empty ? `<p class="text-ink-2">${builds ? 'No cart builds yet. Choose a cart, build it, then press Add to cart.' : 'No parts or accessories yet.'}</p>` : `
+        ${builds ? `
+        <ul class="divide-y divide-line border-y border-line">${buildCart.map(b => `
+            <li class="py-3 flex items-start gap-3">
+                ${b.photo ? `<img src="${attrText(b.photo)}" alt="" class="w-16 h-12 object-contain flex-shrink-0">` : ''}
+                <span class="flex-1 min-w-0 text-sm text-ink"><span class="font-medium">${name(b.title)}</span>
+                    <span class="block text-xs text-mute">${b.rows.filter(([k]) => k !== 'Model' && k !== 'Build').map(([k, v]) => `${attrText(k)}: ${attrText(shownName(v))}`).join(' · ')}</span></span>
+                <span class="flex flex-col gap-2"><button type="button" onclick="editCartBuild(this.dataset.id)" data-id="${attrText(b.id)}" class="link text-sm">Edit</button>
+                <button type="button" onclick="removeBuildFromCart(this.dataset.id)" data-id="${attrText(b.id)}" class="link text-sm">Remove</button></span>
+            </li>`).join('')}</ul>` : `
         <ul class="divide-y divide-line border-y border-line">${partsCart.map(x => `
             <li class="py-3 flex items-center gap-3">
                 ${x.image ? `<img src="${x.image}" alt="" class="w-14 h-11 object-contain">` : ''}
                 <span class="flex-1 text-sm text-ink">${name(x.name)}${x.sku ? `<br><span class="text-xs text-mute">${x.sku}</span>` : ''}</span>
                 <span class="flex items-center gap-2"><button type="button" onclick="changePartsQty(this.dataset.id, -1)" data-id="${attrText(x.id)}" class="btn btn-outline btn-sm" aria-label="One fewer">−</button>
                 <span class="w-6 text-center">${x.qty}</span><button type="button" onclick="changePartsQty(this.dataset.id, 1)" data-id="${attrText(x.id)}" class="btn btn-outline btn-sm" aria-label="One more">+</button></span>
-            </li>`).join('')}</ul>
+            </li>`).join('')}</ul>`}
         <p class="text-sm text-mute mt-3">No payment yet: our sales team confirms prices and stock, then contacts you.</p>
-        <form onsubmit="sendPartsCart(event)" class="grid gap-4 mt-4">
+        <form onsubmit="${builds ? 'sendBuildCart' : 'sendPartsCart'}(event)" class="grid gap-4 mt-4">
             <div class="field"><label for="pc-name">Name</label><input id="pc-name" name="name" required autocomplete="name"></div>
             <div class="field"><label for="pc-phone">Mobile</label><input id="pc-phone" name="phone" type="tel" required autocomplete="tel"></div>
             <div class="field"><label for="pc-email">Email</label><input id="pc-email" name="email" type="email" required autocomplete="email"></div>
             <div class="field"><label for="pc-branch">Nearest branch</label><select id="pc-branch" name="branch">${BRANCHES.map(b => `<option>${b.name}</option>`).join('')}</select></div>
             <div class="field"><label for="pc-notes">Notes (optional)</label><textarea id="pc-notes" name="notes" rows="2"></textarea></div>
-            <button type="submit" class="btn btn-primary">Send my cart</button>
+            <button type="submit" class="btn btn-primary">${builds ? 'Send my builds' : 'Send my parts'}</button>
         </form>`}`;
+}
+
+// Each build goes as its own quote request, priced from its model's bundle
+async function sendBuildCart(e) {
+    e.preventDefault();
+    const form = e.target, data = new FormData(form), value = k => String(data.get(k) || '').trim();
+    const references = [];
+    let buildCart = getBuildCart();
+    for (const b of buildCart.slice()) {
+        const reference = 'QT-' + Math.floor(100000 + Math.random() * 900000);
+        const sent = await sendQuoteRequest(form, { reference, source: 'Cart: Build Carts', name: value('name'), email: value('email'), phone: value('phone'),
+            model: b.title, quantity: '1', branch: value('branch'), notes: value('notes'), rows: JSON.stringify(b.rows), bundle_options: b.bundleOptions || [] }, b.slug);
+        if (!sent) break;
+        references.push(reference);
+        buildCart = buildCart.filter(x => x.id !== b.id);
+    }
+    setBuildCart(buildCart);
+    if (!references.length) return;
+    closePartsCart();
+    showRequestSent(references.join(', '), `Our sales team will send your quotation${references.length > 1 ? 's' : ''}.`);
 }
 
 function openPartsCart() {
@@ -9655,6 +9890,7 @@ function openPartsCart() {
         panel.setAttribute('aria-label', 'Your cart');
         document.body.appendChild(panel);
     }
+    if (!getBuildCart().length && partsCart.length) cartTab = 'parts';
     panel.innerHTML = renderPartsCartPanel();
     panel.hidden = false;
 }
@@ -9796,9 +10032,9 @@ function renderServicePage() {
                     <div id="sr-summary" class="svc-summary">
                         <p class="font-semibold text-ink">Your booking</p>
                         <ol>
-                            <li data-step="cart"><span class="svc-step-mark" aria-hidden="true">1</span><div><p class="text-sm text-mute">Cart</p><p data-sum class="text-ink">Not described yet</p><button type="button" onclick="scrollToDetailSection('service-cart')" class="link text-sm">Change</button></div></li>
-                            <li data-step="service"><span class="svc-step-mark" aria-hidden="true">2</span><div><p class="text-sm text-mute">Service</p><p data-sum class="text-ink"></p><button type="button" onclick="scrollToDetailSection('service-list')" class="link text-sm">Change</button></div></li>
-                            <li data-step="details"><span class="svc-step-mark" aria-hidden="true">3</span><div><p class="text-sm text-mute">Details</p><p data-sum class="text-ink"></p></div></li>
+                            <li data-step="cart"><span class="svc-step-mark" aria-hidden="true"></span><div><p class="text-sm text-mute">Cart</p><p data-sum class="text-ink">Not described yet</p><button type="button" onclick="scrollToDetailSection('service-cart')" class="link text-sm">Change</button></div></li>
+                            <li data-step="service"><span class="svc-step-mark" aria-hidden="true"></span><div><p class="text-sm text-mute">Service</p><p data-sum class="text-ink"></p><button type="button" onclick="scrollToDetailSection('service-list')" class="link text-sm">Change</button></div></li>
+                            <li data-step="details"><span class="svc-step-mark" aria-hidden="true"></span><div><p class="text-sm text-mute">Details</p><p data-sum class="text-ink"></p></div></li>
                         </ol>
                     </div>
                 </div>
