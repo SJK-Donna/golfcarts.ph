@@ -3047,7 +3047,7 @@ function bannerDestinations() {
         ['products', '', 'All carts'],
         ...NAV_SEGMENTS.map(s => ['segment', s.id, s.label]),
         ['solutions', '', 'Fleet solutions'],
-        ['service', '', 'Service and support'],
+        ['service', '', 'Service and Parts'],
         ['blogs', '', 'Stories and guides'],
         ['about', '', 'About us'],
         ['contact', '', 'Contact us'],
