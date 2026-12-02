@@ -1543,7 +1543,8 @@ function pbSaved() {
 
 function canBuildPages() {
     const admin = currentAdmin();
-    return !PB_PREVIEW && !!(admin && admin.page_builder) && !PAGE_TEXT_OFF.includes(currentPage);
+    // (the Marketing role too, 2026-12-02: the database's page_builder() lets them save)
+    return !PB_PREVIEW && !!(admin && (admin.page_builder || admin.role === 'marketing')) && !PAGE_TEXT_OFF.includes(currentPage);
 }
 
 // ---- The sections as visitors see them ----

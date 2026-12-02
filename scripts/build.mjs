@@ -61,6 +61,19 @@ const fontFiles = {
     '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2': 'instrument-sans-latin-wght-normal.woff2',
     '@fontsource-variable/instrument-sans/files/instrument-sans-latin-ext-wght-normal.woff2': 'instrument-sans-latin-ext-wght-normal.woff2'
 };
+// The parts shop's photos (2026-12-02): image/Parts/<SKU>.<ext>, listed by SKU for app.js (a SKU's .webp copy is
+// made below with the other images, so the original's name is listed)
+{
+    const dir = rel('image/Parts');
+    const photos = {};
+    if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
+        const m = f.match(/^(.+?)\.(jpe?g|png|webp)$/i);
+        // (a name from the Drive folder of Zoho photos is SKU__zohoId.png: the SKU is what comes before the __)
+        if (m && !/\.(jpe?g|png)\.webp$/i.test(f)) photos[m[1].split('__')[0].trim().toUpperCase()] = 'image/Parts/' + f;
+    }
+    fs.mkdirSync(out('data'), { recursive: true });
+    fs.writeFileSync(out('data/parts-photos.json'), JSON.stringify(photos));
+}
 fs.mkdirSync(out('fonts'));
 for (const [from, to] of Object.entries(fontFiles)) fs.copyFileSync(rel(`node_modules/${from}`), out(`fonts/${to}`));
 

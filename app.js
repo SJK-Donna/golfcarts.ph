@@ -1981,7 +1981,7 @@ const MAIN_NAV = [
     // { label: 'Custom Carts', href: 'custom-carts/', page: 'custom-carts' },
     { segment: 'resort' },
     { segment: 'remanufactured' },
-    { label: 'Service & Support', href: 'service/', page: 'service' },
+    { label: 'Service & Support', href: 'service/', page: 'service', menu: 'service' },
     { label: "Stories & FAQ's", href: 'blog/', page: 'blogs' }
 ];
 
@@ -2849,6 +2849,8 @@ function scrollBehavior() {
 }
 
 function navigateTo(page, slug = null, options = {}) {
+    // Opening Service & Support starts on its homepage, no path chosen (2026-12-02; openServicePath picks one after)
+    if (page === 'service' && currentPage !== 'service') { servicePath = null; servicePickPending = null; }
     currentPage = page;
     currentSlug = slug;
     // Record the page in the address bar so back / forward / sharing work
@@ -3081,6 +3083,14 @@ function renderMainNav() {
                     ${renderSegmentDropdown(seg)}
                 </div>`;
         }
+        // Service & Support: its three paths in a dropdown (2026-12-02, the user's choice)
+        if (item.menu === 'service') return `
+                <div class="segment-menu header-menu relative">
+                    <a href="${item.href}" data-route="${item.page}" data-page="${item.page}" class="nav-link header-nav-link" aria-haspopup="true">${item.label}<svg class="nav-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></a>
+                    <div class="segment-dropdown" role="menu"><div class="segment-dropdown-inner space-y-0.5" style="min-width: 220px;">
+                        ${SERVICE_PATHS.map(p => `<button type="button" role="menuitem" onclick="openServicePath('${p.id}')" class="segment-dropdown-item">${p.title}</button>`).join('')}
+                    </div></div>
+                </div>`;
         return `<a href="${item.href}" ${item.page ? `data-route="${item.page}" data-page="${item.page}"` : `onclick="event.preventDefault(); ${item.action}"`} ${item.category ? `data-category="${item.category}"` : ''} class="nav-link header-nav-link">${item.label}</a>`;
     }).join('');
 }
@@ -3092,6 +3102,14 @@ function renderSegmentMenus() {
         // Same items and order as the header
         mobile.innerHTML = MAIN_NAV.map(item => {
             const seg = item.segment && NAV_SEGMENTS.find(s => s.id === item.segment);
+            if (item.menu === 'service') return `
+            <details class="mobile-segment">
+                <summary><span>${item.label}</span><span class="disclosure-sign" aria-hidden="true"></span></summary>
+                <div class="mobile-segment-models">
+                    <a href="${item.href}" data-route="${item.page}" class="font-semibold text-ink">All of ${item.label}</a>
+                    ${SERVICE_PATHS.map(p => `<button type="button" onclick="toggleMobileMenu(false); openServicePath('${p.id}')" class="text-left">${p.title}</button>`).join('')}
+                </div>
+            </details>`;
             if (!seg) return `<a href="${item.href}" ${item.page ? `data-route="${item.page}"` : `onclick="event.preventDefault(); toggleMobileMenu(); ${item.action}"`} class="mobile-nav-link">${item.label}</a>`;
             if (seg.id === 'private') return `<button type="button" onclick="openFinder()" class="mobile-nav-link w-full text-left" aria-haspopup="dialog">${seg.label}</button>`;
             return `
@@ -8812,6 +8830,17 @@ const SERVICE_MODELS = [
 ];
 const SERVICE_POWER = ['Electric, lead-acid', 'Electric, lithium', 'Gas', 'Not sure'];
 const SERVICE_SEATS = ['2', '2+2', '4', '4+2', '6 or more', 'Utility'];
+// The seats each model comes with (the site's own line-up: Tempo 2 to 4+2, Villager 6 and 8, Transporter 4 and 6, Carryall
+// 2 with a cargo bed, Minibus 14, 21 and 23; Onward and Precedent as Club Car builds them). Other brand: all of them
+const SERVICE_MODEL_SEATS = {
+    Tempo: ['2', '2+2', '4', '4+2'], Onward: ['2', '2+2', '4', '4+2', '6'], Precedent: ['2', '2+2'], Carryall: ['2', 'Utility'],
+    Villager: ['6', '8'], Transporter: ['4', '6'], Minibus: ['14', '21', '23']
+};
+const serviceSeatsFor = model => SERVICE_MODEL_SEATS[model] || SERVICE_SEATS;
+function renderServiceSeats(model, chosen) {
+    return serviceSeatsFor(model).map(p => `<label class="detail-trim svc-chip${p === chosen ? ' detail-trim-active' : ''}"><input type="radio" name="seats" value="${p}" class="sr-only"${p === chosen ? ' checked' : ''}>${p}</label>`).join('');
+}
+let serviceSeatsModel = '';
 
 // cart: 'own' is the visitor's cart, 'buying' or 'selling' a cart they want inspected or valued, false no cart
 // (they're renting ours). onsite: done where the cart is, so the booking asks for the address.
@@ -8969,7 +8998,6 @@ function renderServiceCards() {
                         </div>
                         <p class="text-sm text-ink-2">${item.text}</p>
                         ${note ? `<p class="text-sm text-ink border-l-2 border-ink pl-3">${note}</p>` : ''}
-                        <button type="button" onclick="pickService(${SERVICE_LIST.indexOf(item)})" aria-pressed="${chosen}" class="link self-start mt-auto">${chosen ? 'Chosen ✓ · Go to booking' : 'Book this'}</button>
                     </li>`;
                 }).join('')}
             </ul>
@@ -8980,8 +9008,15 @@ function renderServiceCards() {
 function updateService() {
     const form = document.getElementById('svc-cart');
     if (!form) return;
+    const model = (form.querySelector('[name="model"]') || {}).value || '';
     const other = form.querySelector('#svc-other');
-    if (other) other.hidden = form.querySelector('input[name="model"]:checked')?.value !== 'Other brand';
+    if (other) other.hidden = model !== 'Other brand';
+    const seats = form.querySelector('#svc-seats');
+    if (seats && model !== serviceSeatsModel) {
+        serviceSeatsModel = model;
+        const chosen = (form.querySelector('input[name="seats"]:checked') || {}).value;
+        seats.innerHTML = renderServiceSeats(model, serviceSeatsFor(model).includes(chosen) ? chosen : '');
+    }
     const count = form.querySelector('#svc-count-field');
     if (count) count.hidden = serviceAudience !== 'fleet';
     const summary = serviceCartSummary(serviceCart());
@@ -9415,27 +9450,15 @@ const serviceUpgradesChosen = new Set();
 const SERVICE_PATHS = [
     { id: 'upgrade', title: 'Upgrades', text: 'Lift kits, 14" wheels, lithium batteries, lights, audio, seats and more, fitted to your cart.', image: 'image/Options/lift-gc-35.jpg' },
     { id: 'repair', title: 'Repair and maintenance', text: 'Home service, breakdowns, preventive maintenance and full restorations.', image: 'image/Service/battery-test.jpg' },
-    { id: 'parts', title: 'Parts and accessories', text: 'Tires and rims, windshields, mirrors, lights and accessories: add them to your cart.', image: 'image/Options/wheel-14-aerion-gloss-kraken.jpg' }
+    { id: 'parts', title: 'Parts & Accessories', text: 'Tires and rims, windshields, mirrors, lights and accessories: add them to your cart.', image: 'image/Options/wheel-14-aerion-gloss-kraken.jpg' }
 ];
 
-function renderServicePathPicker() {
-    const current = SERVICE_PATHS.find(p => p.id === servicePath);
-    return `
-        <section id="service-path" class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 scroll-mt-20" aria-labelledby="service-path-title">
-            <p class="text-sm text-mute">Start here</p>
-            <h2 id="service-path-title" class="type-lg text-ink mb-6">What do you need?</h2>
-            <div class="grid sm:grid-cols-3 gap-4" role="radiogroup" aria-label="What you need">
-                ${SERVICE_PATHS.map(p => `
-                    <button type="button" role="radio" aria-checked="${servicePickPending === p.id}" onclick="pickServicePath('${p.id}')" data-svc-path="${p.id}" class="finder-card svc-path-card${servicePickPending === p.id ? ' is-picked' : ''}">
-                        <span class="finder-photo"><img src="${p.image}" alt="" loading="lazy" decoding="async"></span>
-                        <span class="finder-card-body"><span class="finder-card-title">${p.title}</span><span class="finder-card-text">${p.text}</span></span>
-                    </button>`).join('')}
-            </div>
-            <div class="mt-6 flex flex-wrap items-center gap-4">
-                <button type="button" onclick="confirmServicePath()" class="btn btn-primary" id="svc-path-confirm"${servicePickPending ? '' : ' disabled'}>Confirm selection</button>
-                <p class="text-sm text-mute" id="svc-path-note">${current ? `Showing: ${current.title}. Pick another to change.` : 'Pick one to continue.'}</p>
-            </div>
-        </section>`;
+// From the header's Service & Support menu: the Service page, with that path chosen (2026-12-02)
+function openServicePath(id) {
+    const go = () => { pickServicePath(id); confirmServicePath(); };
+    if (currentPage === 'service') { go(); return; }
+    navigateTo('service');
+    setTimeout(go, 400);
 }
 
 function pickServicePath(id) {
@@ -9462,9 +9485,14 @@ function confirmServicePath() {
 
 // Shows the sections and questions of the path, and redraws its list
 function applyServicePath() {
+    // The hero is the homepage's: hidden once a path is chosen (2026-12-02, the user's choice)
+    document.querySelectorAll('[data-svc-home]').forEach(el => { el.hidden = !!servicePath; });
+    document.querySelectorAll('[data-svc-hide]').forEach(el => { el.hidden = el.dataset.svcHide === servicePath; });
     document.querySelectorAll('[data-svc-paths]').forEach(el => { el.hidden = !String(el.dataset.svcPaths).split(' ').includes(servicePath); });
     const title = document.getElementById('service-list-title');
-    if (title) title.textContent = servicePath === 'upgrade' ? 'Which upgrades?' : servicePath === 'parts' ? 'Parts and accessories.' : 'What does it need?';
+    if (title) title.textContent = servicePath === 'upgrade' ? 'Which upgrades?' : servicePath === 'parts' ? 'Parts & Accessories' : 'What does it need?';
+    const step = document.getElementById('service-list-step');
+    if (step) step.hidden = servicePath === 'parts';
     const search = document.getElementById('svc-search-field');
     if (search) search.hidden = servicePath !== 'repair';
     const current = SERVICE_PATHS.find(p => p.id === servicePath);
@@ -9627,43 +9655,78 @@ function partsCatalog() {
 
 function partsFind(id) {
     for (const g of partsCatalog()) { const it = g.items.find(i => i.id === id); if (it) return it; }
+    if (String(id).startsWith('zoho:') && partsZoho) { const p = partsZoho.find(x => 'zoho:' + x.sku === id); if (p) return { ...p, id }; }
     return null;
 }
 
-// What fits the cart described: by model (the catalog's "fits"), and lifted parts only for a lifted cart
-function partsFit(item, cart) {
-    const model = String(cart.model || '').toLowerCase();
-    const fits = item.fits || [];
-    if (fits.includes('lifted') && cart.lifted === 'No') return false;
-    if (/needs a lift/i.test(item.note || '') && cart.lifted === 'No') return false;
-    if (!model || /other brand/.test(model)) return true;
-    const brand = ['tempo', 'onward', 'carryall', 'villager', 'minibus', 'precedent', 'transporter'].find(b => model.includes(b));
-    if (!brand || !fits.length) return true;
-    if (fits.includes(brand)) return true;
-    if (fits.includes('golf') && /tempo|onward|precedent/.test(brand)) return true;
-    if (fits.includes('lifted')) return /tempo|onward|precedent/.test(brand);
-    return false;
+// The shop (2026-12-02, the user's choice): every part in one list, a search and a category filter
+let partsShopQuery = '', partsShopCategory = '';
+let partsZoho = null; // data/parts.json, loaded once: [{ id, name, sku, part, category, sub, image }]
+let partsPhotos = null; // SKU -> photo in image/Parts (data/parts-photos.json, written by the build)
+function loadPartsZoho() {
+    if (partsZoho !== null) return;
+    partsZoho = [];
+    partsPhotos = new Map();
+    fetch('data/parts-photos.json').then(r => (r.ok ? r.json() : {})).then(map => {
+        partsPhotos = new Map(Object.entries(map || {}));
+        const list = document.getElementById('parts-shop-list');
+        if (partsPhotos.size && list && servicePath === 'parts') list.innerHTML = renderPartsShopCards();
+    }).catch(() => {});
+    fetch('data/parts.json').then(r => (r.ok ? r.json() : [])).then(list => {
+        partsZoho = Array.isArray(list) ? list : [];
+        if (partsZoho.length && servicePath === 'parts') { const cards = document.getElementById('svc-cards'); if (cards) cards.innerHTML = renderServiceCards(); }
+    }).catch(() => {});
+}
+function partsShopItems() {
+    if (partsZoho && partsZoho.length) {
+        // a Zoho item the site has a photo of (same SKU) shows that photo
+        const photos = new Map(partsCatalog().flatMap(g => g.items).filter(i => i.sku && i.image).map(i => [i.sku, i.image]));
+        return partsZoho.map(p => ({ ...p, id: 'zoho:' + p.sku, group: p.category || 'Other parts', image: photos.get(p.sku) || (partsPhotos && partsPhotos.get(p.sku)) || '' }));
+    }
+    return partsCatalog().flatMap(g => g.items.map(i => ({ ...i, group: g.group })));
+}
+function setPartsShop(key, value) {
+    if (key === 'q') partsShopQuery = value; else partsShopCategory = value;
+    document.querySelectorAll('[data-parts-cat]').forEach(b => b.setAttribute('aria-current', String(b.dataset.partsCat === partsShopCategory)));
+    const list = document.getElementById('parts-shop-list');
+    if (list) list.innerHTML = renderPartsShopCards();
+}
+function renderPartsShopCards() {
+    const words = partsShopQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    const items = partsShopItems().filter(i => (!partsShopCategory || i.group === partsShopCategory)
+        && words.every(w => [i.name, i.sku, i.part, i.group, i.sub].join(' ').toLowerCase().includes(w)));
+    if (!items.length) return '<p class="py-10 text-ink-2">No parts match. Try another word, or call us on <a href="tel:+63277455089" class="link">(02) 7745-5089</a>.</p>';
+    return `<ul class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${items.slice(0, 240).map(i => {
+        const inCart = (partsCart.find(x => x.id === i.id) || {}).qty || 0;
+        return `<li class="bg-paper border border-line p-3 flex flex-col gap-2">
+            <div class="h-32 flex items-center justify-center ${i.image ? 'bg-white' : 'bg-stone'}">${i.image ? `<img src="${attrText(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'text-xs text-mute text-center px-2', textContent: ${attrText(JSON.stringify(i.group))} }))">` : `<span class="text-xs text-mute text-center px-2">${attrText(i.group)}</span>`}</div>
+            <p class="text-xs text-mute">${attrText(i.group)}${i.sub ? ` · ${attrText(i.sub)}` : ''}</p>
+            <p class="text-sm font-semibold text-ink leading-snug">${attrText(shownName(i.name))}</p>
+            ${i.note ? `<p class="text-xs text-mute">${i.note}</p>` : ''}
+            <p class="text-xs text-mute">${[i.sku, i.part && !/^n\/?a$/i.test(i.part) && `Part ${i.part}`].filter(Boolean).map(attrText).join(' · ')}</p>
+            ${inCart ? `<div class="parts-qty mt-auto" role="group" aria-label="Quantity"><button type="button" onclick="changePartsQty(this.dataset.id, -1)" data-id="${attrText(i.id)}" aria-label="One fewer">−</button><span aria-live="polite">${inCart} in cart</span><button type="button" onclick="changePartsQty(this.dataset.id, 1)" data-id="${attrText(i.id)}" aria-label="One more">+</button></div>`
+                : `<button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${attrText(i.id)}" class="btn btn-primary btn-sm mt-auto">Add to cart</button>`}
+        </li>`;
+    }).join('')}</ul>${items.length > 240 ? `<p class="text-sm text-mute mt-4">Showing 240 of ${items.length}. Search or pick a category to narrow it down.</p>` : ''}`;
 }
 
 function renderPartsGrid() {
-    const cart = serviceCart();
-    const groups = partsCatalog().map(g => ({ ...g, items: g.items.filter(i => partsFit(i, cart)) })).filter(g => g.items.length);
+    loadPartsZoho();
+    const all = partsShopItems();
+    const cats = [...new Set(all.map(i => i.group))].sort();
+    const count = cat => (cat ? all.filter(i => i.group === cat).length : all.length);
     return `
-        <p class="text-sm text-ink-2 mb-2">Prices are confirmed by our sales team: add what you need to your cart and send it to us.</p>
-        ${groups.map(g => `
-            <div class="py-8 border-t border-line">
-                <h3 class="type-md text-ink mb-4">${g.group}</h3>
-                <ul class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${g.items.map(i => {
-                    const inCart = (partsCart.find(x => x.id === i.id) || {}).qty || 0;
-                    return `<li class="bg-paper border border-line p-3 flex flex-col gap-2">
-                        <div class="h-28 flex items-center justify-center bg-stone">${i.image ? `<img src="${i.image}" alt="" loading="lazy" class="max-h-full max-w-full object-contain">` : ''}</div>
-                        <p class="text-sm font-semibold text-ink leading-snug">${attrText(typeof shownName === 'function' ? shownName(i.name) : i.name)}</p>
-                        ${i.note ? `<p class="text-xs text-mute">${i.note}</p>` : ''}
-                        ${i.sku ? `<p class="text-xs text-mute">${i.sku}</p>` : ''}
-                        <button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${attrText(i.id)}" class="btn ${inCart ? 'btn-outline' : 'btn-primary'} btn-sm mt-auto">${inCart ? `In cart (${inCart}) · Add one more` : 'Add to cart'}</button>
-                    </li>`;
-                }).join('')}</ul>
-            </div>`).join('')}`;
+        <p class="text-sm text-ink-2 mb-4">Prices are confirmed by our sales team: add what you need to your cart and send it to us.</p>
+        <div class="parts-shop">
+            <nav class="parts-shop-side" aria-label="Part categories">
+                <p class="parts-shop-side-title">Categories</p>
+                <ul>${['', ...cats].map(cat => `<li><button type="button" data-parts-cat="${attrText(cat)}" aria-current="${cat === partsShopCategory}" onclick="setPartsShop('cat', this.dataset.partsCat)">${cat ? attrText(cat) : 'All parts'}<span>${count(cat)}</span></button></li>`).join('')}</ul>
+            </nav>
+            <div class="min-w-0">
+                <div class="field max-w-md mb-6"><label for="parts-shop-search">Search parts</label><input id="parts-shop-search" type="search" value="${attrText(partsShopQuery)}" oninput="setPartsShop('q', this.value)" placeholder="e.g. windshield, mirror, SJK-0066" autocomplete="off"></div>
+                <div id="parts-shop-list" aria-live="polite">${renderPartsShopCards()}</div>
+            </div>
+        </div>`;
 }
 
 // --- The parts cart: kept in this browser; a button shows on every page once something is in it ---
@@ -9674,7 +9737,7 @@ function savePartsCart() {
     try { localStorage.setItem(PARTS_CART_KEY, JSON.stringify(partsCart)); } catch (e) { /* private mode: kept for this page only */ }
     renderPartsCartButton();
     const cards = document.getElementById('svc-cards');
-    if (cards && servicePath === 'parts') cards.innerHTML = renderServiceCards();
+    if (servicePath === 'parts') { const list = document.getElementById('parts-shop-list'); if (list) list.innerHTML = renderPartsShopCards(); else if (cards) cards.innerHTML = renderServiceCards(); }
     const panel = document.getElementById('parts-cart-panel');
     if (panel && !panel.hidden) panel.innerHTML = renderPartsCartPanel();
 }
@@ -9831,7 +9894,7 @@ function renderPartsCartPanel() {
     const empty = builds ? !buildCart.length : !count;
     return `
         <div class="flex items-center justify-between mb-4"><h2 class="type-md text-ink">Your cart</h2><button type="button" onclick="closePartsCart()" class="w-10 h-10" aria-label="Close">✕</button></div>
-        <div class="cart-tabs" role="tablist" aria-label="Cart">${tab('builds', 'Build Carts', buildCart.length)}${tab('parts', 'Parts and Accessories', count)}</div>
+        <div class="cart-tabs" role="tablist" aria-label="Cart">${tab('builds', 'Build Carts', buildCart.length)}${tab('parts', 'Parts & Accessories', count)}</div>
         ${builds && !member ? `<p class="text-ink-2">Cart builds are kept for Members. Log in or sign up to see yours.</p><button type="button" onclick="closePartsCart(); openGolferModal('login', 'Log in to see the builds in your cart.', openPartsCart)" class="btn btn-primary mt-4">Log in or sign up</button>` : empty ? `<p class="text-ink-2">${builds ? 'No cart builds yet. Choose a cart, build it, then press Add to cart.' : 'No parts or accessories yet.'}</p>` : `
         ${builds ? `
         <ul class="divide-y divide-line border-y border-line">${buildCart.map(b => `
@@ -9921,7 +9984,7 @@ async function sendPartsCart(e) {
 function renderMoreServices() {
     const groups = SERVICE_GROUPS.filter(g => g.id === 'fleet' || g.id === 'trade');
     return `
-        <section id="service-more" class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12" aria-labelledby="service-more-title">
+        <section id="service-more" data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12" aria-labelledby="service-more-title">
             <h2 id="service-more-title" class="type-lg text-ink mb-2">Fleets, trade-ins and rentals.</h2>
             <p class="measure text-ink-2 mb-4">For resorts, courses and companies, and for buying, selling or renting a cart.</p>
             ${groups.map(g => `
@@ -9931,7 +9994,6 @@ function renderMoreServices() {
                         <li class="svc-card bg-paper border border-line p-5 flex flex-col gap-3">
                             <div><p class="font-semibold text-ink">${item.name}</p>${item.tag ? `<p class="text-sm text-mute">${item.tag}</p>` : ''}</div>
                             <p class="text-sm text-ink-2">${item.text}</p>
-                            <button type="button" onclick="pickService(${SERVICE_LIST.indexOf(item)})" class="link self-start mt-auto">Book this</button>
                         </li>`).join('')}</ul>
                 </div>`).join('')}
         </section>`;
@@ -9953,10 +10015,46 @@ function renderServicePage() {
     ];
 
     return `
-        <!-- (2026-12-01, the user's order: what do you need, the steps and the booking first; the hero last, before the footer) -->
-        ${renderServicePathPicker()}
+        <!-- The hero first again: it opens Service & Support (2026-12-02, the user's choice), then the cart, the list and the booking -->
+        <!-- The hero: our team's photos on a slowly turning ring (a strip on phones, a grid with reduced motion) -->
+        <section class="svc-stage" aria-labelledby="service-title" data-svc-home${servicePath ? ' hidden' : ''}>
+            <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
+                <div class="max-w-3xl mx-auto text-center space-y-6">
+                    <p class="text-sm text-mute">Service and support</p>
+                    <h1 id="service-title" class="type-xl text-ink">We keep you rolling.</h1>
+                    <p class="measure mx-auto">Repairs, upgrades, fleet care, trade-ins and rentals from our service team, for Club Car and other brands, at your home, on your site or at our branches.</p>
+                    <div class="flex flex-wrap justify-center gap-3">
+                        <button type="button" onclick="openServicePath('repair')" class="btn btn-primary">Get started</button>
+                        <button type="button" onclick="goToHomeSection('home-branches')" class="btn btn-outline">Find a branch</button>
+                    </div>
+                    <!-- Parts and Accessories lives under Service and Support (website review) -->
+                    <a href="carts/?category=Accessories" onclick="event.preventDefault(); setCategoryAndNavigate('Accessories')" class="link inline-block">Shop parts and accessories</a>
+                    <div><p class="svc-urgent inline-block text-left"><b>Cart won't run, or need help today?</b> Call us: <a href="tel:+63277455089" class="link">(02) 7745-5089</a></p></div>
+                </div>
+            </div>
+            <div id="svc-ring-stage" class="svc-ring-stage">
+                <div id="svc-ring" class="svc-ring">
+                    ${SERVICE_TEAM_PHOTOS.map((ph, i) => {
+                        const index = SERVICE_LIST.findIndex(item => item.name === ph.service);
+                        return `
+                        <figure class="svc-panel" style="--i: ${i}">
+                            <button type="button" ${index >= 0 ? `onclick="focusServiceCard(${index})"` : 'disabled'} class="svc-panel-btn">
+                                <img src="${ph.src}" alt="${attrText(ph.alt)}" loading="lazy" decoding="async" draggable="false">
+                                <figcaption>${ph.title}${index >= 0 ? `<small>${attrText(ph.service)}</small>` : ''}</figcaption>
+                            </button>
+                        </figure>`;
+                    }).join('')}
+                </div>
+                ${['left', 'right'].map(side => `
+                <div class="svc-film svc-film-${side}" aria-hidden="true"><div class="svc-film-track">${[...SERVICE_TEAM_PHOTOS, ...SERVICE_TEAM_PHOTOS].map(ph => {
+                    const index = SERVICE_LIST.findIndex(item => item.name === ph.service);
+                    return `<figure class="svc-film-card"${index >= 0 ? ` data-service="${index}"` : ''}><img src="${ph.src}" alt="" loading="lazy" decoding="async" draggable="false"><figcaption>${ph.title}${index >= 0 ? `<small>${attrText(ph.service)}</small>` : ''}</figcaption></figure>`;
+                }).join('')}</div></div>`).join('')}
+            </div>
+            <p class="svc-cart-hint px-5">Our team at work, from diagnosis to a digital report. Tap a photo to see the service.</p>
+        </section>
 
-        <section id="service-cart" data-svc-paths="upgrade repair parts more" ${servicePath ? '' : 'hidden'} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 scroll-mt-20" aria-labelledby="service-cart-title">
+        <section id="service-cart" data-svc-paths="upgrade repair more" ${servicePath ? '' : 'hidden'} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 scroll-mt-20" aria-labelledby="service-cart-title">
             <div class="grid lg:grid-cols-12 gap-10 lg:gap-12">
                 <div class="lg:col-span-4 space-y-4">
                     <p class="text-sm text-mute">Step 1</p>
@@ -9969,15 +10067,13 @@ function renderServicePage() {
                 </div>
                 <form id="svc-cart" data-no-prefill oninput="updateService()" onchange="updateService()" onsubmit="event.preventDefault()" class="lg:col-span-8 space-y-8">
                     <fieldset>
-                        <legend class="font-semibold text-ink mb-3">Brand and model</legend>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            ${[...SERVICE_MODELS, { name: 'Other brand' }].map(m => `
-                                <label class="svc-model">
-                                    <input type="radio" name="model" value="${m.name}" class="sr-only">
-                                    <span class="svc-model-photo">${m.image ? `<img src="${m.image}" alt="" loading="lazy" class="max-w-full max-h-full object-contain mix-blend-multiply">` : `<span class="text-sm text-mute">${m.name === 'Other brand' ? 'Any brand' : 'Club Car'}</span>`}</span>
-                                    <span class="text-sm text-ink">${m.name === 'Other brand' ? m.name : 'Club Car ' + m.name}</span>
-                                </label>`).join('')}
-                        </div>
+                        <!-- A dropdown (2026-12-02, the user's choice; it was a grid of photos) -->
+                        <div class="field max-w-md"><label for="svc-model" class="!font-semibold text-ink !text-base">Brand and model</label>
+                        <select id="svc-model" name="model">
+                            <option value="">Choose your cart</option>
+                            ${SERVICE_MODELS.map(m => `<option value="${m.name}">Club Car ${m.name}</option>`).join('')}
+                            <option value="Other brand">Other brand</option>
+                        </select></div>
                         <div id="svc-other" class="field mt-4 max-w-md" hidden><label for="svc-other-input">Brand and model</label><input id="svc-other-input" name="other" type="text" placeholder="e.g. EZGO RXV, Yamaha Drive2"></div>
                     </fieldset>
                     <fieldset>
@@ -9986,7 +10082,7 @@ function renderServicePage() {
                     </fieldset>
                     <fieldset>
                         <legend class="font-semibold text-ink mb-3">Seats</legend>
-                        <div class="flex flex-wrap gap-2">${SERVICE_SEATS.map(p => `<label class="detail-trim svc-chip"><input type="radio" name="seats" value="${p}" class="sr-only">${p}</label>`).join('')}</div>
+                        <div id="svc-seats" class="flex flex-wrap gap-2">${renderServiceSeats('')}</div>
                     </fieldset>
                     <div class="grid sm:grid-cols-2 gap-x-6 gap-y-5">
                         <div class="field"><label for="svc-year">Year, roughly</label>
@@ -10014,7 +10110,7 @@ function renderServicePage() {
 
         <section id="service-list" data-svc-paths="upgrade repair parts" ${['upgrade', 'repair', 'parts'].includes(servicePath) ? '' : 'hidden'} class="home-section bg-stone" aria-labelledby="service-list-title">
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
-                <p class="text-sm text-mute">Step 2</p>
+                <p id="service-list-step" class="text-sm text-mute">Step 2</p>
                 <div class="flex flex-wrap items-end justify-between gap-6 mb-8">
                     <h2 id="service-list-title" class="type-lg text-ink">What does it need?</h2>
                     <div id="svc-search-field" class="field w-full sm:w-80"><label for="svc-search">Search services</label><input id="svc-search" type="search" oninput="searchServices(this)" placeholder="e.g. battery, rust, wedding" autocomplete="off"></div>
@@ -10092,12 +10188,12 @@ function renderServicePage() {
         ${renderMoreServices()}
 
         <!-- The white Tempo rises in, turns a little as the page scrolls; hover or tap a ping for what we do there -->
-        <section class="home-section svc-parts" aria-labelledby="svc-parts-title">
+        <section class="home-section svc-parts" data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} aria-labelledby="svc-parts-title">
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 <div class="max-w-2xl space-y-4">
                     <p class="text-sm text-mute">Every part, looked after</p>
                     <h2 id="svc-parts-title" class="type-lg text-ink">Point to a part to see how we look after it.</h2>
-                    <p class="measure">Wheels, battery, wiring, seats, lights and frame: each point shows what our team does there, with a photo from the workshop and a link to book it.</p>
+                    <p class="measure">Wheels, battery, wiring, seats, lights and frame: each point shows what our team does there, with a photo from the workshop.</p>
                 </div>
                 <!-- The cart in the middle; a point's label opens in the space on its side, joined by a line -->
                 <div id="svc-cart-stage" class="svc-cart svc-parts-stage">
@@ -10117,14 +10213,13 @@ function renderServicePage() {
                             <p class="text-xs text-mute mt-3">${p.part}</p>
                             <p class="font-semibold text-ink leading-snug">${attrText(p.service)}</p>
                             <p class="text-sm text-ink-2 mt-1">${attrText(SERVICE_LIST[index].text)}</p>
-                            <button type="button" onclick="showServicePing(-1); pickService(${index})" class="link text-sm mt-2">Book this</button>
                         </div>`;
                     }).join('')}
                 </div>
             </div>
         </section>
 
-        <section class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid lg:grid-cols-12 gap-10 lg:gap-12">
+        <section data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid lg:grid-cols-12 gap-10 lg:gap-12">
             <div class="lg:col-span-4 space-y-4">
                 <h2 class="type-lg text-ink">Seven-point preventive maintenance.</h2>
                 <p class="measure">Every scheduled service covers the same seven checks, to keep carts and fleets on the road for longer.</p>
@@ -10140,7 +10235,7 @@ function renderServicePage() {
             </ol>
         </section>
 
-        <section id="warranty" class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 scroll-mt-20" aria-labelledby="warranty-title">
+        <section id="warranty" data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 scroll-mt-20" aria-labelledby="warranty-title">
             <div class="lg:col-span-4 space-y-4">
                 <h2 id="warranty-title" class="type-lg text-ink">Warranty coverage for Tempo.</h2>
                 <p class="measure">${WARRANTY_NOTE}</p>
@@ -10148,43 +10243,6 @@ function renderServicePage() {
             <div class="lg:col-span-8">${renderWarrantyTable()}</div>
         </section>
 
-        <!-- The hero: our team's photos on a slowly turning ring (a strip on phones, a grid with reduced motion) -->
-        <section class="svc-stage" aria-labelledby="service-title">
-            <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
-                <div class="max-w-3xl mx-auto text-center space-y-6">
-                    <p class="text-sm text-mute">Service and support</p>
-                    <h1 id="service-title" class="type-xl text-ink">We keep you rolling.</h1>
-                    <p class="measure mx-auto">Repairs, upgrades, fleet care, trade-ins and rentals from our service team, for Club Car and other brands, at your home, on your site or at our branches.</p>
-                    <div class="flex flex-wrap justify-center gap-3">
-                        <button type="button" onclick="scrollToDetailSection('service-path')" class="btn btn-primary">Get started</button>
-                        <button type="button" onclick="goToHomeSection('home-branches')" class="btn btn-outline">Find a branch</button>
-                    </div>
-                    <!-- Parts and Accessories lives under Service and Support (website review) -->
-                    <a href="carts/?category=Accessories" onclick="event.preventDefault(); setCategoryAndNavigate('Accessories')" class="link inline-block">Shop parts and accessories</a>
-                    <div><p class="svc-urgent inline-block text-left"><b>Cart won't run, or need help today?</b> Call us: <a href="tel:+63277455089" class="link">(02) 7745-5089</a></p></div>
-                </div>
-            </div>
-            <div id="svc-ring-stage" class="svc-ring-stage">
-                <div id="svc-ring" class="svc-ring">
-                    ${SERVICE_TEAM_PHOTOS.map((ph, i) => {
-                        const index = SERVICE_LIST.findIndex(item => item.name === ph.service);
-                        return `
-                        <figure class="svc-panel" style="--i: ${i}">
-                            <button type="button" ${index >= 0 ? `onclick="focusServiceCard(${index})"` : 'disabled'} class="svc-panel-btn">
-                                <img src="${ph.src}" alt="${attrText(ph.alt)}" loading="lazy" decoding="async" draggable="false">
-                                <figcaption>${ph.title}${index >= 0 ? `<small>${attrText(ph.service)}</small>` : ''}</figcaption>
-                            </button>
-                        </figure>`;
-                    }).join('')}
-                </div>
-                ${['left', 'right'].map(side => `
-                <div class="svc-film svc-film-${side}" aria-hidden="true"><div class="svc-film-track">${[...SERVICE_TEAM_PHOTOS, ...SERVICE_TEAM_PHOTOS].map(ph => {
-                    const index = SERVICE_LIST.findIndex(item => item.name === ph.service);
-                    return `<figure class="svc-film-card"${index >= 0 ? ` data-service="${index}"` : ''}><img src="${ph.src}" alt="" loading="lazy" decoding="async" draggable="false"><figcaption>${ph.title}${index >= 0 ? `<small>${attrText(ph.service)}</small>` : ''}</figcaption></figure>`;
-                }).join('')}</div></div>`).join('')}
-            </div>
-            <p class="svc-cart-hint px-5">Our team at work, from diagnosis to a digital report. Tap a photo to see the service.</p>
-        </section>
 
     `;
 }

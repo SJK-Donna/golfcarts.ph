@@ -62,10 +62,11 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function public.is_staff_email(text) to anon, authenticated;
 
--- Whether the signed-in person may use the page builder (staff.page_builder, above)
+-- Whether the signed-in person may use the page builder: staff.page_builder (above), or the Marketing role
+-- (2026-12-02, the user's choice: marketing builds pages)
 create or replace function public.page_builder() returns boolean
 language sql stable security definer set search_path = public as $$
-    select coalesce((select page_builder from public.staff where email = lower(auth.jwt() ->> 'email')), false)
+    select coalesce((select page_builder or role = 'marketing' from public.staff where email = lower(auth.jwt() ->> 'email')), false)
 $$;
 
 -- ---------- Golfers (members): one profile per member account ----------
