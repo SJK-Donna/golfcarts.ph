@@ -4156,3 +4156,13 @@
 .parts-detail-specs dd { color: var(--ink); font-weight: 600; }
 .parts-buy button:disabled { opacity: 0.45; cursor: default; filter: none; }
 .parts-buy .parts-buy-add { font-size: 0.8125rem; font-weight: 600; color: var(--ink); background: var(--green); border-inline: 1px solid rgba(0, 0, 0, 0.12); }
+
+/* Service and Parts hero: the text and the turning photos fit one screen (2026-12-02); shorter screens scale the photos down */
+.svc-stage { padding-top: clamp(1.5rem, 3vw, 2.5rem); padding-bottom: 1rem; }
+@media (min-width: 640px) {
+    .svc-stage .svc-ring-stage { margin-top: 0.5rem; }
+    @media (max-height: 1000px) { .svc-stage .svc-ring-stage { zoom: 0.85; } }
+    @media (max-height: 880px) { .svc-stage .svc-ring-stage { zoom: 0.75; } }
+    @media (max-height: 780px) { .svc-stage .svc-ring-stage { zoom: 0.6; } }
+    @media (max-height: 680px) { .svc-stage .svc-ring-stage { zoom: 0.55; } }
+}

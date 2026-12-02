@@ -1981,7 +1981,7 @@ const MAIN_NAV = [
     // { label: 'Custom Carts', href: 'custom-carts/', page: 'custom-carts' },
     { segment: 'resort' },
     { segment: 'remanufactured' },
-    { label: 'Service & Support', href: 'service/', page: 'service', menu: 'service' },
+    { label: 'Service and Parts', href: 'service/', page: 'service', menu: 'service' },
     { label: "Stories & FAQ's", href: 'blog/', page: 'blogs' }
 ];
 
@@ -2472,7 +2472,7 @@ function getPageMeta(page, slug = null) {
         products: { title: `All carts | ${site}`, description: 'Every Golfcarts.ph cart: golf, lifestyle, resort and utility models, with colors, seats and accessories.' },
         solutions: { title: `Fleet solutions | ${site}`, description: 'Fleet proposals for golf courses, resorts, estates and industrial sites: guest transport, utility and fit-to-task carts.' },
         'custom-carts': { title: `Custom carts | ${site}`, description: 'Club Car carts we have rebuilt and made our customers\' own: colors, seats, roofs, lift kits and wheels, built to order.' },
-        service: { title: `Service and support | ${site}`, description: 'Book a service, order parts and get maintenance and charging advice from the Golfcarts.ph team.' },
+        service: { title: `Service and Parts | ${site}`, description: 'Book a service, order parts and get maintenance and charging advice from the Golfcarts.ph team.' },
         blogs: { title: `Stories and Guides | ${site}`, description: 'Company stories, buying guides and maintenance tips for low-speed electric vehicles.' },
         about: { title: `About | ${site}`, description: 'Golfcarts.ph, run by SJK Guahan Inc., sells, customizes and services low-speed electric vehicles for private roads.' },
         contact: { title: `Contact | ${site}`, description: 'Visit or call our branches in Manila, Cebu, Laguna and Clark, or send us a message.' },
@@ -10063,16 +10063,11 @@ function renderServicePage() {
         <section class="svc-stage" aria-labelledby="service-title" data-svc-home${servicePath ? ' hidden' : ''}>
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 <div class="max-w-3xl mx-auto text-center space-y-6">
-                    <p class="text-sm text-mute">Service and support</p>
+                    <p class="text-sm text-mute">Service and Parts</p>
                     <h1 id="service-title" class="type-xl text-ink">We keep you rolling.</h1>
                     <p class="measure mx-auto">Repairs, upgrades, fleet care, trade-ins and rentals from our service team, for Club Car and other brands, at your home, on your site or at our branches.</p>
-                    <div class="flex flex-wrap justify-center gap-3">
-                        <button type="button" onclick="openServicePath('repair')" class="btn btn-primary">Get started</button>
-                        <button type="button" onclick="goToHomeSection('home-branches')" class="btn btn-outline">Find a branch</button>
-                    </div>
                     <!-- Parts and Accessories lives under Service and Support (website review) -->
                     <a href="service/" onclick="event.preventDefault(); openServicePath('parts')" class="link inline-block">Shop parts and accessories</a>
-                    <div><p class="svc-urgent inline-block text-left"><b>Cart won't run, or need help today?</b> Call us: <a href="tel:+63277455089" class="link">(02) 7745-5089</a></p></div>
                 </div>
             </div>
             <div id="svc-ring-stage" class="svc-ring-stage">
