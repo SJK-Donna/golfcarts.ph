@@ -4154,4 +4154,5 @@
 .parts-detail-specs > div { display: grid; grid-template-columns: 8rem 1fr; gap: 1rem; font-size: 0.875rem; }
 .parts-detail-specs dt { color: var(--mute); }
 .parts-detail-specs dd { color: var(--ink); font-weight: 600; }
+.parts-buy button:disabled { opacity: 0.45; cursor: default; filter: none; }
 .parts-buy .parts-buy-add { font-size: 0.8125rem; font-weight: 600; color: var(--ink); background: var(--green); border-inline: 1px solid rgba(0, 0, 0, 0.12); }
