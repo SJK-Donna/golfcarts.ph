@@ -8754,7 +8754,7 @@ function renderSolutionsPage() {
     ];
 
     return `
-        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 pt-16 lg:pt-24">
+        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 pt-6 lg:pt-8">
             <p class="text-sm text-mute">Fleet solutions</p>
             <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mt-4">
                 <h1 class="type-xl text-ink lg:col-span-7">Fleets for courses, resorts and sites.</h1>
@@ -9661,6 +9661,9 @@ function partsFind(id) {
 
 // The shop (2026-12-02, the user's choice): every part in one list, a search and a category filter
 let partsShopQuery = '', partsShopCategory = '';
+// The shop's detail view (2026-12-02, the user's choice): the part shown in full, '' for the list
+let partsShopOpen = '';
+const partsPick = new Map(); // id -> the quantity chosen with − / + before Add to cart
 let partsZoho = null; // data/parts.json, loaded once: [{ id, name, sku, part, category, sub, image }]
 let partsPhotos = null; // SKU -> photo in image/Parts (data/parts-photos.json, written by the build)
 function loadPartsZoho() {
@@ -9687,25 +9690,75 @@ function partsShopItems() {
 }
 function setPartsShop(key, value) {
     if (key === 'q') partsShopQuery = value; else partsShopCategory = value;
+    partsShopOpen = '';
     document.querySelectorAll('[data-parts-cat]').forEach(b => b.setAttribute('aria-current', String(b.dataset.partsCat === partsShopCategory)));
     const list = document.getElementById('parts-shop-list');
     if (list) list.innerHTML = renderPartsShopCards();
 }
+// − quantity + and Add to cart, on a card and in the detail view
+function partsBuyRow(i) {
+    const inCart = (partsCart.find(x => x.id === i.id) || {}).qty || 0;
+    const id = attrText(i.id);
+    return `<div class="mt-auto space-y-2">
+            <div class="parts-qty" role="group" aria-label="Quantity"><button type="button" onclick="partsPickBy(this, -1)" data-id="${id}" aria-label="One fewer">−</button><span aria-live="polite" data-pick="${id}">${partsPick.get(i.id) || 1}</span><button type="button" onclick="partsPickBy(this, 1)" data-id="${id}" aria-label="One more">+</button></div>
+            <button type="button" onclick="addToPartsCart(this.dataset.id, partsPick.get(this.dataset.id) || 1)" data-id="${id}" class="btn btn-primary btn-sm w-full">Add to cart</button>
+            ${inCart ? `<p class="text-xs text-green-text font-semibold text-center">${inCart} in your cart</p>` : ''}
+        </div>`;
+}
+function partsPickBy(btn, by) {
+    const id = btn.dataset.id;
+    const qty = Math.max(1, Math.min(99, (partsPick.get(id) || 1) + by));
+    partsPick.set(id, qty);
+    btn.parentElement.querySelector('[data-pick]').textContent = qty;
+}
+function openPartsDetail(id) {
+    partsShopOpen = id;
+    const list = document.getElementById('parts-shop-list');
+    if (!list) return;
+    list.innerHTML = renderPartsShopCards();
+    list.closest('.parts-shop').scrollIntoView({ behavior: 'instant', block: 'start' });
+}
+function renderPartsDetail(i) {
+    const part = i.part && !/^n\/?a$/i.test(i.part) ? i.part : '';
+    return `<article class="parts-detail">
+            <button type="button" onclick="openPartsDetail('')" class="link text-sm mb-6">← Back to parts</button>
+            <div class="grid md:grid-cols-2 gap-8 lg:gap-12">
+                <div class="aspect-square flex items-center justify-center border border-line p-6 ${i.image ? 'bg-white' : 'bg-stone'}">${i.image ? `<img src="${attrText(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'text-xs text-mute text-center px-2', textContent: ${attrText(JSON.stringify(i.group))} }))">` : `<span class="text-xs text-mute text-center px-2">${attrText(i.group)}</span>`}</div>
+                <div class="flex flex-col gap-4">
+                    <p class="text-sm text-mute">${attrText(i.group)}${i.sub ? ` · ${attrText(i.sub)}` : ''}</p>
+                    <h2 class="type-lg text-ink">${attrText(shownName(i.name))}</h2>
+                    ${i.note ? `<p class="text-ink-2">${i.note}</p>` : ''}
+                    <dl class="parts-detail-specs">
+                        ${i.sku ? `<div><dt>SKU</dt><dd>${attrText(i.sku)}</dd></div>` : ''}
+                        ${part ? `<div><dt>Part number</dt><dd>${attrText(part)}</dd></div>` : ''}
+                        ${i.manufacturer || partsZoho && partsZoho.length ? `<div><dt>Brand</dt><dd>${attrText(i.manufacturer || 'Club Car')}</dd></div>` : ''}
+                        <div><dt>Category</dt><dd>${attrText(i.group)}${i.sub ? ` · ${attrText(i.sub)}` : ''}</dd></div>
+                    </dl>
+                    <div class="max-w-xs w-full">${partsBuyRow(i)}</div>
+                    <p class="text-sm text-mute">Prices are confirmed by our sales team: add it to your cart and send it to us, or call <a href="tel:+63277455089" class="link">(02) 7745-5089</a>.</p>
+                </div>
+            </div>
+        </article>`;
+}
+
 function renderPartsShopCards() {
+    if (partsShopOpen) {
+        const open = partsShopItems().find(i => i.id === partsShopOpen);
+        if (open) return renderPartsDetail(open);
+        partsShopOpen = '';
+    }
     const words = partsShopQuery.toLowerCase().split(/\s+/).filter(Boolean);
     const items = partsShopItems().filter(i => (!partsShopCategory || i.group === partsShopCategory)
         && words.every(w => [i.name, i.sku, i.part, i.group, i.sub].join(' ').toLowerCase().includes(w)));
     if (!items.length) return '<p class="py-10 text-ink-2">No parts match. Try another word, or call us on <a href="tel:+63277455089" class="link">(02) 7745-5089</a>.</p>';
     return `<ul class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${items.slice(0, 240).map(i => {
-        const inCart = (partsCart.find(x => x.id === i.id) || {}).qty || 0;
         return `<li class="bg-paper border border-line p-3 flex flex-col gap-2">
-            <div class="h-32 flex items-center justify-center ${i.image ? 'bg-white' : 'bg-stone'}">${i.image ? `<img src="${attrText(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'text-xs text-mute text-center px-2', textContent: ${attrText(JSON.stringify(i.group))} }))">` : `<span class="text-xs text-mute text-center px-2">${attrText(i.group)}</span>`}</div>
+            <button type="button" onclick="openPartsDetail(this.dataset.id)" data-id="${attrText(i.id)}" aria-label="${attrText(shownName(i.name))}: details" class="h-32 flex items-center justify-center ${i.image ? 'bg-white' : 'bg-stone'}">${i.image ? `<img src="${attrText(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'text-xs text-mute text-center px-2', textContent: ${attrText(JSON.stringify(i.group))} }))">` : `<span class="text-xs text-mute text-center px-2">${attrText(i.group)}</span>`}</button>
             <p class="text-xs text-mute">${attrText(i.group)}${i.sub ? ` · ${attrText(i.sub)}` : ''}</p>
-            <p class="text-sm font-semibold text-ink leading-snug">${attrText(shownName(i.name))}</p>
+            <button type="button" onclick="openPartsDetail(this.dataset.id)" data-id="${attrText(i.id)}" class="parts-card-name text-left text-sm font-semibold text-ink leading-snug">${attrText(shownName(i.name))}</button>
             ${i.note ? `<p class="text-xs text-mute">${i.note}</p>` : ''}
             <p class="text-xs text-mute">${[i.sku, i.part && !/^n\/?a$/i.test(i.part) && `Part ${i.part}`].filter(Boolean).map(attrText).join(' · ')}</p>
-            ${inCart ? `<div class="parts-qty mt-auto" role="group" aria-label="Quantity"><button type="button" onclick="changePartsQty(this.dataset.id, -1)" data-id="${attrText(i.id)}" aria-label="One fewer">−</button><span aria-live="polite">${inCart} in cart</span><button type="button" onclick="changePartsQty(this.dataset.id, 1)" data-id="${attrText(i.id)}" aria-label="One more">+</button></div>`
-                : `<button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${attrText(i.id)}" class="btn btn-primary btn-sm mt-auto">Add to cart</button>`}
+            ${partsBuyRow(i)}
         </li>`;
     }).join('')}</ul>${items.length > 240 ? `<p class="text-sm text-mute mt-4">Showing 240 of ${items.length}. Search or pick a category to narrow it down.</p>` : ''}`;
 }
@@ -9742,11 +9795,12 @@ function savePartsCart() {
     if (panel && !panel.hidden) panel.innerHTML = renderPartsCartPanel();
 }
 
-function addToPartsCart(id) {
+function addToPartsCart(id, qty = 1) {
     const item = partsFind(id);
     if (!item) return;
     const row = partsCart.find(x => x.id === id);
-    if (row) row.qty += 1; else partsCart.push({ id, qty: 1, name: item.name, sku: item.sku || '', image: item.image || '' });
+    partsPick.delete(id);
+    if (row) row.qty += qty; else partsCart.push({ id, qty, name: item.name, sku: item.sku || '', image: item.image || '' });
     savePartsCart();
     showToast(`Added to your cart: ${typeof shownName === 'function' ? shownName(item.name) : item.name}`);
 }
@@ -10028,7 +10082,7 @@ function renderServicePage() {
                         <button type="button" onclick="goToHomeSection('home-branches')" class="btn btn-outline">Find a branch</button>
                     </div>
                     <!-- Parts and Accessories lives under Service and Support (website review) -->
-                    <a href="carts/?category=Accessories" onclick="event.preventDefault(); setCategoryAndNavigate('Accessories')" class="link inline-block">Shop parts and accessories</a>
+                    <a href="service/" onclick="event.preventDefault(); openServicePath('parts')" class="link inline-block">Shop parts and accessories</a>
                     <div><p class="svc-urgent inline-block text-left"><b>Cart won't run, or need help today?</b> Call us: <a href="tel:+63277455089" class="link">(02) 7745-5089</a></p></div>
                 </div>
             </div>
