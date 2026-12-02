@@ -56,6 +56,8 @@ const fontFiles = {
     '@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2': 'newsreader-latin-opsz-normal.woff2',
     // The italic: the word "Golfer" in the build names Scratch Golfer and Pro Golfer
     '@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2': 'newsreader-latin-opsz-italic.woff2',
+    // The handwritten script: the words Golfer and Lifestyle in the homepage's heading above the stage (2026-12-02)
+    '@fontsource-variable/dancing-script/files/dancing-script-latin-wght-normal.woff2': 'dancing-script-latin-wght-normal.woff2',
     '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2': 'instrument-sans-latin-wght-normal.woff2',
     '@fontsource-variable/instrument-sans/files/instrument-sans-latin-ext-wght-normal.woff2': 'instrument-sans-latin-ext-wght-normal.woff2'
 };

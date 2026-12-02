@@ -40,6 +40,11 @@ const G4_HANDLES = [
 // user's check): the rear fender's top, the box's lower left curve and its right end by the windshield post
 // and its black charge port cap on the box, which stays black
 const L4P_PORT = [[[869, 760], [866, 767], [861, 773], [853, 775], [845, 773], [840, 767], [838, 760], [840, 752], [845, 746], [853, 744], [861, 746], [866, 752]]];
+// Golfer 4 Scratch photo (and the Lifestyle 4 Signature green one, same camera): the black charging-port cap stays
+// black, as a clean circle, and the paint round it, down to the windshield post, is painted (2026-12-02: its rim
+// came out ragged on a light colour)
+const G4N_PORT = [Array.from({ length: 16 }, (_, k) => [852 + 15 * Math.cos(k * Math.PI / 8), 757 + 15 * Math.sin(k * Math.PI / 8)])];
+const G4N_PORT_RIM = { anywhere: true, light: [0, 1], polys: [[[830, 733], [871, 733], [871, 760], [862, 785], [853, 805], [830, 805]]] };
 const L4P_CREAM = { anywhere: true, sat: [0, 0.4], light: [0.42, 0.97], polys: [[[195, 615], [300, 612], [335, 640], [300, 660], [195, 660]], [[548, 775], [592, 775], [592, 860], [548, 860]], [[840, 722], [905, 722], [905, 780], [840, 780]]] };
 // Lifestyle 4 (the Essential, Signature and Elite photos, one camera): the seats' outline, and what is cut out of it
 // (the grab handles and the windshield post in front of the seats)
@@ -118,7 +123,7 @@ const MASKS = {
         // 2026-11-26: an 8 px hole in the rear panel filled; and the two small pieces of paint seen under the seats (the
         // rear panel's end under the front seat, and the front body's back edge behind it), smaller than minArea
         body: { ...RED, sat: [0.32, 1], light: [0.06, 0.85], close: 3, minArea: 600, fillHoles: 120,
-            also: [{ ...RED, sat: [0.32, 1], light: [0.06, 0.85], late: true, polys: [[[595, 745], [628, 745], [628, 775], [595, 775]], [[755, 728], [792, 728], [792, 800], [755, 800]]] }] },
+            also: [{ ...RED, sat: [0.32, 1], light: [0.06, 0.85], late: true, polys: [[[595, 745], [628, 745], [628, 775], [595, 775]], [[755, 728], [792, 728], [792, 800], [755, 800]]] }], smooth: 3 },
         seat: { sat: [0, 0.3], light: [0.03, 0.85], close: 2, minArea: 400,
             polys: L4_SEATS, exclude: L4_HANDLES },
         // The grey panels, traced (the rest of the seat is black bolster), as the Tsunami seats' are in build-masks.mjs:
@@ -309,10 +314,10 @@ const MASKS = {
     // Golfer 2+2 Pro (2026-11-28): the new Platinum photos, the old Pro photo's cart and camera, framed 16 px / 32 px off
     // (scripts/align-photos.mjs). The Camello photo takes the old Pro map whole; the striped one (premium seats with
     // headrests, as the Scratch 2+2's) takes its seats from the Scratch 2+2 map, its stripe tones too (WARPED_TONES)
-    'golfer-2-2-pro': { body: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_PANEL, G22P_CREASE], exclude: G22P_CUT },
+    'golfer-2-2-pro': { body: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_PANEL, G22P_CREASE], exclude: G22P_CUT, smooth: 4 },
         // The seats, grown 14 px over the Camello leather and its brown creases (the old map stopped short of the backs' edges)
         seat: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, grow: 14, hue: [25, 22], sat: [0.15, 1], light: [0.06, 0.92], close: 2, minArea: 400 }, canopy: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_ROOF], exclude: G22P_POSTS } },
-    'golfer-2-2-pro-striped': { body: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_PANEL, G22P_CREASE], exclude: G22P_CUT }, seat: { from: 'golfer-2-2-scratch', fromAt: { scale: 1.0415, dx: 30, dy: 55.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 }, canopy: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_ROOF], exclude: G22P_POSTS } },
+    'golfer-2-2-pro-striped': { body: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_PANEL, G22P_CREASE], exclude: G22P_CUT, smooth: 4 }, seat: { from: 'golfer-2-2-scratch', fromAt: { scale: 1.0415, dx: 30, dy: 55.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 }, canopy: { from: 'golfer-2-2-pro-right', fromAt: { scale: 1.001, dx: 16, dy: 32 }, light: [0, 1], keepWhite: true, close: 1, minArea: 600, also: [G22P_ROOF], exclude: G22P_POSTS } },
     // The sales team's IMAGES folder (2026-11-28), one folder per build: the model photo each swatch is painted on, and
     // swatch photos of the other seat types. Each new photo is lined up with an older one of the same cart and camera
     // (scripts/align-photos.mjs) and takes its map; photos of one folder line up to the pixel with each other.
@@ -320,25 +325,33 @@ const MASKS = {
     // and Pro (orange Camello; and orange with Tsunami seats) photos are one camera, as the Lifestyle 4 Signature ones
     'golfer-4-golf-cream': { body: { hue: [40, 30], sat: [0.03, 0.5], light: [0.42, 0.98], keepWhite: true, close: 3, minArea: 600, fillHoles: 400, polys: L4C_BODY },
         seat: { diffWith: 'golfer-4-golf-white', light: [0, 1], keepWhite: true, close: 3, minArea: 400, polys: L4C_SEATS } },
-    'golfer-4-scratch-green': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX] }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
-    'golfer-4-pro-orange': { body: { from: 'golfer-4-pro', fromAt: { scale: 0.946, dx: 5.5, dy: 15.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_ORANGE] }, seat: G4N_CAMELLO,
+    'golfer-4-scratch-green': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_PORT_RIM], exclude: G4N_PORT, smooth: 4 }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
+    // (2026-12-02: and its own orange below the seat cushions, where the copied outline came out blocky and left the
+    // bottom of the middle box and the rear panel unpainted; no seat there to mistake for the paint)
+    'golfer-4-pro-orange': { body: { from: 'golfer-4-pro', fromAt: { scale: 0.946, dx: 5.5, dy: 15.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_ORANGE,
+        { hue: [11, 10], sat: [0.45, 1], light: [0.05, 0.9], polys: [[[170, 718], [1250, 718], [1250, 860], [170, 860]]] },
+        // and the hood's top strip under the windshield, its grey reflections (2026-12-02: a ragged orange edge on a light colour)
+        { anywhere: true, sat: [0, 0.45], light: [0.3, 0.97], polys: [[[1050, 603], [1120, 599], [1180, 599], [1225, 601], [1242, 613], [1180, 614], [1100, 614], [1050, 614]]] }], smooth: 4 }, seat: G4N_CAMELLO,
         // its Classic seats' centre panels, for a Black & Gray choice: black bolsters round grey panels (2026-12-01)
         tones: { panels: G4P_PANELS, stripeFrac: 0 } },
-    'golfer-4-pro-striped': { body: { from: 'golfer-4-pro', fromAt: { scale: 0.946, dx: 5.5, dy: 15.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_ORANGE] }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
+    'golfer-4-pro-striped': { body: { from: 'golfer-4-pro', fromAt: { scale: 0.946, dx: 5.5, dy: 15.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_ORANGE], smooth: 4 }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
     // Lifestyle 4: Essential (cream, beige seats; framed smaller), Signature (green, Tsunami Red; and cream with plain seats)
     'lifestyle-4-essential-cream': { body: { hue: [40, 30], sat: [0.03, 0.5], light: [0.42, 0.98], keepWhite: true, close: 3, minArea: 600, fillHoles: 400, polys: L4C_BODY },
         seat: { diffWith: 'lifestyle-4-essential-white', light: [0, 1], keepWhite: true, close: 3, minArea: 400, polys: L4C_SEATS } },
-    'lifestyle-4-signature-green': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX] }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
+    'lifestyle-4-signature-green': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, G4N_PORT_RIM], exclude: G4N_PORT, smooth: 4 }, seat: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 1, minArea: 400 } },
     // (2026-12-01, the user's check: the seats are found on this photo by colour; the Signature map, carried over, was
     // the Tsunami seats' larger outline and took the cream body's lip with them), out to the right seat's edge, less the grab handles
     // (the dark windshield post fails the colour test) and the rear body's cream lip left of the seats
-    'lifestyle-4-signature-plain': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, L4P_CREAM], exclude: L4P_PORT }, seat: { hue: [38, 25], sat: [0.03, 0.6], light: [0.3, 0.97], keepWhite: true, close: 2, minArea: 400, fillHoles: 300, polys: [L4_SEATS_LOOSE[0].map(([x, y]) => [x > 880 && y <= 520 ? x + 20 : x, y])], exclude: [...L4_HANDLES.slice(0, 2), [[215, 612], [335, 612], [335, 656], [215, 656]]] } },
+    'lifestyle-4-signature-plain': { body: { from: 'golfer-4-scratch', fromAt: { scale: 0.946, dx: 0, dy: 14.5 }, light: [0, 1], keepWhite: true, close: 3, minArea: 400, fillHoles: 300, also: [G4N_PATCH, G4N_BOX, L4P_CREAM], exclude: L4P_PORT, smooth: 4 }, seat: { hue: [38, 25], sat: [0.03, 0.6], light: [0.3, 0.97], keepWhite: true, close: 2, minArea: 400, fillHoles: 300, polys: [L4_SEATS_LOOSE[0].map(([x, y]) => [x > 880 && y <= 520 ? x + 20 : x, y])], exclude: [...L4_HANDLES.slice(0, 2), [[215, 612], [335, 612], [335, 656], [215, 656]]] } },
     // Lifestyle 4+2: a new camera, no older map. The Elite photo's green body is found by colour; the others take it.
     // Seats: where a photo differs from one with other seats (diffWith; the body, found first, is never seat), or the
     // Essential's beige seats by colour. The Tsunami seats (black bolsters, grey panels, silver stripes) get tone maps
     'lifestyle-4-2-elite': {
         // (and the paint in deep shadow, darker still but as green: checked at full size on a white body)
-        body: { any: [{ hue: [158, 22], sat: [0.12, 1], light: [0.03, 0.92] }, { hue: [158, 30], sat: [0.25, 1], light: [0.008, 0.03] }], close: 4, minArea: 600, fillHoles: 300, polys: L42_BODY },
+        // (2026-12-02: and the hood's top strip under the windshield, where the windshield's grey reflections are, or a
+        // light colour showed a ragged green-and-grey edge there)
+        body: { any: [{ hue: [158, 22], sat: [0.12, 1], light: [0.03, 0.92] }, { hue: [158, 30], sat: [0.25, 1], light: [0.008, 0.03] }], close: 4, minArea: 600, fillHoles: 300, polys: L42_BODY,
+            also: [{ sat: [0, 0.4], light: [0.3, 0.97], polys: [[[1070, 600], [1150, 596], [1200, 598], [1245, 604], [1275, 616], [1300, 630], [1345, 641], [1378, 662], [1382, 690], [1350, 690], [1300, 660], [1250, 640], [1150, 625], [1070, 625]]] }], smooth: 3 },
         // Its roof (2026-11-30: the Elite comes in a black or beige canopy, the website audit), not the speaker bar under it
         // (2026-12-01: the outline reaches the raised top at the back, and the roof's light highlights count, or a
         // beige or white roof kept grey patches)
@@ -476,7 +489,35 @@ function partMap(spec, px, w, h, cutOut, fromMap) {
         dropSpecks(inv, w, h, spec.fillHoles);
         for (let i = 0; i < w * h; i++) if (!m[i] && !inv[i]) m[i] = 1;
     }
+    // smooth (2026-12-02): the outline's stair steps rounded off: the part is blurred over a square of this radius and
+    // kept where at least half of it is part (an outline carried over at another scale came out in blocks)
+    if (spec.smooth) m = smoothMap(m, w, h, spec.smooth);
     return m;
+}
+
+function smoothMap(m, w, h, r) {
+    // box blur by running sums, rows then columns
+    const rows = new Float32Array(w * h), cols = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+        let s = 0;
+        for (let x = -r; x < w + r; x++) {
+            if (x + r < w && x + r >= 0) s += m[y * w + x + r];
+            if (x - r - 1 >= 0 && x - r - 1 < w) s -= m[y * w + x - r - 1];
+            if (x >= 0 && x < w) rows[y * w + x] = s;
+        }
+    }
+    for (let x = 0; x < w; x++) {
+        let s = 0;
+        for (let y = -r; y < h + r; y++) {
+            if (y + r < h && y + r >= 0) s += rows[(y + r) * w + x];
+            if (y - r - 1 >= 0 && y - r - 1 < h) s -= rows[(y - r - 1) * w + x];
+            if (y >= 0 && y < h) cols[y * w + x] = s;
+        }
+    }
+    const half = (2 * r + 1) ** 2 / 2;
+    const out = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) out[i] = cols[i] >= half ? 1 : 0;
+    return out;
 }
 
 const [outDir, only] = process.argv.slice(2);

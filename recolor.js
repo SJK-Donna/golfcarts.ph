@@ -367,7 +367,9 @@ function shadeRegion(out, base, region, target, gradient, top) {
     const toRgb = hsl => hslToRgb(...hsl).map(toLinear);
     const solid = toRgb(target);
     const stops = gradient && gradient.map(toRgb);
-    const dark = Math.max(0, Math.min(1, (0.12 - region.refY) / 0.06));
+    // (a mid-grey photo, the Platinum Grey Pro builds at about 0.19, a little too: 2026-12-02, a White Pro kept the
+    // photo's dark reflection on its rear panel as a grey band)
+    const dark = Math.max(Math.max(0, Math.min(1, (0.12 - region.refY) / 0.06)), 0.45 * Math.max(0, Math.min(1, (0.26 - region.refY) / 0.1)));
     const refY = top ? Math.max(region.refY, region.topY) : region.refY;
     const form = dark || region.brightPaint ? regionForm(base, region) : null;
     // A black roof photographs as dark slate, not black: its matte top catches the sky (the real black roofs in the
@@ -376,7 +378,16 @@ function shadeRegion(out, base, region, target, gradient, top) {
     region.idx.forEach((i, k) => {
         let t = solid;
         if (sky) t = t.map((v, c) => v + ([0.085, 0.09, 0.105][c] - v) * sky);
-        if (stops) {
+        if (stops && stops.length >= 6) {
+            // Six stops or more is the holographic 3D Paint (2026-12-02): the hue turns with the light on the panel and
+            // along the cart, on a mid-tone metallic base, so the rainbow sits in the reflections, not in one sweep
+            const Y0 = linearLuma(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+            // (the light's share capped, so a dark photo's grain doesn't speckle it; a third of the silver base kept)
+            const lit = Math.max(-1.2, Math.min(1.2, Math.log((Y0 + 0.02) / (refY + 0.02))));
+            const hue = (((i % base.w) / base.w) * 200 + lit * 110 + 200) % 360;
+            const holo = toRgb([(hue + 360) % 360, 0.5, 0.5]), silver = toRgb([215, 0.05, 0.55]);
+            t = holo.map((v, c) => v * 0.65 + silver[c] * 0.35);
+        } else if (stops) {
             const pos = Math.min(stops.length - 1.001, ((i % base.w) / base.w) * (stops.length - 1));
             const a = stops[Math.floor(pos)], b = stops[Math.floor(pos) + 1], f = pos - Math.floor(pos);
             t = a.map((v, c) => v + (b[c] - v) * f);
