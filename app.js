@@ -1921,6 +1921,9 @@ const NAV_SEGMENTS = [
     {
         id: 'resort',
         label: 'Resorts & Hospitality',
+        // (2026-12-02, the user's choice) a centred hero that fits the screen, like Service and Parts, then the carts
+        // with a side menu that shows one group at a time
+        sideMenu: true,
         category: 'Resort & Hospitality',
         tagline: 'Guest transport and daily property operations.',
         description: 'Match the vehicle to passenger flow, luggage and daily operating conditions, then add utility and fit-to-task builds for the jobs behind the scenes.',
@@ -3009,6 +3012,9 @@ function openSegment(segmentId, anchorId = null) {
     if (anchorId) {
         setTimeout(() => {
             const target = document.getElementById(anchorId);
+            const panel = target && target.closest('[data-seg-panel]');
+            if (panel) showSegmentSub(panel.dataset.segPanel, false);
+            if (target && target.dataset.segPanel) { target.closest('section').scrollIntoView({ behavior: scrollBehavior(), block: 'start' }); return; }
             if (target) {
                 target.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
                 target.classList.add('segment-card-flash');
@@ -8652,39 +8658,9 @@ function photoTrioFront(card) {
     front.setAttribute('aria-pressed', 'false');
 }
 
-function renderSegmentPage() {
-    const segment = NAV_SEGMENTS.find(s => s.id === currentSlug) || NAV_SEGMENTS[0];
-    const buildSet = segment.version ? tempoBuildSet(segment.version) : null;
-    // The page's photo is its homepage tile's (2026-11-19, the user's choice), else its own (HOME_USES)
-    const tile = HOME_USE_TILES.find(t => t.route === 'segment' && t.slug === segment.id);
-    const photo = tile ? { image: tile.image, alt: tile.alt } : HOME_USES[segment.id];
-    const jumpLinks = [
-        ...(segment.subcategories.length > 1 ? segment.subcategories.map(sub => ({ label: sub.label, anchor: sub.id })) : []),
-        ...(segment.links || []).map(l => ({ label: l.label, anchor: l.anchor }))
-    ];
-
+// A segment's group of carts: its heading, its cards and its enquiry prompt
+function renderSegmentSubBody(segment, sub) {
     return `
-        <!-- A page with the photo trio (2026-11-19): a smaller heading above the photos, then a line and its banner -->
-        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 ${segment.heroTrio ? 'pt-6 lg:pt-8' : 'pt-6 lg:pt-8'}">
-            <div>
-            <p class="text-sm text-mute">${segment.label}</p>
-            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mt-4">
-                <h1 class="${segment.heroTrio ? 'type-lg' : 'type-xl'} text-ink lg:col-span-7">${segment.tagline}</h1>
-                <div class="lg:col-span-5 space-y-6">
-                    <p class="measure">${segment.description}</p>
-                    ${jumpLinks.length ? `<ul class="flex flex-wrap gap-x-6 gap-y-2">${jumpLinks.map(l => `<li><button type="button" onclick="openSegment('${segment.id}', '${segment.id}-${l.anchor}')" class="link text-sm">${l.label}</button></li>`).join('')}</ul>` : ''}
-                </div>
-            </div>
-            </div>
-            ${segment.heroTrio ? renderPhotoTrio(segment.heroTrio) + (segment.heroBanner ? `
-                <hr class="border-line my-10 lg:my-14">
-                <img src="${segment.heroBanner.src}" alt="${attrText(segment.heroBanner.alt)}" width="2400" height="720" loading="lazy" decoding="async" class="block w-full h-auto">` : '') : `<div class="mt-12 ${photo ? 'aspect-[16/9] md:aspect-[21/9] overflow-hidden' : 'bg-stone overflow-hidden aspect-[16/9] md:aspect-[21/9] flex items-center justify-center p-8'}">
-                <img src="${photo ? photo.image : segment.image}" alt="${photo ? photo.alt : segment.label}" fetchpriority="high" class="${photo ? 'w-full h-full object-cover' : 'max-h-full w-auto object-contain mix-blend-multiply'}">
-            </div>`}
-        </section>
-
-        ${segment.subcategories.map(sub => `
-            <section id="${segment.id}-${sub.id}" class="home-section scroll-mt-20 max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 ${sub.id === 'models' ? `<h2 class="sr-only">${sub.label}</h2>` : ''}
                 <div class="${sub.id === 'models' ? 'hidden' : 'flex'} flex-col md:flex-row md:items-end justify-between gap-4 border-b border-line pb-6 mb-10">
                     <h2 class="type-lg text-ink">${sub.label}</h2>
@@ -8706,6 +8682,83 @@ function renderSegmentPage() {
                         </div>` : ''}`;
                 }).join('')}
                 ${sub.enquiry ? `<div class="mt-14">${renderEnquiryPrompt(sub.enquiry)}</div>` : ''}
+`;
+}
+
+// The side-menu layout (segment.sideMenu): the groups on the left, one shown at a time (segmentSub)
+let segmentSub = '';
+function renderSegmentSideMenu(segment) {
+    const subs = segment.subcategories;
+    if (!subs.some(s => s.id === segmentSub)) segmentSub = subs[0].id;
+    return `
+        <section id="${segment.id}-models" class="home-section scroll-mt-20 max-w-site mx-auto px-5 sm:px-8 lg:px-12">
+            <div class="parts-shop">
+                <nav class="parts-shop-side" aria-label="${attrText(segment.label)}">
+                    <p class="parts-shop-side-title">Categories</p>
+                    <ul>${subs.map(sub => `<li><button type="button" data-seg-sub="${sub.id}" aria-current="${sub.id === segmentSub}" onclick="showSegmentSub(this.dataset.segSub)">${sub.label}<span>${sub.groups.reduce((n, g) => n + g.items.length, 0)}</span></button></li>`).join('')}</ul>
+                </nav>
+                <div class="min-w-0">${subs.map(sub => `
+                    <div id="${segment.id}-${sub.id}" data-seg-panel="${sub.id}" class="scroll-mt-20"${sub.id === segmentSub ? '' : ' hidden'}>
+                        ${renderSegmentSubBody(segment, sub)}
+                    </div>`).join('')}
+                </div>
+            </div>
+        </section>`;
+}
+function showSegmentSub(id, scroll = true) {
+    segmentSub = id;
+    document.querySelectorAll('[data-seg-sub]').forEach(b => b.setAttribute('aria-current', String(b.dataset.segSub === id)));
+    document.querySelectorAll('[data-seg-panel]').forEach(p => { p.hidden = p.dataset.segPanel !== id; });
+    const top = document.querySelector('[data-seg-panel]:not([hidden])');
+    if (scroll && top && top.getBoundingClientRect().top < 0) top.closest('section').scrollIntoView({ behavior: 'instant', block: 'start' });
+}
+
+function renderSegmentPage() {
+    const segment = NAV_SEGMENTS.find(s => s.id === currentSlug) || NAV_SEGMENTS[0];
+    const buildSet = segment.version ? tempoBuildSet(segment.version) : null;
+    // The page's photo is its homepage tile's (2026-11-19, the user's choice), else its own (HOME_USES)
+    const tile = HOME_USE_TILES.find(t => t.route === 'segment' && t.slug === segment.id);
+    const photo = tile ? { image: tile.image, alt: tile.alt } : HOME_USES[segment.id];
+    const jumpLinks = [
+        ...(segment.subcategories.length > 1 ? segment.subcategories.map(sub => ({ label: sub.label, anchor: sub.id })) : []),
+        ...(segment.links || []).map(l => ({ label: l.label, anchor: l.anchor }))
+    ];
+
+    if (segment.sideMenu) return `
+        <!-- The photo is portrait, so it stands beside the text, whole, on wide screens (2026-12-02: it was cut) -->
+        <section class="seg-hero max-w-site mx-auto px-5 sm:px-8 lg:px-12">
+            <div class="seg-hero-text space-y-5">
+                <p class="text-sm text-mute">${segment.label}</p>
+                <h1 class="type-xl text-ink">${segment.tagline}</h1>
+                <p class="measure">${segment.description}</p>
+            </div>
+            <img class="seg-hero-img" src="${photo ? photo.image : segment.image}" alt="${attrText(photo ? photo.alt : segment.label)}" fetchpriority="high">
+        </section>
+        ${renderSegmentSideMenu(segment)}`;
+
+    return `
+        <!-- A page with the photo trio (2026-11-19): a smaller heading above the photos, then a line and its banner -->
+        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 ${segment.heroTrio ? 'pt-6 lg:pt-8' : 'pt-6 lg:pt-8'}">
+            <div>
+            <p class="text-sm text-mute">${segment.label}</p>
+            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mt-4">
+                <h1 class="${segment.heroTrio ? 'type-lg' : 'type-xl'} text-ink lg:col-span-7">${segment.tagline}</h1>
+                <div class="lg:col-span-5 space-y-6">
+                    <p class="measure">${segment.description}</p>
+                    ${jumpLinks.length ? `<ul class="flex flex-wrap gap-x-6 gap-y-2">${jumpLinks.map(l => `<li><button type="button" onclick="openSegment('${segment.id}', '${segment.id}-${l.anchor}')" class="link text-sm">${l.label}</button></li>`).join('')}</ul>` : ''}
+                </div>
+            </div>
+            </div>
+            ${segment.heroTrio ? renderPhotoTrio(segment.heroTrio) + (segment.heroBanner ? `
+                <hr class="border-line my-10 lg:my-14">
+                <img src="${segment.heroBanner.src}" alt="${attrText(segment.heroBanner.alt)}" width="2400" height="720" loading="lazy" decoding="async" class="block w-full h-auto">` : '') : `<div class="mt-12 ${photo ? 'aspect-[16/9] md:aspect-[21/9] overflow-hidden' : 'bg-stone overflow-hidden aspect-[16/9] md:aspect-[21/9] flex items-center justify-center p-8'}">
+                <img src="${photo ? photo.image : segment.image}" alt="${photo ? photo.alt : segment.label}" fetchpriority="high" class="${photo ? 'w-full h-full object-cover' : 'max-h-full w-auto object-contain mix-blend-multiply'}">
+            </div>`}
+        </section>
+
+        ${segment.sideMenu ? renderSegmentSideMenu(segment) : segment.subcategories.map(sub => `
+            <section id="${segment.id}-${sub.id}" class="home-section scroll-mt-20 max-w-site mx-auto px-5 sm:px-8 lg:px-12">
+                ${renderSegmentSubBody(segment, sub)}
             </section>
         `).join('')}
 

@@ -4166,3 +4166,14 @@
     @media (max-height: 780px) { .svc-stage .svc-ring-stage { zoom: 0.6; } }
     @media (max-height: 680px) { .svc-stage .svc-ring-stage { zoom: 0.55; } }
 }
+
+/* Resorts & Hospitality hero (2026-12-02): text and the whole photo in one screen; side by side on wide screens */
+.seg-hero { display: grid; gap: 1.75rem; padding-top: clamp(1.5rem, 3vw, 2.5rem); padding-bottom: 1.5rem; text-align: center; }
+.seg-hero .measure { margin-inline: auto; }
+.seg-hero-img { display: block; width: 100%; height: auto; }
+@media (min-width: 1024px) {
+    .seg-hero { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4rem; min-height: calc(100svh - 4rem); text-align: left; }
+    .seg-hero .measure { margin-inline: 0; }
+    .seg-hero-img { width: auto; max-width: 42vw; height: calc(100svh - 4rem - 4rem); object-fit: contain; }
+}
+[data-seg-panel][hidden] { display: none !important; }
