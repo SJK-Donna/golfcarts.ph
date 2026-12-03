@@ -111,9 +111,12 @@ const G22P_CREASE = { anywhere: true, sat: [0, 0.3], light: [0.08, 0.92], polys:
 // Their roof, all of it (2026-12-01, the user's check: a white canopy left the front lip, the rear lip and the underside
 // black; the old Pro map only had the top's middle): any grey to black inside the outline, less the three posts
 // (and its light highlights, to 0.85: the front lip's top stayed grey, 2026-12-01)
+// (2026-12-03, the user's check: the roof's side rim between the middle and front posts stayed black under a light
+// canopy, a black notch beside the middle post; the outline now runs along the rim's lower edge, measured on the photo,
+// and the middle post's cut-out is the post's own width: it was 20 px wider at the top and took in the rim beside it)
 const G22P_ROOF = { anywhere: true, sat: [0, 0.3], light: [0, 0.85], polys: [[[262, 243], [295, 212], [415, 173], [555, 136], [695, 102], [843, 86],
-    [1000, 100], [1120, 130], [1198, 158], [1200, 184], [1100, 205], [950, 212], [820, 215], [760, 255], [661, 282], [480, 268], [288, 253]]] };
-const G22P_POSTS = [[[760, 140], [802, 140], [834, 320], [792, 320]], [[425, 266], [462, 266], [462, 330], [425, 330]], [[1118, 191], [1166, 191], [1166, 330], [1118, 330]]];
+    [1000, 100], [1120, 130], [1198, 158], [1200, 184], [1100, 202], [1000, 219], [950, 228], [900, 236], [830, 249], [760, 262], [661, 282], [480, 268], [288, 253]]] };
+const G22P_POSTS = [[[758, 130], [784, 130], [824, 320], [790, 320]], [[425, 266], [462, 266], [462, 330], [425, 330]], [[1118, 191], [1166, 191], [1166, 330], [1118, 330]]];
 const G22P_CUT = [[[330, 682], [356, 682], [356, 732], [330, 732]], [[878, 612], [950, 603], [1005, 600], [1005, 612], [950, 622], [890, 636], [876, 632]]];
 const MASKS = {
     // Essential 4 (the red Elite photo): two-tone seats, black bolsters and grey panels, painted tone by tone so a
@@ -354,8 +357,9 @@ const MASKS = {
             also: [{ sat: [0, 0.4], light: [0.3, 0.97], polys: [[[1070, 600], [1150, 596], [1200, 598], [1245, 604], [1275, 616], [1300, 630], [1345, 641], [1378, 662], [1382, 690], [1350, 690], [1300, 660], [1250, 640], [1150, 625], [1070, 625]]] }], smooth: 3 },
         // Its roof (2026-11-30: the Elite comes in a black or beige canopy, the website audit), not the speaker bar under it
         // (2026-12-01: the outline reaches the raised top at the back, and the roof's light highlights count, or a
-        // beige or white roof kept grey patches)
-        canopy: { sat: [0, 0.3], light: [0.04, 0.9], close: 3, minArea: 2000, fillHoles: 400, polys: [[[110, 205], [150, 180], [300, 135], [340, 118], [470, 110], [600, 104], [800, 95], [1000, 104], [1212, 140], [1214, 165], [1150, 170], [830, 178], [800, 200], [600, 215], [400, 228], [250, 232], [110, 225]]] },
+        // beige or white roof kept grey patches) (2026-12-03: and down to the roof's lower rim, measured on the photo; the
+        // outline stopped 9-14 px above it and a light roof kept a dark strip along its underside)
+        canopy: { sat: [0, 0.3], light: [0.04, 0.9], close: 3, minArea: 2000, fillHoles: 400, polys: [[[110, 205], [150, 180], [300, 135], [340, 118], [470, 110], [600, 104], [800, 95], [1000, 104], [1212, 140], [1214, 165], [1150, 170], [830, 178], [812, 200], [790, 215], [700, 223], [640, 228], [580, 233], [500, 239], [420, 240], [250, 233], [110, 226]]] },
         // Its seats (checked at full size): the Signature photo's larger Tsunami seats, less the backdrop where those have
         // headrests and the two rear roof posts in front of the seat backs (the difference from the Essential photo also
         // caught the posts and frame, and missed the black side bolsters). The Signature map is read from disk, so after a
@@ -703,4 +707,19 @@ for (const [name, t] of Object.entries(WARPED_TONES)) {
     for (let i = 0; i < w * h; i++) if (seat[i] && !has[i]) out[i * 3] = 255;
     await sharp(out, { raw: { width: w, height: h, channels: 3 } }).blur(1.5).png().toFile(path.join(masks, `${name}-tones.png`));
     console.log(`${name}-tones: carried over from ${t.from}`);
+}
+
+// Roofs carried over whole (2026-12-03): the Golfer 2+2 Pro's own photos are the Elite's cart and camera to the pixel,
+// so each takes the canopy of the Elite map beside it (body and seats stay its own). Their maps weren't redrawn with the
+// Elite's roof fixes, and a light canopy left the front lip grey and the rim by the middle post black
+const SAME_ROOF = { 'golfer-2-2-pro-golfer': 'golfer-2-2-pro', 'golfer-2-2-pro-golfer-striped': 'golfer-2-2-pro-striped' };
+for (const [name, from] of Object.entries(SAME_ROOF)) {
+    if (only && name !== only && from !== only) continue;
+    const masks = path.join(root, 'image/Products/builds/masks');
+    const { data: src } = await sharp(path.join(masks, `${from}.png`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const { data: map, info } = await sharp(path.join(masks, `${name}.png`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    // A pixel belongs to one part: its own body and seat first
+    for (let i = 0; i < info.width * info.height; i++) map[i * 3 + 2] = src[i * 3 + 2] > 127 && map[i * 3] < 128 && map[i * 3 + 1] < 128 ? 255 : 0;
+    await sharp(map, { raw: { width: info.width, height: info.height, channels: 3 } }).png().toFile(path.join(masks, `${name}.png`));
+    console.log(`${name}: roof carried over from ${from}`);
 }

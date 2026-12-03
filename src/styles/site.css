@@ -93,7 +93,7 @@
         max-width: 66ch;
     }
 
-    /* ---- Actions. Squared, 2px radius, no shadows. ---- */
+    /* ---- Actions. Pills in bold capitals, like the old "Choose your build" step (2026-12-03, the user's choice) ---- */
     .btn {
         display: inline-flex;
         align-items: center;
@@ -101,10 +101,11 @@
         gap: 0.5rem;
         min-height: 3rem;
         padding: 0 1.5rem;
-        border-radius: var(--radius);
+        border-radius: 999px;
         font-size: 0.9375rem;
-        font-weight: 600;
-        letter-spacing: 0.005em;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
         white-space: nowrap;
         transition: background-color 0.25s var(--ease), color 0.25s var(--ease), border-color 0.25s var(--ease);
     }
@@ -117,6 +118,7 @@
     .btn-primary {
         background: var(--green);
         color: var(--on-green);
+        box-shadow: 0 8px 20px -10px rgba(79, 110, 34, 0.7);
     }
     .btn-primary:hover {
         background: var(--ink);
@@ -160,8 +162,11 @@
         min-height: 2.5rem;
         padding: 0 1rem;
         border: 1px solid currentColor;
-        border-radius: var(--radius);
+        border-radius: 999px;
         font-size: 0.875rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
         line-height: 1.2;
         text-align: center;
         text-decoration: none;
@@ -1963,8 +1968,9 @@
     .wheel-tires .opt-group-title { margin-bottom: 0.5rem; }
     .opt-card[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; filter: grayscale(0.6); }
     /* "Step 3: Choose your build", "Step 4: Choose your color" above those sections (after the finder's Use and Seats) */
-    /* A green pill with a number badge, so the step stands out above the heading (2026-11-19) */
-    .detail-step { display: inline-flex; align-items: center; gap: 0.625rem; margin-bottom: 1rem; padding: 0.5rem 1.125rem 0.5rem 0.5rem; border-radius: 999px; background: var(--green); color: var(--on-green); font-size: 1rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; box-shadow: 0 8px 20px -10px rgba(79, 110, 34, 0.7); }
+    /* A green block with a number badge, so the step stands out above the heading (2026-11-19); squared and in normal
+       case since 2026-12-03, when the buttons took its pill look (the user's choice) */
+    .detail-step { display: inline-flex; align-items: center; gap: 0.625rem; margin-bottom: 1rem; padding: 0.5rem 1.125rem 0.5rem 0.5rem; border-radius: var(--radius); background: var(--green); color: var(--on-green); font-size: 1rem; font-weight: 600; letter-spacing: 0.005em; }
     .detail-step:not([data-step]) { padding-left: 1.125rem; } /* no number badge (2026-12-01) */
     .detail-step:not([data-step])::before { display: none; }
     .detail-step::before { content: attr(data-step); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--paper); color: var(--green-text); font-size: 1rem; font-weight: 700; }
