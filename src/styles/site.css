@@ -1106,7 +1106,13 @@
     @media (min-width: 1024px) {
         /* Your build in the side column stays in view while the choices scroll (2026-12-02; top set by placeBuildPanel) */
         #options .build-panel-sticky { position: sticky; top: 7.75rem; }
+        /* (2026-12-03, the user's choice) the panel fits the screen and scrolls inside, its photo pinned at the top,
+           so the lift and wheels can be seen changing while the choices scroll */
+        #options .build-panel-sticky { max-height: calc(100vh - 8.75rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+        #options .build-panel-sticky .build-panel-photo { position: sticky; top: -1.25rem; z-index: 3; box-shadow: 0 -1.25rem 0 0.25rem var(--band); }
     }
+    .options-back { display: inline-flex; align-items: center; gap: 0.25rem; align-self: center; padding: 0.375rem 0.75rem 0.375rem 0.5rem; border: 1px solid var(--line, #D6D6CE); border-radius: 999px; font-size: 0.875rem; color: var(--ink, #151714); }
+    .options-back:hover { background: rgba(0, 0, 0, 0.05); }
     .options-fit #detail-options .opt-group { padding-top: 0.625rem; }
     .options-fit .build-panel-wide .build-panel-sub { margin-top: 0.5rem; }
     .options-fit #detail-options > .opt-section:first-child { margin-top: 0.75rem; }
@@ -1455,6 +1461,15 @@
     /* The cart in its chosen colours, at the top of Your build (2026-12-02) */
     .build-panel-photo { margin: -0.25rem -0.25rem 0.75rem; padding: 0.5rem; background: #F2F2EE; border-radius: var(--radius); }
     .build-panel-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; mix-blend-mode: multiply; }
+    /* The chosen rims over the photo's wheels (buildPanelWheels), on the photo's own box */
+    .build-panel-photo { position: relative; }
+    .build-panel-wheels { position: absolute; inset: 0.5rem; width: calc(100% - 1rem); height: calc(100% - 1rem); pointer-events: none; }
+    /* Lifted (buildPanelPhoto): the cart, cut from its wheels, raised over the lifted chassis */
+    .build-panel-lifted > img:first-child { position: relative; z-index: 1; mix-blend-mode: normal; transform: translateY(calc(var(--lift) * -1)); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+    .build-panel-photo .build-panel-chassis { position: absolute; top: 0.5rem; left: 0.5rem; width: calc(100% - 1rem); transform: translateY(var(--lift)); pointer-events: none; }
+    .build-panel-lifted .build-panel-wheels { transform: translateY(var(--lift)); } /* (the chosen rims, with the chassis) */
+    .build-panel-photo .build-panel-rims { mix-blend-mode: normal; } /* (a rendered rim's wheels, over the chassis's own: not multiplied with them) */
+    .build-panel-photo .build-panel-add-on { position: absolute; z-index: 2; top: 0.5rem; left: 0.5rem; width: calc(100% - 1rem); transform: translateY(calc(var(--lift) * -1)); mix-blend-mode: normal; pointer-events: none; }
     .build-panel-foot {
         padding-top: 1.25rem;
     }
@@ -4183,3 +4198,40 @@
     .seg-hero-img { width: auto; max-width: 42vw; height: calc(100svh - 4rem - 4rem); object-fit: contain; }
 }
 [data-seg-panel][hidden] { display: none !important; }
+
+/* Resorts & Hospitality page (2026-12-03, the user's mockup and its colours: white page, black title bar, olive bands,
+   cream type cards and panel, orange labels; the site's fonts and buttons). Get a quote sits under the hero photo; the
+   chosen type card is outlined in the olive */
+.resort-page { --resort-olive: #658D1B; --resort-cream: #F5F5DC; --resort-orange: #FAA941; }
+html:not([data-theme="dark"]) .resort-page { background: #FFFFFF; }
+.resort-hero-media { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+@media (min-width: 1024px) {
+    .resort-hero .seg-hero-img { height: calc(100svh - 4rem - 8rem); }
+}
+.resort-bar { background: #000000; color: #FFFFFF; padding: 1.25rem 0; }
+.resort-band { height: 1.75rem; background: var(--resort-olive); }
+.resort-types { display: grid; gap: 1.25rem; }
+@media (min-width: 768px) { .resort-types { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.resort-type { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; text-align: left; color: var(--ink); background: var(--resort-cream); border: 2px solid transparent; border-radius: 1.25rem; transition: border-color 0.15s, transform 0.15s; }
+.resort-type:hover { transform: translateY(-2px); }
+.resort-type[aria-current="true"] { border-color: var(--resort-olive); }
+.resort-type img { flex: none; width: 8.5rem; height: 6rem; object-fit: contain; mix-blend-mode: multiply; }
+.resort-type-text { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.resort-pill { align-self: flex-start; padding: 0.3rem 0.9rem; border-radius: 999px; background: var(--resort-orange); color: #FFFFFF; font-weight: 600; font-size: 1.0625rem; line-height: 1.3; }
+.resort-fact { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.8125rem; line-height: 1.4; }
+.resort-fact svg { flex: none; width: 1.125rem; height: 1.125rem; padding: 0.2rem; border-radius: 50%; background: var(--resort-orange); color: #FFFFFF; }
+.resort-panel { background: var(--resort-cream); }
+/* (the cream cards and panel keep dark text in dark mode too) */
+.resort-type, .resort-panel, .resort-panel .text-ink { color: #151714; }
+
+/* Certified Pre-owned page (2026-12-03, the user's mockup): the intro, then a 2x2 grid (the banner is a page-builder section).
+   Text and buttons use the site's own type and btn classes */
+.cpo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 20rem)); justify-content: center; gap: 5rem 10rem; padding: 3.5rem 1.25rem 6rem; }
+.cpo-card { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.cpo-card img { width: 100%; aspect-ratio: 680 / 624; object-fit: cover; }
+.cpo-card h3 { margin-top: 1rem; }
+.cpo-card p { margin: 0.5rem 0 1.25rem; }
+.cpo-card .btn { margin-top: auto; }
+@media (max-width: 767px) {
+    .cpo-grid { grid-template-columns: minmax(0, 22rem); gap: 4rem; }
+}

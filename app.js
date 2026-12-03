@@ -1267,10 +1267,12 @@ function buildLabelHtml(level) {
 const buildTitleName = product => (product.version === 'lifestyle' && product.layout ? `Lifestyle ${product.layout}` : product.name);
 
 function buildTitle(product, level) {
+    if (product.allBuilds) return product.name;
     return `${buildTitleName(product)} · ${buildLabel(level)}`;
 }
 
 function buildTitleHtml(product, level) {
+    if (product.allBuilds) return product.name;
     return `${buildTitleName(product)} · ${buildLabelHtml(level)}`;
 }
 
@@ -1383,6 +1385,7 @@ function tempoBundleSpec(line, layout, i) {
 const TEMPO_HIDDEN_GROUPS = ['speedCode'];
 
 function getTempoOptionGroups(product, i) {
+    if (product.allBuilds) return allBuildsGroups(product);
     const groups = bundleTempoGroups(product, i, codeTempoOptionGroups(product, i)).filter(g => !TEMPO_HIDDEN_GROUPS.includes(g.id));
     // The lift kit comes right before the wheels, in their section (2026-11-19): turning it on opens the 14" wheels
     const li = groups.findIndex(g => g.id === 'lift'), wi = groups.findIndex(g => g.id === 'wheels');
@@ -1864,12 +1867,90 @@ const VEHICLE_MODELS = {
     'landscaping':   { name: 'Landscaping Cart',    image: null,                                        slug: null },
     'cafe-express':  { name: 'Café Express',        image: 'image/Products/Cafe Express.png',           slug: 'cafe-express' },
     'custom':        { name: 'Custom Build',        image: null,                                        slug: null },
-    'r-tempo-2':     { name: 'Remanufactured 2-Seater', label: '2 Seater',        image: 'image/Products/reman 2.png',     slug: null },
-    'r-tempo-2-custom': { name: 'Remanufactured 2-Seater (Custom Color)', label: '2 Seater (Custom Color)', image: 'image/Products/reman 3.png', slug: null },
-    'r-tempo-2-2':   { name: 'Remanufactured 2+2', label: '2+2 Seater',             image: 'image/Products/reman 4.png',     slug: null },
-    'r-tempo-2-2-lifted': { name: 'Remanufactured 2+2 Lifted', label: '2+2 Seater, Lifted', image: 'image/Products/reman 5.png',     slug: null },
-    'r-tempo-4':     { name: 'Remanufactured 4-Seater', label: '4 Seater',        image: 'image/Products/reman 1.png',     slug: null }
+    // Certified Pre-owned (2026-12-03, the user's mockup): four layouts, each opening its builder (PRE_OWNED_BASES)
+    'r-tempo-2':     { name: 'Certified Pre-Owned 2-Seater', label: '2 seater', image: 'image/reman/card-2.jpg', slug: 'pre-owned-tempo-2', blurb: 'Compact, agile, and easy to maneuver. Ideal for solo rounds, couples, or quick trips around the estate or resort.' },
+    'r-tempo-2-2':   { name: 'Certified Pre-Owned 2+2', label: '2+2 seater', image: 'image/reman/card-2-2.jpg', slug: 'pre-owned-tempo-2-2', blurb: 'Two front seats plus a rear flip-down seat that converts into a flat cargo bed—perfect for carrying extra passengers or gear.' },
+    'r-tempo-4':     { name: 'Certified Pre-Owned 4-Seater', label: '4 seater', image: 'image/reman/card-4.jpg', slug: 'pre-owned-tempo-4', blurb: 'All-forward-facing seating for four with extra legroom and a smooth ride. Built for comfortable family cruising and neighborhood drives.' },
+    'r-tempo-4-2':   { name: 'Certified Pre-Owned 4+2', label: '4+2 seater', image: 'image/reman/card-4-2.jpg', slug: 'pre-owned-tempo-4-2', blurb: 'Maximum capacity with four forward-facing seats and a rear flip seat for two more—or fold it down for extra cargo space.' }
 };
+
+// Certified Pre-owned builders (2026-12-03, the user's choice): one page per layout, built like a Golfer / Lifestyle page
+// but with no build step: its colours, seats, canopies and options are those of every build of that layout, Golfer and
+// Lifestyle together (allBuilds). Each starts from the model whose photos and renders it shows; the page keeps that
+// model's top build (Pro / Elite) as its level, for the photos. Not priced from the Bundles: sales quote it
+const PRE_OWNED_BASES = { 'r-tempo-2': 'golfer-tempo-2', 'r-tempo-2-2': 'golfer-tempo-2-2', 'r-tempo-4': 'golfer-tempo-4', 'r-tempo-4-2': 'lifestyle-tempo-4-2' };
+Object.entries(PRE_OWNED_BASES).forEach(([key, baseSlug]) => {
+    const m = VEHICLE_MODELS[key], base = PRODUCTS_DATA.find(p => p.slug === baseSlug);
+    PRODUCTS_DATA.push({ ...base, id: m.slug, slug: m.slug, name: m.name, category: 'Certified Pre-owned', heroProduct: false,
+        allBuilds: true, baseSlug, tagline: `Certified pre-owned, ${m.label}.`, description: m.blurb, image: m.image });
+    // the base model's colour previews, under this page's name
+    if (typeof COLOR_PREVIEW !== 'undefined') Object.keys(COLOR_PREVIEW).filter(k => k === baseSlug || k.startsWith(baseSlug + ':'))
+        .forEach(k => { COLOR_PREVIEW[m.slug + k.slice(baseSlug.length)] = COLOR_PREVIEW[k]; });
+});
+
+// The models a pre-owned builder combines: its base model first, then the other line's model of the same layout
+function allBuildSources(product) {
+    const base = PRODUCTS_DATA.find(p => p.slug === product.baseSlug);
+    return [base, ...PRODUCTS_DATA.filter(p => p !== base && !p.allBuilds && isTempoVersion(p) && p.layout === product.layout)];
+}
+
+// Every build's names for a slot, each once (top build first): the lines and the Bundles name some the same thing
+// differently ("Camello", "Classic Premium Seat Camello"), so one per picture, or for seats and colours per colour words
+function allBuildsNames(product, names, slot) {
+    const out = [], seen = new Set();
+    const key = n => { const v = visualName(slot, n); return slot === 'canopy' ? v : visualWords(slot, v).join(' ') || v; };
+    allBuildSources(product).forEach(p => [2, 1, 0].forEach(i => names(p, i).forEach(n => {
+        if (seen.has(key(n))) return;
+        seen.add(key(n));
+        out.push(n);
+    })));
+    return out;
+}
+
+// Every build's option groups as one list: a group in several builds offers all their choices; something included in
+// one build and different in another becomes a choice, and included in only some builds an option to add; an upgrade
+// of something that became a choice is dropped (the choice holds it), and so is an option another group already offers
+const allBuildsCache = {};
+function allBuildsGroups(product) {
+    const cached = allBuildsCache[product.slug];
+    if (cached && cached.catalog === BUNDLE_CATALOG) return cached.groups;
+    const values = g => g.type === 'fixed' ? [g.value] : g.type === 'flag' ? [g.label] : (g.options || []);
+    const byId = {}, out = [], found = {};
+    let builds = 0;
+    allBuildSources(product).forEach(p => [2, 1, 0].forEach(i => { builds++; getTempoOptionGroups(p, i).forEach(g => {
+        found[g.id] = (found[g.id] || 0) + 1;
+        const have = byId[g.id];
+        if (!have) { byId[g.id] = { ...g, bundleIds: undefined, ...(g.rims ? { rims: { 12: g.rims[12].map(r => ({ ...r })), 14: g.rims[14].map(r => ({ ...r })) } } : {}) }; out.push(byId[g.id]); return; }
+        if (g.id === 'wheels') {
+            // the other builds' standard wheels (the 8" steel) and rims; a build without the lift kit lists its wheels by
+            // the Bundles' names ("8in"), the same wheels the lift builds list as the builder's, so it adds none
+            if (!g.rims || !have.rims) return;
+            const std = g.options.filter(n => !parseWheel(n) && !have.options.includes(n));
+            const at = have.options.findIndex(n => parseWheel(n));
+            have.options = [...have.options.slice(0, at), ...std, ...have.options.slice(at)];
+            have.upgradeFrom += std.length;
+            have.labels = { ...g.labels, ...have.labels };
+            // (the cards show each build's allowed wheels: standard, and once lifted)
+            if (g.allowed && have.allowed) have.allowed = { std: [...new Set([...have.allowed.std, ...g.allowed.std])], up: [...new Set([...have.allowed.up, ...g.allowed.up])] };
+            [12, 14].forEach(size => (g.rims[size] || []).forEach(r => {
+                const own = have.rims[size].find(x => x.rim === r.rim);
+                if (!own) have.rims[size] = [...have.rims[size], r];
+                else own.tires = [...new Set([...own.tires, ...r.tires])];
+            }));
+            return;
+        }
+        const add = values(g).filter(n => !values(have).includes(n));
+        if (!add.length || have.type === 'flag') return;
+        if (have.type === 'fixed') Object.assign(have, { type: 'single', included: true, options: [have.value, ...add], value: undefined });
+        else have.options = [...have.options, ...add];
+    }); }));
+    const optional = out.map(g => g.type === 'fixed' && found[g.id] < builds ? { ...g, type: 'flag', label: g.value, value: undefined } : g);
+    const offered = g => optional.some(x => x !== g && (x.options || []).includes(g.label));
+    const groups = optional.filter(g => !(g.replaces && byId[g.replaces] && byId[g.replaces].type === 'single')
+        && !(g.type === 'flag' && byId[g.id].type === 'fixed' && offered(g)));
+    allBuildsCache[product.slug] = { catalog: BUNDLE_CATALOG, groups };
+    return groups;
+}
 
 // Menu hierarchy: pillar -> subcategory -> group -> model keys. Drives the header dropdowns, the mobile
 // drawer, the Cart page tab sub-menus and the pillar landing pages. `links` add extra menu entries that
@@ -1967,7 +2048,7 @@ const NAV_SEGMENTS = [
                 id: 'available-units',
                 label: 'Available Builds',
                 intro: 'Availability changes as units are rebuilt. Ask for the current units, photos and rebuild details.',
-                groups: [{ label: 'Available Builds', items: ['r-tempo-2', 'r-tempo-2-custom', 'r-tempo-2-2', 'r-tempo-2-2-lifted', 'r-tempo-4'] }]
+                groups: [{ label: 'Available Builds', items: ['r-tempo-2', 'r-tempo-2-2', 'r-tempo-4', 'r-tempo-4-2'] }]
             }
         ]
         // The Coming soon parts (Cart Market banner, Sell your cart section and menu item) were taken out (2026-12-01, the user's choice)
@@ -2076,6 +2157,15 @@ function goToHomeSection(sectionId) {
         navigateTo('home');
         setTimeout(scroll, 400);
     }
+}
+
+// Opens the Fleet page at its proposal form (the fleet and resort delivery stories' buttons)
+function goToFleetProposal() {
+    navigateTo('solutions');
+    setTimeout(() => {
+        const form = document.getElementById('fleet-proposal');
+        if (form) form.scrollIntoView({ behavior: scrollBehavior() });
+    }, 400);
 }
 
 // Quote requests are saved in Supabase (recordQuote in account.js); the database then has the customer and the
@@ -2336,6 +2426,42 @@ const BLOGS_DATA = [
             { src: 'image/Stories/ateneo-minibus-team.jpg', alt: 'Five people standing together in front of the two Minibuses.' }
         ]
     },
+    // Fleet deliveries (2026-12-03, the user's "Article of Delivery of Fleets"): on the Fleet page's "Our fleet deliveries" too.
+    // No delivery dates were given, so they show none (The Orchard's banner dates its turnover July 5, 2023)
+    ...[
+        { slug: 'alabang-country-club-fleet', club: 'Alabang Country Club', title: 'A Refined Fleet Upgrade for Alabang Country Club',
+            image: 'image/Stories/fleet-alabang-country-club.jpg', imageAlt: 'A row of new white Club Car carts with clear windshields, parked at Alabang Country Club.',
+            excerpt: 'Custom fleet equipped with lithium batteries and magnetic bag covers.',
+            content: [
+                'Golf Carts PH proudly delivers a customized fleet to Alabang Country Club, featuring carts equipped with modern lithium battery technology and practical magnetic bag covers.',
+                'Combining improved battery performance with thoughtful functional additions, these carts are configured to provide a more convenient and dependable experience on the course. The lithium battery configuration offers a modern alternative to traditional power systems, while the magnetic bag covers provide added convenience and protection for golfers\' equipment.',
+                'A delivery that brings together performance, functionality, and the standards expected of a premier golf destination.'
+            ] },
+        { slug: 'vista-country-club-fleet', club: 'The Vista Country Club', title: 'Designed for Convenience at The Vista Country Club',
+            image: 'image/Stories/fleet-vista-country-club.jpg', imageAlt: 'Five white Club Car carts numbered 008, 003, 052, 010 and 027 with The Vista Country Club logo, parked at the clubhouse entrance.',
+            excerpt: 'Custom-configured fleet fitted with dedicated caddie carriers.',
+            content: [
+                'Golf Carts PH delivers a specially configured fleet to The Vista Country Club, featuring carts fitted with dedicated caddie carriers.',
+                'Designed with course operations and convenience in mind, the additional carrier configuration provides a practical solution for transporting caddie equipment and essentials around the property. This functional addition helps support the day-to-day requirements of golf course operations while maintaining the comfort and versatility of the carts.',
+                'A tailored fleet delivery designed to complement the needs of the club and its golfing community.'
+            ] },
+        { slug: 'the-country-club-fleet', club: 'The Country Club', title: 'A Distinctive Finish for The Country Club',
+            image: 'image/Stories/fleet-the-country-club.jpg', imageAlt: 'A long row of Club Car carts in a dark chameleon paint finish with tan seats, parked beside the course.',
+            excerpt: 'Custom fleet finished in signature chameleon paint.',
+            content: [
+                'Golf Carts PH proudly delivers a customized fleet to The Country Club, featuring a special chameleon paint finish that gives the carts a distinctive and eye-catching appearance.',
+                'The unique paint treatment creates a dynamic color-shifting effect, allowing the carts to display varying tones depending on the lighting and viewing angle. This specialized finish adds an exclusive touch to the fleet, setting it apart from standard golf cart configurations.',
+                'A statement in personalization and craftsmanship, bringing a distinctive visual identity to the club\'s golf cart fleet.'
+            ] },
+        { slug: 'orchard-golf-country-club-fleet', club: 'The Orchard Golf and Country Club', title: 'A Fleet That Reflects The Orchard\'s Identity',
+            image: 'image/Stories/fleet-orchard-golf-country-club.jpg', imageAlt: 'A row of green Club Car carts with The Orchard crest under the clubhouse canopy, below a banner for the turnover of 30 new Club Car golf carts.',
+            excerpt: 'All-green custom fleet matched to the club\'s official colors.',
+            content: [
+                'Golf Carts PH delivers a specially customized fleet to The Orchard Golf & Country Club, featuring an all-green paint configuration designed to complement the club\'s established visual identity.',
+                'Finished in a consistent green exterior, the carts are customized to harmonize with The Orchard\'s recognizable branding and lush golf course surroundings. Beyond their functionality on the course, the matching finish gives the fleet a cohesive and polished appearance that reflects the property\'s character.',
+                'A customized delivery that brings together visual consistency, thoughtful design, and the distinctive identity of one of the country\'s premier golf destinations.'
+            ] }
+    ].map(p => ({ ...p, category: 'Fleet Delivery', isPhoto: true })),
     {
         slug: 'choosing-the-right-golf-cart',
         title: 'How to Choose the Right Golf Cart for Your Needs',
@@ -2383,10 +2509,12 @@ const BLOGS_DATA = [
 // Stories and Guides are edited in the admin (site_edits rows "story:<slug>", applied by account.js applyAdminEdits),
 // so what staff typed is escaped where it's drawn
 function newestBlogs() {
-    return [...BLOGS_DATA].sort((a, b) => new Date(b.date) - new Date(a.date));
+    // (a story without a date, like the fleet deliveries, comes after the dated ones)
+    return [...BLOGS_DATA].sort((a, b) => (b.date ? new Date(b.date) : 0) - (a.date ? new Date(a.date) : 0));
 }
 
 function formatBlogDate(dateStr) {
+    if (!dateStr) return '';
     return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
@@ -3296,8 +3424,9 @@ function getBuildDetails() {
     const buildSet = getProductBuildSet(product);
     const level = buildSet && (buildSet.builds.find(b => b.id === detailBuild.level) || buildSet.builds[0]);
     // A Tempo is named by its seats ("2+2 Seater Club Car"), so the build is just its level ("Scratch")
-    const rows = [['Model', isTempoVersion(product) ? `${product.layout} Seater Club Car` : `${product.name} (${categoryLabel(product.category)})`]];
-    if (level) rows.push(['Build', level.name]);
+    const rows = [['Model', product.allBuilds ? `Certified Pre-Owned ${product.layout} Seater Club Car`
+        : isTempoVersion(product) ? `${product.layout} Seater Club Car` : `${product.name} (${categoryLabel(product.category)})`]];
+    if (level && !product.allBuilds) rows.push(['Build', level.name]);
     // Seat and canopy not picked yet: the build's own (the bundles' Included), as the quotation will price it
     const li = detailLevelIndex(product);
     const chosen = {
@@ -3305,9 +3434,12 @@ function getBuildDetails() {
         seat: detailBuild.seat || catalogDefault(product, li, 'seat'),
         canopy: detailBuild.canopy || catalogDefault(product, li, 'canopy')
     };
-    if (detailBodyColors(product).length) rows.push(['Body color', chosen.body || 'Standard']);
-    if (getDetailSeatGroups(product).length) rows.push(['Seat', chosen.seat || 'Standard']);
-    if (getDetailCanopyOptions(product).length) rows.push(['Canopy', chosen.canopy || 'Standard']);
+    // (no colours chosen on a pre-owned builder for now)
+    if (!product.allBuilds) {
+        if (detailBodyColors(product).length) rows.push(['Body color', chosen.body || 'Standard']);
+        if (getDetailSeatGroups(product).length) rows.push(['Seat', chosen.seat || 'Standard']);
+        if (getDetailCanopyOptions(product).length) rows.push(['Canopy', chosen.canopy || 'Standard']);
+    }
     if (isTempoVersion(product)) rows.push(...getTempoOptionRows(product));
     // The bundle options chosen, by id (2026-11-18): body, seat, canopy and battery
     const battery = (rows.find(([k]) => k === 'Battery') || [])[1];
@@ -5263,7 +5395,7 @@ function productKind(p) {
 function filterProducts() {
     const q = productSearchQuery.toLowerCase();
     const kind = productFilterCategory === 'All' ? productKindFilter : '';
-    return PRODUCTS_DATA.filter(p => (productFilterCategory === 'All' || p.category === productFilterCategory)
+    return PRODUCTS_DATA.filter(p => !p.allBuilds && (productFilterCategory === 'All' || p.category === productFilterCategory)
         && (!kind || productKind(p) === kind)
         && (p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)));
 }
@@ -5647,6 +5779,7 @@ function withLowerColors(product, i, slot, names, lower) {
 }
 
 function tempoBodyNames(product, i) {
+    if (product.allBuilds) return allBuildsNames(product, tempoBodyNames, 'body');
     const code = codeBodyNames(product, i);
     const own = catalogNames(product, i, 'body', code) || code;
     // Versions.docx (2026-11-26): the Golfer Pro has the seven colours, 3D paint and the chameleons, not the metallics
@@ -5655,6 +5788,7 @@ function tempoBodyNames(product, i) {
 }
 
 function tempoSeatNames(product, i) {
+    if (product.allBuilds) return allBuildsNames(product, tempoSeatNames, 'seat');
     const code = tempoMatrix(product).seat[i];
     const names = withLowerColors(product, i, 'seat', catalogNames(product, i, 'seat', code) || code, tempoSeatNames);
     // Pro and Elite, every layout: not the plain White, Beige, Black and Gray seats (2026-11-27, the user's choice)
@@ -5662,6 +5796,7 @@ function tempoSeatNames(product, i) {
 }
 
 function tempoCanopyNames(product, i) {
+    if (product.allBuilds) return allBuildsNames(product, tempoCanopyNames, 'canopy');
     // (the Golfer 2+2 Pro keeps the document's Onward canopies: the 80" black is Scratch's own canopy, not a colour)
     if (product.layout === '2+2') return tempoCanopyOwn(product, i);
     return withLowerColors(product, i, 'canopy', tempoCanopyOwn(product, i), tempoCanopyOwn);
@@ -6632,17 +6767,30 @@ function requestQuoteInColor() {
 // Holds the slug of the model page it was opened on, so it stays open while that page re-renders
 let detailOptionsOpen = null;
 
+// While it's open the steps above it are hidden, so the page can't be scrolled back up into them (2026-12-03,
+// the user's choice); Back, or any link to an earlier section, closes it again
 function showDetailOptions() {
     detailOptionsOpen = currentSlug;
     const section = document.getElementById('options');
     if (!section) return;
     section.hidden = false;
+    document.querySelectorAll('[data-pre-options]').forEach(el => { el.hidden = true; });
     updateBuildPanel();
     scrollToDetailSection('options');
 }
 
+function closeDetailOptions(scroll = true) {
+    detailOptionsOpen = null;
+    const section = document.getElementById('options');
+    if (section) section.hidden = true;
+    document.querySelectorAll('[data-pre-options]').forEach(el => { el.hidden = false; });
+    if (scroll) scrollToDetailSection('colors');
+}
+
 function scrollToDetailSection(id) {
     const target = document.getElementById(id);
+    const options = document.getElementById('options');
+    if (target && options && !options.hidden && options.hasAttribute('data-step') && (target.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING)) closeDetailOptions(false);
     if (target) target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 }
 
@@ -6811,15 +6959,15 @@ function renderBuildPanel(product) {
     const preview = document.getElementById('detail-color-img');
     const photo = preview && preview.getAttribute('src');
     return `
-        ${photo ? `<div class="build-panel-photo"><img src="${attrText(photo)}" alt="${attrText(product.name)} in the chosen colors" onload="placeBuildPanel()"></div>` : ''}
+        ${photo ? buildPanelPhoto(product, photo) : ''}
         <div class="build-panel-head">
             <p class="text-sm text-on-band-mute">Your build</p>
-            <p class="type-md mt-1">${buildTitleHtml(product, level)} <button type="button" onclick="scrollToDetailSection('build')" class="build-panel-link build-panel-change">Change build</button></p>
+            <p class="type-md mt-1">${buildTitleHtml(product, level)} ${product.allBuilds ? '' : `<button type="button" onclick="scrollToDetailSection('build')" class="build-panel-link build-panel-change">Change build</button>`}</p>
         </div>
         <div class="build-panel-scroll">
-            <div class="build-panel-col"><p class="build-panel-sub">Colors</p><dl class="build-panel-list">
+            ${product.allBuilds ? '' : `<div class="build-panel-col"><p class="build-panel-sub">Colors</p><dl class="build-panel-list">
                 ${colors.map(([l, v, h]) => row(l, v, h)).join('')}
-            </dl></div>
+            </dl></div>`}
             <!-- (2026-12-02, the user's choice) what the build includes, and the upgrades chosen; an included item that is
                  upgraded (the battery to lithium, the wheels) moves from Included to Upgrades -->
             <div class="build-panel-col build-panel-col-included"><p class="build-panel-sub">Included</p>
@@ -6864,8 +7012,16 @@ function syncBuildPanelPhoto() {
     if (!preview || preview._panelSync) return;
     preview._panelSync = new MutationObserver(() => {
         const img = document.querySelector('#detail-build-panel .build-panel-photo img');
-        if (img) img.src = preview.getAttribute('src');
-        else updateBuildPanel();
+        const shown = currentDetailProduct();
+        if (img && !(shown && shown.allBuilds)) {
+            img.src = preview.getAttribute('src');
+            // and the chosen rims, for the photo now shown
+            const product = currentDetailProduct();
+            const old = img.parentElement.querySelector('.build-panel-wheels');
+            if (old) old.remove();
+            // (lifted, over the chassis layer)
+            if (product) (img.parentElement.querySelector('.build-panel-chassis') || img).insertAdjacentHTML('afterend', buildPanelWheels(product));
+        } else updateBuildPanel();
     });
     preview._panelSync.observe(preview, { attributes: true, attributeFilter: ['src'] });
 }
@@ -7562,6 +7718,194 @@ function wheelPhoto(text) {
     return hit ? `image/Options/${hit[1]}.jpg` : null;
 }
 
+// The chosen rims on the build panel's cart photo (2026-12-03, the user's choice; the panel only, not the colour preview).
+// WHEEL_SPOTS: per build photo (1600 x 1200, keyed by its name: the build gives image paths a .webp ending), the rim it
+// shows (`stock`), the outer lip of its two near wheels' rims [cx, cy, rx, ry] (front, rear), how much of the tire's height
+// that rim fills (`fill`, measured: rim height over tire height) and the tire's colour. A rim other than the photo's is
+// drawn over each near wheel, sized for its own fill of the tire, on a patch of the tire's colour that hides the photo's
+// rim when the new one is smaller. The far wheels show their inner sides, so they stay as photographed
+const WHEEL_SPOTS = {
+    'golfer-2-golfer': { stock: 'steel', fill: 0.57, tire: '#262521', wheels: [[798, 982, 39, 70], [378, 863, 21, 52]] },
+    'golfer-2-scratch-right': { stock: 'steel', fill: 0.53, tire: '#26221f', wheels: [[903, 1037, 43, 67], [333, 925, 32, 63]] },
+    'golfer-2-pro': { stock: 'gunmetal', fill: 0.6, tire: '#232526', wheels: [[853, 978, 54, 80], [317, 886, 37, 79]] },
+    'golfer-2-2-golfer': { stock: 'steel', fill: 0.59, tire: '#272622', wheels: [[803, 977, 43, 76], [345, 863, 23, 70]] },
+    'golfer-2-2-scratch': { stock: 'steel', fill: 0.59, tire: '#262521', wheels: [[802, 977, 43, 75], [345, 848, 20, 57]] },
+    'golfer-2-2-pro': { stock: 'gunmetal', fill: 0.61, tire: '#2a2a27', wheels: [[912, 1009, 55, 81], [368, 895, 31, 72]] },
+    'lifestyle-2-essential': { stock: 'steel', fill: 0.58, tire: '#22231d', wheels: [[753, 998, 50, 75], [183, 899, 31, 56]] },
+    'lifestyle-2-2-essential': { stock: 'steel', fill: 0.58, tire: '#272623', wheels: [[797, 984, 41, 69], [377, 864, 23, 52]] },
+    'lifestyle-4-essential-cream': { stock: 'steel', fill: 0.58, tire: '#36353a', wheels: [[949, 910, 43, 70], [317, 838, 23, 57]] },
+    'lifestyle-4-signature-green': { stock: 'steel', fill: 0.58, tire: '#302929', wheels: [[985, 976, 55, 79], [222, 868, 30, 59]] },
+    'lifestyle-4-elite': { fill: 0.79, tire: '#2d2b2b', wheels: [[967, 973, 79, 117], [157, 862, 43, 81]] },
+    'golfer-4-golf-cream': { stock: 'steel', fill: 0.58, tire: '#363539', wheels: [[949, 910, 43, 70], [317, 838, 23, 55]] },
+    'golfer-4-scratch-green': { stock: 'steel', fill: 0.61, tire: '#342f2c', wheels: [[980, 968, 50, 87], [221, 859, 29, 68]] },
+    'golfer-4-pro-orange': { fill: 0.64, tire: '#282422', wheels: [[980, 982, 64, 86], [213, 868, 37, 65]] },
+    'golfer-4-pro-aligned': { fill: 0.69, tire: '#282523', wheels: [[991, 986, 64, 94], [180, 888, 40, 88]] },
+    'lifestyle-4-essential': { fill: 0.65, tire: '#272625', wheels: [[965, 985, 65, 91], [159, 868, 34, 67]] },
+    'golfer-4-pro-striped': { fill: 0.72, tire: '#2c2625', wheels: [[982, 983, 62, 92], [220, 867, 31, 64]] },
+    'lifestyle-4-signature-plain': { stock: 'steel', fill: 0.58, tire: '#312c29', wheels: [[985, 977, 55, 78], [222, 867, 28, 59]] },
+    'lifestyle-4-2-essential': { stock: 'steel', fill: 0.6, tire: '#302c2b', wheels: [[997, 982, 60, 85], [221, 873, 33, 72]] },
+    'lifestyle-4-2-signature': { stock: 'steel', fill: 0.59, tire: '#322e30', wheels: [[992, 978, 55, 80], [222, 868, 28, 57]] },
+    'lifestyle-4-2-elite': { fill: 0.72, tire: '#302e2f', wheels: [[983, 978, 67, 95], [219, 868, 36, 72]] }
+};
+// The same carts and cameras (to the pixel)
+['golfer-2-2-pro-golfer', 'golfer-2-2-pro-striped', 'golfer-2-2-pro-golfer-striped'].forEach(n => { WHEEL_SPOTS[n] = WHEEL_SPOTS['golfer-2-2-pro']; });
+WHEEL_SPOTS['lifestyle-4-2-signature-plain'] = WHEEL_SPOTS['lifestyle-4-2-signature'];
+WHEEL_SPOTS['lifestyle-4-2-elite-striped'] = WHEEL_SPOTS['lifestyle-4-2-elite'];
+
+// Lifted, on the build panel's cart photo (2026-12-03, the user's choice: the stock wheels and fenders off, the lift on):
+// the lifted chassis (scripts/build-lift.mjs) under the photo, and the cart, without its wheels or what is below it
+// (`cut`), raised over it by `lift` (px of the 1200 px photo); on it, the lift add-ons ticked: the brush guard (`guard`)
+// and the side step (`step`, the Nerf Bar). The Golfer 2+2 Scratch and Pro photos first (Golf isn't offered a lift; the Lifestyle 2+2 Elite shares the Pro's)
+const LIFT_SPOTS = {
+    'golfer-2-2-scratch': { chassis: 'image/Products/builds/lifted/golfer-2-2-chassis.png', cut: 'image/Products/builds/lifted/golfer-2-2-scratch-cut.png', lift: 45,
+        guard: 'image/Products/builds/lifted/golfer-2-2-guard.png', step: 'image/Products/builds/lifted/golfer-2-2-step.png' },
+    'golfer-2-2-pro': { chassis: 'image/Products/builds/lifted/golfer-2-2-pro-chassis.png', cut: 'image/Products/builds/lifted/golfer-2-2-pro-cut.png', lift: 70,
+        guard: 'image/Products/builds/lifted/golfer-2-2-pro-guard.png', step: 'image/Products/builds/lifted/golfer-2-2-pro-step.png' },
+    'golfer-2-2-pro-striped': { chassis: 'image/Products/builds/lifted/golfer-2-2-pro-chassis.png', cut: 'image/Products/builds/lifted/golfer-2-2-pro-striped-cut.png', lift: 70,
+        guard: 'image/Products/builds/lifted/golfer-2-2-pro-guard.png', step: 'image/Products/builds/lifted/golfer-2-2-pro-step.png' },
+    'golfer-2-2-pro-golfer': { chassis: 'image/Products/builds/lifted/golfer-2-2-pro-chassis.png', cut: 'image/Products/builds/lifted/golfer-2-2-pro-golfer-cut.png', lift: 70,
+        guard: 'image/Products/builds/lifted/golfer-2-2-pro-guard.png', step: 'image/Products/builds/lifted/golfer-2-2-pro-step.png' },
+    'golfer-2-2-pro-golfer-striped': { chassis: 'image/Products/builds/lifted/golfer-2-2-pro-chassis.png', cut: 'image/Products/builds/lifted/golfer-2-2-pro-golfer-striped-cut.png', lift: 70,
+        guard: 'image/Products/builds/lifted/golfer-2-2-pro-guard.png', step: 'image/Products/builds/lifted/golfer-2-2-pro-step.png' },
+    // The roll-out (2026-12-03): Golfer 2 and Lifestyle 2 (whose Signature and Elite are shown on the Essential photo)
+    'golfer-2-pro': { chassis: 'image/Products/builds/lifted/golfer-2-pro-chassis.png', cut: 'image/Products/builds/lifted/golfer-2-pro-cut.png', lift: 66,
+        guard: 'image/Products/builds/lifted/golfer-2-pro-guard.png', step: 'image/Products/builds/lifted/golfer-2-pro-step.png' },
+    'golfer-2-scratch-right': { chassis: 'image/Products/builds/lifted/golfer-2-scratch-chassis.png', cut: 'image/Products/builds/lifted/golfer-2-scratch-right-cut.png', lift: 71,
+        guard: 'image/Products/builds/lifted/golfer-2-scratch-guard.png', step: 'image/Products/builds/lifted/golfer-2-scratch-step.png' },
+    'lifestyle-2-essential': { chassis: 'image/Products/builds/lifted/lifestyle-2-chassis.png', cut: 'image/Products/builds/lifted/lifestyle-2-essential-cut.png', lift: 66,
+        guard: 'image/Products/builds/lifted/lifestyle-2-guard.png', step: 'image/Products/builds/lifted/lifestyle-2-step.png' }
+};
+// The 4-seaters (2026-12-03): Golfer 4 (its Pro photo and the Pro's lined-up copy) and Lifestyle 4 (one camera for its three
+// photos); by camera, as scripts/build-lift.mjs names their layers
+[['golfer-4-scratch', 'golfer-4-scratch'], ['golfer-4-pro-aligned', 'golfer-4-scratch'], ['golfer-4-pro', 'golfer-4-pro'],
+    ['lifestyle-4-essential', 'lifestyle-4'], ['lifestyle-4-signature', 'lifestyle-4'], ['lifestyle-4-elite', 'lifestyle-4'],
+    // (the sales team's photos the builds show now: one camera, the cart a little smaller, so a little less lift)
+    ['golfer-4-scratch-green', 'images-4', 67], ['golfer-4-pro-orange', 'images-4', 67], ['golfer-4-pro-striped', 'images-4', 67],
+    ['lifestyle-4-signature-green', 'images-4', 67], ['lifestyle-4-signature-plain', 'images-4', 67],
+    // (and the Lifestyle 4+2, on the same camera)
+    ['lifestyle-4-2-signature', 'lifestyle-4-2', 67], ['lifestyle-4-2-signature-plain', 'lifestyle-4-2', 67],
+    ['lifestyle-4-2-elite', 'lifestyle-4-2', 67], ['lifestyle-4-2-elite-striped', 'lifestyle-4-2', 67]
+].forEach(([photo, camera, lift = 71]) => {
+    const at = 'image/Products/builds/lifted/';
+    LIFT_SPOTS[photo] = { chassis: `${at}${camera}-chassis.png`, cut: `${at}${photo}-cut.png`, lift, guard: `${at}${camera}-guard.png`, step: `${at}${camera}-step.png` };
+});
+
+// Lifted, the chosen rims on the chassis's near wheels (2026-12-03, the user's choice), by camera (as its chassis layer is
+// named): as WHEEL_SPOTS, printed by scripts/build-lift.mjs. The chassis's own rims are Mercurys; for the rims rendered on
+// the chassis (LIFT_RIM_RENDERS) its near wheels are swapped for the render's instead
+// (<rim> on the off-road Kendas; <rim>-morpheus and <rim>-225 on the Kenda Morpheus and 225/30-14 street tires: the chosen
+// rim and tire's render, else the rim's off-road one)
+const LIFT_STREET_RIMS = ['aerion-chrome', 'aerion-gloss', 'athena-chrome', 'athena-gloss', 'atlas-gloss', 'atlas-gunmetal', 'gridlock-machined', 'mercury', 'nokken-carbon', 'nokken-gloss', 'talon', 'triton', 'zeus'];
+const LIFT_RIM_RENDERS = new Set(['athena-chrome', 'athena-gloss', 'gridlock-gloss', 'gridlock-machined', 'hela', 'mercury', 'talon', 'triton',
+    ...LIFT_STREET_RIMS.map(r => `${r}-morpheus`), ...[...LIFT_STREET_RIMS, 'gridlock-gloss'].map(r => `${r}-225`)]);
+function liftRimLayer(lift) {
+    const o = detailBuild.options || {};
+    const face = o.wheels && rimFace(o.wheels), rim = face && face.key.replace(/^\d+-/, '');
+    const tire = (WHEEL_TIRE_KEYS.find(([re]) => re.test(String(o.wheels).replace(/^.+? with /, ''))) || [])[1];
+    const pick = [`${rim}-${tire}`, rim].find(k => rim && LIFT_RIM_RENDERS.has(k));
+    return pick ? lift.chassis.replace(/-chassis\..*$/, `-rim-${pick}.png`) : null;
+}
+const LIFT_RIMS = {
+    'golfer-2-2-pro': { wheels: [[877, 1007, 74, 106], [340, 913, 41, 79]], tire: '#313130' },
+    'golfer-2-2': { wheels: [[785, 975, 63, 100], [333, 886, 35, 75]], tire: '#30302f' },
+    'golfer-2-pro': { wheels: [[814, 970, 70, 100], [308, 881, 39, 75]], tire: '#313130' },
+    'golfer-2-scratch': { wheels: [[883, 1024, 76, 104], [337, 932, 42, 78]], tire: '#313030' },
+    'lifestyle-2': { wheels: [[709, 1003, 72, 100], [189, 914, 40, 75]], tire: '#313030' },
+    'golfer-4-scratch': { wheels: [[956, 977, 76, 104], [191, 870, 42, 78]], tire: '#313130' },
+    'images-4': { wheels: [[947, 975, 72, 99], [222, 871, 40, 74]], tire: '#313030' },
+    'golfer-4-pro': { wheels: [[950, 976, 76, 104], [185, 869, 42, 78]], tire: '#313130' },
+    'lifestyle-4-2': { wheels: [[947, 975, 72, 99], [222, 871, 40, 74]], tire: '#313030' },
+    'lifestyle-4': { wheels: [[931, 977, 76, 104], [166, 870, 42, 78]], tire: '#313130' }
+};
+function liftWheelSpot(lift) {
+    const rims = LIFT_RIMS[lift.chassis.split('/').pop().replace(/-chassis\..*$/, '')]; // (the build gives some a .png.webp ending)
+    return rims && { fill: 0.55, ...rims };
+}
+
+function buildPanelLift(product) {
+    const cfg = (detailBuild.options || {}).lift && COLOR_PREVIEW[detailPreviewKey(product)];
+    return cfg ? LIFT_SPOTS[cfg.base.split('/').pop().split('.')[0]] || null : null;
+}
+
+// The panel's photo: the cart in its chosen colours (and rims), or lifted. The cart's img comes first (syncBuildPanelPhoto
+// updates the first img's src)
+function buildPanelPhoto(product, photo) {
+    // A pre-owned builder shows its own cart, the Certified Pre-Owned card's photo, as it is (2026-12-03, the user's choice)
+    if (product.allBuilds) return `<div class="build-panel-photo"><img src="${attrText(product.image)}" alt="${attrText(product.name)}" onload="placeBuildPanel()"></div>`;
+    const alt = `${attrText(product.name)} in the chosen colors`;
+    const lift = buildPanelLift(product);
+    if (!lift) return `<div class="build-panel-photo"><img src="${attrText(photo)}" alt="${alt}" onload="placeBuildPanel()">${buildPanelWheels(product)}</div>`;
+    const addOns = (detailBuild.options || {}).liftAddOns || [];
+    // (half the lift up for the cart, half down for the chassis, so the canopy stays in the frame)
+    return `<div class="build-panel-photo build-panel-lifted" style="--lift:${(lift.lift / 24).toFixed(3)}%">
+        <img src="${attrText(photo)}" alt="${alt}, lifted" onload="placeBuildPanel()" style="-webkit-mask-image:url('${lift.cut}'); mask-image:url('${lift.cut}')">
+        <img class="build-panel-chassis" src="${lift.chassis}" alt="">${liftRimLayer(lift) ? `<img class="build-panel-chassis build-panel-rims" src="${liftRimLayer(lift)}" alt="">` : buildPanelWheels(product)}
+        ${addOns.includes('GC Brush Guard') ? `<img class="build-panel-add-on" src="${lift.guard}" alt="">` : ''}
+        ${addOns.includes('Nerf Bar') ? `<img class="build-panel-add-on" src="${lift.step}" alt="">` : ''}
+    </div>`;
+}
+
+// A wheel's height in inches, from its tire's name (205/40-R12, 23x10.5-12, Kraken 23X10-12)
+function tireInches(tire, size) {
+    const metric = String(tire).match(/(\d{3})\/(\d{2})-?R?(\d{2})/);
+    if (metric) return +metric[3] + 2 * metric[1] * metric[2] / 100 / 25.4;
+    const flot = String(tire).match(/(\d{2}(?:\.\d)?)\s*x/i);
+    if (flot) return +flot[1];
+    return /kra?ken/i.test(tire) ? 23 : size + 6;
+}
+// The chosen rim's photo, the rim's outer lip in it [cx, cy, rx, ry], the photo's size, and how much of the tire's height
+// the rim fills. The product photos show the wheel's face to the right; the cart's near wheels face left, so it is mirrored
+function rimFace(name) {
+    if (/^8/.test(name)) return { key: 'steel', src: 'image/Options/wheel-8-steel.jpg', at: [277, 307, 54, 56], w: 500, h: 448, fill: 0.58 };
+    if (/^10"/.test(name)) return { key: 'gunmetal', src: 'image/Options/wheel-10-5spoke-gunmetal.jpg', at: [403, 363, 148, 208], w: 653, h: 722, fill: 0.61 };
+    // (the Golf build's lifted wheels are named without a size: 14" rims)
+    const loose = String(name).match(/^(.+?) with (.+)$/);
+    const p = parseWheel(name) || (loose && { size: 14, rim: loose[1], tire: loose[2] });
+    if (!p) return null;
+    const rim = /^Nokken(?! (Gloss|Carbon))/.test(p.rim) ? 'nokken-chrome' : (WHEEL_RIM_KEYS.find(([re]) => re.test(p.rim)) || [])[1];
+    if (!rim) return null;
+    const fill = Math.min(0.82, (p.size + 0.7) / tireInches(p.tire, p.size));
+    if (rim === 'nokken-chrome') return { key: rim, src: 'image/Options/wheel-14-nokken-chrome.jpg', at: [160, 162, 110, 110], w: 586, h: 335, fill };
+    const src = `image/Options/wheel-${p.size}-${rim}-${p.size === 12 ? '215' : '225'}.jpg`;
+    // Each size's photos are shot alike; the 14" Gridlock and Triton ones are framed differently
+    const shot = p.size === 12 ? { at: [407, 365, 155, 249], w: 626, h: 725 }
+        : /gridlock/.test(rim) ? { at: [413, 368, 190, 262], w: 677, h: 725 }
+        : rim === 'triton' ? { at: [554, 478, 216, 338], w: 835, h: 965 }
+        : { at: [410, 370, 159, 260], w: 626, h: 724 };
+    return { key: `${p.size}-${rim}`, src, ...shot, fill };
+}
+let buildPanelWheelsDrawn = 0;
+function buildPanelWheels(product) {
+    const o = detailBuild.options || {};
+    const cfg = o.wheels && COLOR_PREVIEW[detailPreviewKey(product)];
+    // (lifted, on the chassis layer's wheels: it is also what tells the wheel from the backdrop)
+    const lift = cfg && buildPanelLift(product);
+    const spot = cfg && (lift ? liftWheelSpot(lift) : WHEEL_SPOTS[cfg.base.split('/').pop().split('.')[0]]);
+    const face = spot && rimFace(o.wheels);
+    if (!face || face.key === spot.stock || (lift && liftRimLayer(lift))) return '';
+    const [fx, fy, frx, fry] = face.at;
+    const k = face.fill / spot.fill;
+    const id = `build-panel-w${++buildPanelWheelsDrawn}`; // ids of its own, each time it is drawn
+    // All of it stays on the photo's wheel: inside the old rim, or on a pixel of the photo that isn't the white backdrop
+    // (a rear wheel is seen nearly edge-on, and a few pixels off there showed rim on the backdrop). The tire-coloured patch
+    // reaches past the old rim's lip, with a soft edge, for a new rim smaller than it
+    return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">
+        <filter id="${id}-dark" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-.333 -.333 -.333 0 1 -.333 -.333 -.333 0 1 -.333 -.333 -.333 0 1 0 0 0 1 0"/>
+            <feComponentTransfer><feFuncR type="discrete" tableValues="0 1 1 1 1 1 1 1"/><feFuncG type="discrete" tableValues="0 1 1 1 1 1 1 1"/><feFuncB type="discrete" tableValues="0 1 1 1 1 1 1 1"/></feComponentTransfer></filter>
+        <filter id="${id}-soft"><feGaussianBlur stdDeviation="3"/></filter>
+        <mask id="${id}-wheel" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="1200">
+            <image href="${lift ? lift.chassis : cfg.base}" width="1600" height="1200" filter="url(#${id}-dark)"/>
+            ${spot.wheels.map(([cx, cy, rx, ry]) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#fff"/>`).join('')}
+        </mask>
+        <clipPath id="${id}-rim"><ellipse cx="${fx}" cy="${fy}" rx="${frx}" ry="${fry}"/></clipPath>
+        <g mask="url(#${id}-wheel)">${spot.wheels.map(([cx, cy, rx, ry]) => `
+            <ellipse cx="${cx}" cy="${cy}" rx="${rx * 1.12}" ry="${ry * 1.1}" fill="${spot.tire}" filter="url(#${id}-soft)"/>
+            <image href="${face.src}" width="${face.w}" height="${face.h}" clip-path="url(#${id}-rim)"
+                transform="translate(${cx} ${cy}) scale(${(-rx * k / frx).toFixed(4)} ${(ry * k / fry).toFixed(4)}) translate(${-fx} ${-fy})"/>`).join('')}
+        </g>
+    </svg>`;
+}
+
 function renderWheelPicker(g, o) {
     const cur = parseWheel(o.wheels);
     const card = (n, label, photoText) => optionCard({ key: `wheels:${g.options.indexOf(n)}`, label, photo: wheelPhoto(photoText || n), active: o.wheels === n,
@@ -8147,7 +8491,8 @@ function updateDetailBuildText(product) {
     const buildSet = getProductBuildSet(product);
     const levels = buildSet ? buildSet.builds : [];
     const i = levels.findIndex(b => b.id === detailBuild.level);
-    if (i < 0) return;
+    // (a pre-owned builder keeps its own name: it is every build)
+    if (i < 0 || product.allBuilds) return;
     const level = levels[i];
     const base = i === 0;
     const name = base ? product.name : buildViewNameHtml(product, level);
@@ -8324,8 +8669,8 @@ function renderProductDetailsPage() {
     const safeName = product.slug; // quote buttons pass the slug (names repeat across pillars)
     const buildSet = getProductBuildSet(product);
     const tempo = isTempoVersion(product);
-    // A Tempo starts on its first build
-    const levelIdx = 0;
+    // A Tempo starts on its first build; a pre-owned builder stays on its base model's top build (for the photos)
+    const levelIdx = product.allBuilds ? 2 : 0;
     const bodyColors = getProductBodyColors(product, tempo ? levelIdx : undefined);
     // Start on a color we have a photo for
     const bundleBody = tempo ? catalogDefault(product, levelIdx, 'body') : null;
@@ -8338,7 +8683,9 @@ function renderProductDetailsPage() {
     detailBuild = {
         body: startColor ? startColor.name : null, seat: null, canopy: null,
         level: buildSet ? buildSet.builds[levelIdx].id : null,
-        options: tempo ? defaultTempoOptions(product, levelIdx) : {}
+        options: tempo ? defaultTempoOptions(product, levelIdx) : {},
+        // (a pre-owned builder has no build to confirm)
+        confirmed: !!product.allBuilds
     };
     if (tempo) fixTempoSubChoices(product, levelIdx, detailBuild.options);
     if (tempo) applyBuildLook(product);
@@ -8370,7 +8717,7 @@ function renderProductDetailsPage() {
 
     // Section bar from the website review: Overview, Build Yours, Specifications (Gallery to follow).
     // `covers` lists the sections that keep a tab marked while they're on screen.
-    const buildStart = buildSet ? 'build' : isVehicle ? 'colors' : null;
+    const buildStart = product.allBuilds ? 'options' : buildSet ? 'build' : isVehicle ? 'colors' : null;
     const tabs = [
         { id: 'overview', label: 'Overview' },
         ...(buildStart ? [{ id: buildStart, label: 'Build Yours', covers: ['build', 'colors', 'options'] }] : []),
@@ -8393,9 +8740,10 @@ function renderProductDetailsPage() {
              screen readers and search -->
         ${isTempoVersion(product) ? `
         <section id="overview" class="detail-section scroll-mt-32 pt-6 lg:pt-10">
-            <div class="sr-only">
-                <h1 id="detail-title">${product.name}</h1>
-                <p id="detail-tagline">${product.tagline}</p>
+            <!-- (a pre-owned builder has no build step to show its name: shown here) -->
+            <div class="${product.allBuilds ? 'max-w-site mx-auto px-5 sm:px-8 lg:px-12 space-y-2' : 'sr-only'}">
+                <h1 id="detail-title" class="${product.allBuilds ? 'type-xl text-ink' : ''}">${product.name}</h1>
+                <p id="detail-tagline" class="${product.allBuilds ? 'measure text-ink-2' : ''}">${product.allBuilds ? `${product.description} Every option from every Golfer and Lifestyle build is open to it.` : product.tagline}</p>
             </div>
         </section>` : `
         <!-- Hero: the model name set large beside a big studio shot -->
@@ -8436,7 +8784,7 @@ function renderProductDetailsPage() {
         </section>
 
         `}
-        <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
+        <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12" data-pre-options${detailOptionsOpen === product.slug ? ' hidden' : ''}>
             ${stats.length ? `
                 <dl class="stat-strip" style="--stat-cols:${stats.length}">
                     ${stats.map(s => `
@@ -8460,11 +8808,12 @@ function renderProductDetailsPage() {
             </div>`}
         </div>
 
-        ${buildSet ? `<div class="border-t border-line">${renderBuildSection(product, buildSet)}</div>` : ''}
+        ${buildSet && !product.allBuilds ? `<div class="border-t border-line" data-pre-options${detailOptionsOpen === product.slug ? ' hidden' : ''}>${renderBuildSection(product, buildSet)}</div>` : ''}
 
         ${isVehicle ? `
         <!-- Colors: the preview stays pinned on desktop while the pickers scroll past it -->
-        <section id="colors" class="detail-section colors-fit rise scroll-mt-32 home-section border-t border-line">
+        <!-- (2026-12-03, the user's choice) a pre-owned builder has no colour step for now: the section stays, hidden, for its photo -->
+        <section id="colors" class="detail-section colors-fit rise scroll-mt-32 home-section border-t border-line" ${product.allBuilds ? 'hidden' : `data-pre-options${detailOptionsOpen === product.slug ? ' hidden' : ''}`}>
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 ${isTempoVersion(product) ? '<p class="detail-step">Choose your color</p>' : ''}
                 <!-- Under the Choose your color pill, for screen readers only (2026-12-02, the user's choice) -->
@@ -8507,14 +8856,16 @@ function renderProductDetailsPage() {
 
         ${tempo ? `
         <!-- Equipment and upgrades: what the chosen build includes and what can be added (the "Versions" document) -->
-        <section id="options" class="detail-section options-fit rise scroll-mt-32 home-section border-t border-line"${detailOptionsOpen === product.slug ? '' : ' hidden'}>
+        <section id="options" class="detail-section options-fit rise scroll-mt-32 home-section border-t border-line"${product.allBuilds ? '' : ` data-step${detailOptionsOpen === product.slug ? '' : ' hidden'}`}>
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid lg:grid-cols-12 gap-x-10 gap-y-4 items-start">
                 <!-- Your build: at the top, across the page (2026-12-02, the user's choice; it was a column beside the choices) -->
                 <!-- (2026-12-02, the user's choice) the panel full width and kept in view under the menu while the choices scroll;
                      the choices in the page's usual column -->
                 <div class="lg:col-span-12 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                    <!-- (2026-12-03, the user's choice) the earlier steps are put away while this one is open; Back brings them back -->
+                    ${product.allBuilds ? '' : `<button type="button" onclick="closeDetailOptions()" class="options-back" aria-label="Back to colors"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</button>`}
                     <h2 class="colors-fit-title text-ink !mb-0">Equipment and upgrades.</h2>
-                    <p class="text-sm text-ink-2">What your build includes, and what you can add to it. The choices change with the build level.</p>
+                    <p class="text-sm text-ink-2">What your build includes, and what you can add to it.${product.allBuilds ? ' The choices of every Golfer and Lifestyle build are here.' : ' The choices change with the build level.'}</p>
                 </div>
                 <!-- (2026-12-02, the user's choice) Your build back as a column beside the choices, kept in view while they scroll;
                      a panel taller than the screen scrolls with the page until its buttons show (placeBuildPanel) -->
@@ -8600,7 +8951,6 @@ function renderSegmentModelCard(segmentId, subId, modelKey) {
     const model = VEHICLE_MODELS[modelKey];
     const product = model.slug ? PRODUCTS_DATA.find(p => p.slug === model.slug) : null;
     const quoteRef = (product ? product.slug : model.name).replace(/'/g, "\\'");
-    const isReman = segmentId === 'remanufactured';
 
     return `
         <div id="${modelAnchorId(segmentId, subId, modelKey)}" class="flex flex-col scroll-mt-40">
@@ -8615,9 +8965,8 @@ function renderSegmentModelCard(segmentId, subId, modelKey) {
                 ${model.label ? `<p class="text-sm text-mute -mt-1">${model.name}</p>` : ''}
                 ${product ? `<p class="text-[0.9375rem]">${product.tagline}</p>` : ''}
                 ${product && getProductBuildSet(product) ? `<p class="text-sm text-mute">${getProductBuildSet(product).builds.map(buildLabelHtml).join(' · ')}</p>` : ''}
-                ${isReman ? '<p class="text-sm text-mute">Ask for current units, rebuild scope and warranty.</p>' : ''}
                 <div class="mt-auto pt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-                    <button type="button" onclick="openQuoteModal('${quoteRef}')" class="link text-sm">${isReman ? 'Check availability' : 'Get a quote'}</button>
+                    <button type="button" onclick="openQuoteModal('${quoteRef}')" class="link text-sm">Get a quote</button>
                 </div>
             </div>
         </div>
@@ -8712,8 +9061,149 @@ function showSegmentSub(id, scroll = true) {
     if (scroll && top && top.getBoundingClientRect().top < 0) top.closest('section').scrollIntoView({ behavior: 'instant', block: 'start' });
 }
 
+// The Certified Pre-owned page (2026-12-03, the user's mockup): the intro, then a 2x2 grid of layouts whose
+// button opens that layout's builder (PRE_OWNED_BASES)
+function renderCpoPage(segment) {
+    const sub = segment.subcategories[0];
+    return `
+        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 pt-10 lg:pt-14 space-y-4">
+            <h1 class="type-xl text-ink">Pre-Owned &amp; Rebuilt Carts</h1>
+            <p class="measure">Professionally rebuilt golf, lifestyle, and utility carts tailored to your needs. Every quote includes the full seating layout, rebuild scope, battery type and condition, included accessories, warranty coverage, and upgrade options.</p>
+            <h2 class="type-lg text-ink pt-8">Choose Your Build</h2>
+            <p class="measure">Inventory updates regularly as new units are rebuilt. Contact us for current availability, actual photos, and full rebuild specs.</p>
+        </section>
+        <!-- Named cpo-builds, not by its group (2026-12-03): the page builder's order and edits saved for the old layout's group don't apply -->
+        <section id="cpo-builds"><div id="${segment.id}-${sub.id}" class="cpo-grid scroll-mt-20">
+            ${sub.groups[0].items.map(key => {
+                const m = VEHICLE_MODELS[key];
+                return `
+                <div id="${modelAnchorId(segment.id, sub.id, key)}" class="cpo-card scroll-mt-40">
+                    <img src="${m.image}" alt="${attrText(m.label)} rebuilt cart" loading="lazy" decoding="async">
+                    <h3 class="type-md text-ink">${m.label}</h3>
+                    <p>${m.blurb}</p>
+                    <a href="${routeHref('product-details', m.slug)}" data-route="product-details" data-slug="${m.slug}" class="btn btn-primary">Build this cart</a>
+                </div>`;
+            }).join('')}
+        </div></section>`;
+}
+
+// The Resorts & Hospitality page (2026-12-03, the user's mockup): the hero, the resorts we've delivered to, then the carts
+// by type. Picking a type shows its panel (showSegmentSub, as the side menu did, so the menus' links to a card still open
+// its panel); the Shuttle and Utility panels hold the page's Guest Transportation, Utility and Fit-to-Task groups
+const RESORT_DELIVERIES = [
+    { name: 'Anvaya Cove Beach & Nature Club', image: 'image/Stories/resort-anvaya-cove.jpg', alt: 'A white six-seat Club Car shuttle parked at Anvaya Cove at dusk.',
+        text: 'We elevated guest mobility at Anvaya Cove Beach & Nature Club with Villager 8 shuttles, delivering smooth, high-capacity group transfers across the coastal property.' },
+    { name: 'Mount Camisong', image: 'image/Stories/resort-mount-camisong.jpg', alt: 'A row of dark green Club Car carts parked under the pines at Mount Camisong.',
+        text: 'Golfcarts PH equipped Mt. Camisong with a versatile, low-emission fleet: Villager 6 and Villager 8 shuttles for group transfers, agile Tempo 4+2 and 2+2 Alpha carts for guests and luggage, and the Transporter 4 for daily resort logistics.' },
+    { name: 'Crimson Resort and Spa Mactan', image: 'image/Stories/resort-crimson-mactan.jpg', alt: 'A guest beside a white Club Car cart with luggage on a garden path at Crimson Resort and Spa Mactan.',
+        text: 'We elevated guest mobility at Crimson Resort and Spa Mactan with a tailored fleet of Villager 6 shuttles for seamless group transfers and agile Tempo 2+2 carts for versatile guest and luggage transport across the resort.' }
+];
+const RESORT_TYPES = [
+    { id: 'standard', label: 'Standard Passenger', image: VEHICLE_MODELS['l-tempo-4'].image, seats: '2 or 4 seats (2+2 or 4 forward)', use: 'VIP couples, small families, or staff patrols.',
+        text: ['Available as 2-seaters (single bench) or 4-seaters. Four-seaters come in either a 4-forward layout (two rows of forward-facing seats for elderly or VIP guests) or a 2+2 layout (two forward seats plus a rear-facing bench that folds flat into a light cargo deck).'],
+        cards: ['l-tempo-2', 'l-tempo-2-2', 'l-tempo-4'] },
+    { id: 'shuttle', label: 'Shuttle / Limo Cart', image: 'image/Products/Minibus 14 GC.png', seats: '6, 8, or 14 seats', use: 'Moving groups between reception, villas, pools, and beaches.',
+        text: ['Ranges from 6- and 8-seater villagers and up to 14 to 23 seater open-air buses.', '<strong class="text-ink">Best resort uses:</strong> Scheduled loop routes connecting reception lobbies, distant villa clusters, beaches, waterparks, piers, and banquet halls.'],
+        subs: ['guest-transportation'] },
+    { id: 'utility', label: 'Utility / Maintenance', image: VEHICLE_MODELS['ca500'].image, seats: '2 seats + flatbed or dump bed', use: 'Housekeeping, landscaping, pool maintenance, and F&B restocking.',
+        text: ['Heavy-duty work vehicles engineered to handle luggage transfers, housekeeping logistics, and grounds maintenance quietly without disrupting guests.', '<strong class="text-ink">Best resort uses:</strong> Essential for daily operations, handling bulk luggage transfers during check-in and check-out, housekeeping supply runs, food and beverage delivery, and landscaping or engineering maintenance.'],
+        subs: ['utility-operations', 'fit-to-task'] }
+];
+
+function renderResortPage(segment) {
+    const tile = HOME_USE_TILES.find(t => t.route === 'segment' && t.slug === segment.id);
+    // A menu link to a card opens its type (openSegment); otherwise the page starts on Standard Passenger
+    if (!RESORT_TYPES.some(t => t.id === segmentSub)) segmentSub = RESORT_TYPES[0].id;
+    // The mockup's colours (black title bar, olive bands, cream cards and panel, orange labels) in site.css .resort-page;
+    // the site's own fonts and buttons
+    const seatIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h4a1 1 0 0 1 1 1V8h1.5a1 1 0 0 1 1 1v1.5H11V13H9.5v-2.5h-4V13H4V9a1 1 0 0 1 1-1V3.5a1 1 0 0 1 0-1z" fill="currentColor"/></svg>';
+    const personIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="2.75" fill="currentColor"/><path d="M2.75 14c0-3 2.35-5 5.25-5s5.25 2 5.25 5z" fill="currentColor"/></svg>';
+    return `
+        <div class="resort-page">
+        <section class="seg-hero resort-hero max-w-site mx-auto px-5 sm:px-8 lg:px-12">
+            <div class="seg-hero-text space-y-5">
+                <p class="text-sm text-mute">${segment.label}</p>
+                <h1 class="type-xl text-ink">${segment.tagline}</h1>
+                <p class="measure">${segment.description}</p>
+                <a href="${routeHref('segment', segment.id)}#resort-types" onclick="event.preventDefault(); document.getElementById('resort-types').scrollIntoView({ behavior: scrollBehavior() })" class="btn btn-primary">Explore</a>
+            </div>
+            <div class="resort-hero-media">
+                <img class="seg-hero-img" src="${tile.image}" alt="${attrText(tile.alt)}" fetchpriority="high">
+                <button type="button" onclick="openQuoteModal()" class="btn btn-outline">Get a quote</button>
+            </div>
+        </section>
+
+        <section aria-labelledby="resort-deliveries-title">
+            <div class="resort-bar"><div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12"><h2 id="resort-deliveries-title" class="type-lg">Our resort deliveries.</h2></div></div>
+            <ul class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 py-14 lg:py-16 grid md:grid-cols-3 gap-x-10 gap-y-14">
+                ${RESORT_DELIVERIES.map(d => `
+                    <li class="flex flex-col">
+                        <div class="overflow-hidden aspect-[339/291]"><img src="${d.image}" alt="${attrText(d.alt)}" loading="lazy" decoding="async" class="w-full h-full object-cover"></div>
+                        <h3 class="type-md text-ink mt-5 text-center">${d.name}</h3>
+                        <p class="mt-3">${d.text}</p>
+                        <div class="mt-auto pt-6 text-center"><a href="${routeHref('solutions')}#fleet-proposal" onclick="event.preventDefault(); goToFleetProposal()" class="btn btn-primary btn-sm">Request a proposal</a></div>
+                    </li>
+                `).join('')}
+            </ul>
+        </section>
+
+        <div class="resort-band" aria-hidden="true"></div>
+        <section id="resort-types" class="scroll-mt-20 py-10 lg:py-12" aria-labelledby="resort-types-title">
+            <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
+                <h2 id="resort-types-title" class="type-lg text-ink">Select types of golf carts for resorts.</h2>
+                <p class="mt-2">By purpose and seating.</p>
+                <div class="resort-types mt-8">
+                    ${RESORT_TYPES.map(t => `
+                        <button type="button" class="resort-type" data-seg-sub="${t.id}" aria-current="${t.id === segmentSub}" aria-controls="resort-type-${t.id}" onclick="showSegmentSub(this.dataset.segSub, false)">
+                            <img src="${t.image}" alt="" loading="lazy" decoding="async">
+                            <span class="resort-type-text">
+                                <span class="resort-pill">${t.label}</span>
+                                <span class="resort-fact">${seatIcon}<span>${t.seats}</span></span>
+                                <span class="resort-fact">${personIcon}<span>${t.use}</span></span>
+                            </span>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        </section>
+        <div class="resort-band" aria-hidden="true"></div>
+
+        <section id="${segment.id}-models" class="scroll-mt-20">
+            ${RESORT_TYPES.map(t => `
+                <div id="resort-type-${t.id}" data-seg-panel="${t.id}"${t.id === segmentSub ? '' : ' hidden'}>
+                    <div class="resort-panel">
+                        <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 py-14 lg:py-20">
+                            <h2 class="type-lg text-ink">${t.label}</h2>
+                            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center mt-10">
+                                <div class="lg:col-span-5 flex items-center justify-center"><img src="${t.image}" alt="${attrText(t.label)}" loading="lazy" decoding="async" class="max-h-72 w-auto object-contain mix-blend-multiply"></div>
+                                <div class="lg:col-span-7 space-y-5">${t.text.map(p => `<p class="measure text-lg text-ink">${p}</p>`).join('')}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 py-14 lg:py-16">
+                        ${t.cards ? `
+                            <h3 class="type-lg text-ink mb-10">Choose your transport solution.</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-12">${t.cards.map(key => {
+                                const m = VEHICLE_MODELS[key];
+                                return `
+                                <div id="${modelAnchorId(segment.id, t.id, key)}" class="flex flex-col items-center text-center scroll-mt-40">
+                                    <a href="${routeHref('product-details', m.slug)}" data-route="product-details" data-slug="${m.slug}" class="media-zoom block w-full aspect-[4/3] flex items-center justify-center p-4"><img src="${m.image}" alt="${attrText(m.name)}" loading="lazy" decoding="async" class="max-h-full w-auto object-contain mix-blend-multiply"></a>
+                                    <h4 class="type-md text-ink mt-4">${m.label}</h4>
+                                    <button type="button" onclick="openQuoteModal('${m.slug}')" class="btn btn-primary btn-sm mt-4">Request a quote</button>
+                                </div>`;
+                            }).join('')}</div>
+                        ` : t.subs.map((id, i) => `<div id="${segment.id}-${id}" class="${i ? 'mt-20' : ''} scroll-mt-20">${renderSegmentSubBody(segment, segment.subcategories.find(s => s.id === id))}</div>`).join('')}
+                        <p class="mt-14 text-sm text-ink-2 italic">*We can add your resort's logo, custom paint colors, or rear flip-seats that convert into luggage decks.</p>
+                    </div>
+                </div>
+            `).join('')}
+        </section>
+        </div>`;
+}
+
 function renderSegmentPage() {
     const segment = NAV_SEGMENTS.find(s => s.id === currentSlug) || NAV_SEGMENTS[0];
+    if (segment.id === 'resort') return renderResortPage(segment);
     const buildSet = segment.version ? tempoBuildSet(segment.version) : null;
     // The page's photo is its homepage tile's (2026-11-19, the user's choice), else its own (HOME_USES)
     const tile = HOME_USE_TILES.find(t => t.route === 'segment' && t.slug === segment.id);
@@ -8722,6 +9212,8 @@ function renderSegmentPage() {
         ...(segment.subcategories.length > 1 ? segment.subcategories.map(sub => ({ label: sub.label, anchor: sub.id })) : []),
         ...(segment.links || []).map(l => ({ label: l.label, anchor: l.anchor }))
     ];
+
+    if (segment.id === 'remanufactured') return renderCpoPage(segment);
 
     if (segment.sideMenu) return `
         <!-- The photo is portrait, so it stands beside the text, whole, on wide screens (2026-12-02: it was cut) -->
@@ -8807,14 +9299,35 @@ function renderSolutionsPage() {
 
     return `
         <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 pt-6 lg:pt-8">
-            <p class="text-sm text-mute">Fleet solutions</p>
-            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mt-4">
-                <h1 class="type-xl text-ink lg:col-span-7">Fleets for courses, resorts and sites.</h1>
-                <p class="measure lg:col-span-5">Tell us how your operation runs. We'll recommend the vehicles, the service plan and the replacement schedule.</p>
-            </div>
-            <div class="mt-12 aspect-[16/9] md:aspect-[21/9] overflow-hidden">
+            <div class="aspect-[16/9] md:aspect-[21/9] overflow-hidden">
                 <img src="${HOME_USE_TILES.find(t => t.route === 'solutions').image}" alt="${HOME_USE_TILES.find(t => t.route === 'solutions').alt}" width="5328" height="4000" fetchpriority="high" class="w-full h-full object-cover">
             </div>
+            <p class="text-sm text-mute mt-10">Fleet solutions</p>
+            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mt-4">
+                <h1 class="type-xl text-ink lg:col-span-7">Fleets for golf courses, resorts and estates.</h1>
+                <p class="measure lg:col-span-5">Tell us how your operation runs. We'll recommend the vehicles, the service plan and the replacement schedule.</p>
+            </div>
+        </section>
+
+        <!-- Our fleet deliveries (2026-12-03, the user's mockup): each club's fleet, its story behind View details -->
+        <section class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12" aria-labelledby="fleet-deliveries-title">
+            <h2 id="fleet-deliveries-title" class="type-lg text-ink">Our fleet deliveries.</h2>
+            <p class="measure mt-3">Golf Carts PH delivers a customized fleet to each golf club, designed around the club's own branding.</p>
+            <ul class="grid sm:grid-cols-2 gap-x-8 gap-y-14 mt-10">
+                ${BLOGS_DATA.filter(p => p.category === 'Fleet Delivery').map(p => `
+                    <li class="flex flex-col">
+                        <a href="${routeHref('blog-details', p.slug)}" data-route="blog-details" data-slug="${attrText(p.slug)}" class="group" tabindex="-1" aria-hidden="true">
+                            ${blogMedia(p, 'aspect-[4/3]')}
+                        </a>
+                        <h3 class="type-md text-ink mt-5">${attrText(p.club || p.title)}</h3>
+                        <p class="mt-2 measure">${attrText(p.excerpt)}</p>
+                        <div class="mt-5 flex flex-wrap gap-3">
+                            <a href="${routeHref('blog-details', p.slug)}" data-route="blog-details" data-slug="${attrText(p.slug)}" class="btn btn-primary btn-sm" aria-label="View details: ${attrText(p.club || p.title)}">View details</a>
+                            <a href="${routeHref('solutions')}#fleet-proposal" onclick="event.preventDefault(); document.getElementById('fleet-proposal').scrollIntoView({ behavior: 'smooth' })" class="btn btn-outline btn-sm">Request a fleet proposal</a>
+                        </div>
+                    </li>
+                `).join('')}
+            </ul>
         </section>
 
         <section class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12">
@@ -10350,7 +10863,7 @@ function blogReadTime(post) {
 }
 
 function blogMeta(post, withDate = true) {
-    const date = withDate ? ` · <time datetime="${attrText(post.date)}">${formatBlogDate(post.date)}</time>` : '';
+    const date = withDate && post.date ? ` · <time datetime="${attrText(post.date)}">${formatBlogDate(post.date)}</time>` : '';
     return `${attrText(post.category)}${date} · ${blogReadTime(post)}`;
 }
 
@@ -10507,8 +11020,13 @@ function renderBlogDetailsPage() {
                 </div>
             ` : ''}
             <div class="measure mx-auto mt-16 border-t border-line pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <p class="type-md text-ink">Looking for the right cart?</p>
-                <button type="button" onclick="openQuoteModal()" class="btn btn-primary">Get a quote</button>
+                ${post.category === 'Fleet Delivery' ? `
+                    <p class="type-md text-ink">Planning a fleet for your property?</p>
+                    <a href="${routeHref('solutions')}#fleet-proposal" onclick="event.preventDefault(); goToFleetProposal()" class="btn btn-primary">Request a fleet proposal</a>
+                ` : `
+                    <p class="type-md text-ink">Looking for the right cart?</p>
+                    <button type="button" onclick="openQuoteModal()" class="btn btn-primary">Get a quote</button>
+                `}
             </div>
         </article>
 
