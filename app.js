@@ -8523,10 +8523,9 @@ function renderProductDetailsPage() {
                     <div id="detail-options">${renderTempoOptions(product)}</div>
                     <!-- The "More accessories" list was taken out (2026-11-26, the user's choice): the builder's
                          Accessories section is the one place to choose them -->
-                    <div class="mt-12 flex flex-wrap gap-3">
-                        <button type="button" onclick="requestQuoteInColor()" class="btn btn-primary">Get a quote for this build</button>
-                        <button type="button" onclick="addBuildToCart()" class="btn btn-outline" data-cart-add>${cartButtonLabel(product)}</button>
-                    </div>
+                    <!-- The Get a quote / Add to cart pair under the options was taken out (2026-12-03, the user's choice):
+                         the build panel beside them has the same two buttons -->
+
                 </div>
             </div>
         </section>
@@ -8605,11 +8604,12 @@ function renderSegmentModelCard(segmentId, subId, modelKey) {
 
     return `
         <div id="${modelAnchorId(segmentId, subId, modelKey)}" class="flex flex-col scroll-mt-40">
-            <div class="${product ? 'media-zoom edge-light' : ''} relative overflow-hidden bg-stone aspect-[4/3] flex items-center justify-center p-6">
+            <!-- One button per card (2026-12-03, the user's choice): the photo opens the detail page instead of a See details button -->
+            <${product ? `a href="${routeHref('product-details', product.slug)}" data-route="product-details" data-slug="${product.slug}"` : 'div'} class="${product ? 'media-zoom edge-light' : ''} relative overflow-hidden bg-stone aspect-[4/3] flex items-center justify-center p-6">
                 ${model.image
                     ? `<img src="${model.image}" alt="${model.name}" loading="lazy" decoding="async" class="max-h-full w-auto object-contain mix-blend-multiply">`
                     : '<span class="text-sm text-ink-2">Photo to follow</span>'}
-            </div>
+            </${product ? 'a' : 'div'}>
             <div class="pt-5 flex flex-col gap-2 flex-1">
                 <h3 class="type-md text-ink">${model.label || model.name}${model.badge ? ` <span class="font-sans text-sm text-green-text align-middle">${model.badge}</span>` : ''}</h3>
                 ${model.label ? `<p class="text-sm text-mute -mt-1">${model.name}</p>` : ''}
@@ -8617,7 +8617,6 @@ function renderSegmentModelCard(segmentId, subId, modelKey) {
                 ${product && getProductBuildSet(product) ? `<p class="text-sm text-mute">${getProductBuildSet(product).builds.map(buildLabelHtml).join(' · ')}</p>` : ''}
                 ${isReman ? '<p class="text-sm text-mute">Ask for current units, rebuild scope and warranty.</p>' : ''}
                 <div class="mt-auto pt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-                    ${product ? `<a href="${routeHref('product-details', product.slug)}" data-route="product-details" data-slug="${product.slug}" class="link text-sm">${getProductBuildSet(product) ? 'Build and price' : 'See details'}</a>` : ''}
                     <button type="button" onclick="openQuoteModal('${quoteRef}')" class="link text-sm">${isReman ? 'Check availability' : 'Get a quote'}</button>
                 </div>
             </div>

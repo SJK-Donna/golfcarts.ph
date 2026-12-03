@@ -288,7 +288,11 @@ const MASKS = {
             [[214, 240], [244, 228], [244, 320], [214, 316]],
             [[168, 310], [244, 304], [246, 340], [168, 344]]
         ] },
-        canopy: { refs: ['#7c6850', '#baa68b', '#a18d72', '#d0bfa3', '#8f7c62'], kL: 2.5, tol: 10, full: true, polys: [
+        // (2026-12-03, the user's check: the middle post's lit grey face is near the roof's shaded beige, and the roof
+        // took in ragged bits of it, which showed as a jagged post edge under a light canopy; the post is cut out)
+        canopy: { refs: ['#7c6850', '#baa68b', '#a18d72', '#d0bfa3', '#8f7c62'], kL: 2.5, tol: 10, full: true,
+            exclude: [[[678, 112], [694, 112], [712, 240], [701, 240]]],
+            polys: [
             [[245, 185], [400, 130], [650, 60], [700, 52], [900, 60], [1100, 98], [1162, 135], [1158, 158], [1000, 188], [800, 222], [670, 238], [600, 232], [400, 217], [245, 207]]
         ] }
     },
