@@ -633,6 +633,8 @@ const ADMIN_ORIGINALS = {
     banners: clone(HOME_BANNERS),
     blogs: clone(BLOGS_DATA),
     holiday: clone(HOLIDAY),
+    resortHero: clone(RESORT_HERO_PHOTOS),
+    modelCards: clone(MODEL_CARDS),
     promo: { settings: clone(HOME_PROMO_SETTINGS), carts: HOME_PROMO.map(c => ({ name: c.name, seats: c.seats, image: c.image, seat: c.seat, canopy: c.canopy })) }
 };
 // From the site_edits table: { 'product:<slug>': { value, updated_by }, 'accessory:<id>': { value: { image } }, event: { ... } }
@@ -649,6 +651,12 @@ function applyAdminEdits() {
     HOME_BANNERS.splice(0, HOME_BANNERS.length, ...clone(banners && banners.length ? banners : ADMIN_ORIGINALS.banners));
     Object.assign(HOLIDAY, clone(ADMIN_ORIGINALS.holiday), clone((siteEdits.holiday || {}).value || {}));
     applyHoliday();
+    // The Resorts page's hero photos (2026-12-04): none saved, the homepage tile's photo
+    const resortHero = ((siteEdits['resort-hero'] || {}).value || {}).photos;
+    RESORT_HERO_PHOTOS.splice(0, RESORT_HERO_PHOTOS.length, ...clone(resortHero && resortHero.length ? resortHero : ADMIN_ORIGINALS.resortHero));
+    // The utility carts' cards (2026-12-04): each saved card over the shipped one
+    const modelCards = ((siteEdits['model-cards'] || {}).value || {}).cards || {};
+    MODEL_CARD_KEYS.forEach(k => { MODEL_CARDS[k] = { ...clone(ADMIN_ORIGINALS.modelCards[k]), ...clone(modelCards[k] || {}) }; });
     // The Red Series: its photos and effects, and each cart's editable fields, over the shipped ones
     const promo = (siteEdits.promo || {}).value || {};
     Object.assign(HOME_PROMO_SETTINGS, clone(ADMIN_ORIGINALS.promo.settings), clone(promo.settings || {}));
@@ -3680,6 +3688,8 @@ function renderAdminContent() {
         ${HOLIDAY_HIDDEN ? '' : renderHolidayEditor()}
         ${renderBannerEditor()}
         ${renderPromoEditor()}
+        ${renderResortHeroEditor()}
+        ${renderModelCardsEditor()}
         <form data-no-prefill onsubmit="saveEventEdit(event)" class="admin-card grid gap-5 max-w-3xl" novalidate>
             <div>
                 <h2 class="type-md text-ink">Homepage event</h2>
@@ -3772,6 +3782,132 @@ async function chooseEventHeader(input) {
     }
     photoBusy = '';
     renderApp();
+}
+
+// --- The Resorts page's hero photos (2026-12-04, the user's choice): one stands beside the text; two or more take turns ---
+let resortHeroDraft = null; // the photos being edited; starts as what the site shows
+
+function resortHeroPhotos() {
+    if (!resortHeroDraft) resortHeroDraft = clone(RESORT_HERO_PHOTOS);
+    return resortHeroDraft;
+}
+
+function renderResortHeroEditor() {
+    const edit = siteEdits['resort-hero'], photos = resortHeroPhotos();
+    return `
+        <form data-no-prefill onsubmit="saveResortHero(event)" class="admin-card grid gap-5 max-w-3xl" novalidate>
+            <div>
+                <h2 class="type-md text-ink">Resorts page photos</h2>
+                <p class="text-sm text-mute mt-1">The photo beside the heading at the top of Resorts &amp; Hospitality. Add two or more and they take turns, every few seconds, with dots to choose one. Portrait photos fit best; each is cropped to the first one's shape. With none, the page shows the homepage's Resorts photo.${edit && edit.updated_by ? ` Last edited by ${escapeHtml(adminName(edit.updated_by))}.` : ''}</p>
+            </div>
+            <div class="admin-banner-bar">
+                <span class="text-sm font-semibold text-ink">Photos (${photos.length})</span>
+                <span class="admin-photo-actions">
+                    <label for="arh-photos" class="link text-xs">${photoBusy === 'resort-hero' ? 'Uploading…' : 'Add photos'}</label>
+                    <input id="arh-photos" type="file" multiple accept="image/jpeg,image/png,image/webp" class="sr-only" onchange="addResortHeroPhotos(this)">
+                </span>
+            </div>
+            ${photos.map((p, i) => `<div class="admin-story-photo">
+                <div class="admin-story-img"><img src="${escapeHtml(p.image)}" alt="" loading="lazy"></div>
+                <div class="grid gap-2 min-w-0">
+                    <div class="field"><label for="arh-p-${i}">What photo ${i + 1} shows</label><input id="arh-p-${i}" type="text" value="${escapeHtml(p.alt || '')}" oninput="resortHeroPhotos()[${i}].alt = this.value"></div>
+                    <span class="admin-photo-actions">
+                        <button type="button" onclick="moveResortHeroPhoto(${i}, -1)" class="link text-xs"${i === 0 ? ' disabled' : ''}>Move up</button>
+                        <button type="button" onclick="moveResortHeroPhoto(${i}, 1)" class="link text-xs"${i === photos.length - 1 ? ' disabled' : ''}>Move down</button>
+                        <button type="button" onclick="removeResortHeroPhoto(${i})" class="link text-xs">Remove</button>
+                    </span>
+                </div>
+            </div>`).join('')}
+            <div class="flex flex-wrap gap-4 items-center">
+                <button type="submit" class="btn btn-primary min-h-[2.5rem] px-4 text-sm"${photoBusy ? ' disabled' : ''}>Save Resorts photos</button>
+                <a href="${routeHref('segment', 'resort')}" data-route="segment" data-slug="resort" class="link text-sm">See the Resorts page</a>
+                ${edit ? '<button type="button" onclick="resetResortHero()" class="link text-sm">Back to the homepage\x27s Resorts photo</button>' : ''}
+            </div>
+        </form>`;
+}
+
+// --- The utility carts' cards (2026-12-04, the user's choice): each card's title, bullets and button text ---
+let modelCardsDraft = null;
+function modelCardsFields() {
+    if (!modelCardsDraft) modelCardsDraft = clone(MODEL_CARDS);
+    return modelCardsDraft;
+}
+
+function renderModelCardsEditor() {
+    const edit = siteEdits['model-cards'], d = modelCardsFields();
+    return `
+        <form data-no-prefill onsubmit="saveModelCards(event)" class="admin-card grid gap-5 max-w-3xl" novalidate>
+            <div>
+                <h2 class="type-md text-ink">Utility cart cards</h2>
+                <p class="text-sm text-mute mt-1">The Carryall cards under Utility &amp; Operations (Resorts &amp; Hospitality and Fleet Solutions): the title, the bullets under it and the button. One bullet per line; words before the first colon show in bold. Leave the title or button empty for the usual one.${edit && edit.updated_by ? ` Last edited by ${escapeHtml(adminName(edit.updated_by))}.` : ''}</p>
+            </div>
+            ${MODEL_CARD_KEYS.map(k => { const c = d[k] || {}, name = (VEHICLE_MODELS[k] || {}).name || k; return `
+                <fieldset class="grid gap-3 border border-line p-4">
+                    <legend class="text-sm font-semibold text-ink px-1">${escapeHtml(name)}</legend>
+                    <div class="field"><label for="amc-t-${k}">Title</label><input id="amc-t-${k}" type="text" value="${escapeHtml(c.title || '')}" placeholder="${escapeHtml(name)}" oninput="modelCardsFields()['${k}'].title = this.value"></div>
+                    <div class="field"><label for="amc-b-${k}">Bullets (one per line)</label><textarea id="amc-b-${k}" rows="6" oninput="modelCardsFields()['${k}'].bullets = this.value.split('\\n')">${escapeHtml((c.bullets || []).join('\n'))}</textarea></div>
+                    <div class="field"><label for="amc-c-${k}">Button text</label><input id="amc-c-${k}" type="text" value="${escapeHtml(c.button || '')}" placeholder="Get a quote" oninput="modelCardsFields()['${k}'].button = this.value"></div>
+                </fieldset>`; }).join('')}
+            <div class="flex flex-wrap gap-4 items-center">
+                <button type="submit" class="btn btn-primary min-h-[2.5rem] px-4 text-sm">Save cards</button>
+                ${edit ? '<button type="button" onclick="resetModelCards()" class="link text-sm">Back to the original cards</button>' : ''}
+            </div>
+        </form>`;
+}
+
+async function saveModelCards(e) {
+    e.preventDefault();
+    const d = modelCardsFields();
+    const cards = Object.fromEntries(MODEL_CARD_KEYS.map(k => [k, { title: String(d[k].title || '').trim(), button: String(d[k].button || '').trim(),
+        bullets: (d[k].bullets || []).map(b => String(b).trim()).filter(Boolean) }]));
+    if (await saveSiteEdit('model-cards', { cards }, 'Cards saved. They are on the site now.')) modelCardsDraft = null;
+}
+
+function resetModelCards() {
+    saveSiteEdit('model-cards', null, 'Back to the original cards.').then(ok => { if (ok) modelCardsDraft = null; });
+}
+
+async function addResortHeroPhotos(input) {
+    const files = [...(input.files || [])];
+    if (!files.length) return;
+    const draft = resortHeroPhotos();
+    photoBusy = 'resort-hero';
+    renderApp();
+    let failed = 0;
+    for (const file of files) {
+        try {
+            draft.push({ image: await uploadSitePhoto(file, 'resort'), alt: '' });
+        } catch (err) {
+            failed++;
+            console.warn('Photo not uploaded:', err);
+        }
+        renderApp();
+    }
+    photoBusy = '';
+    showToast(failed ? `${failed} of ${files.length} photos didn't upload. Please try those again.` : 'Photos uploaded. Save to put them on the Resorts page.');
+    renderApp();
+}
+
+function moveResortHeroPhoto(i, by) {
+    const list = resortHeroPhotos();
+    list.splice(i + by, 0, list.splice(i, 1)[0]);
+    renderApp();
+}
+
+function removeResortHeroPhoto(i) {
+    resortHeroPhotos().splice(i, 1);
+    renderApp();
+}
+
+async function saveResortHero(e) {
+    e.preventDefault();
+    const photos = resortHeroPhotos().map(p => ({ image: p.image, alt: String(p.alt || '').trim() }));
+    if (await saveSiteEdit('resort-hero', photos.length ? { photos } : null, photos.length ? 'Resorts photos saved. They are on the Resorts page now.' : 'Resorts photos cleared: the page shows the homepage\x27s Resorts photo.')) resortHeroDraft = null;
+}
+
+function resetResortHero() {
+    resortHeroDraft = [];
+    saveSiteEdit('resort-hero', null, 'Back to the homepage\x27s Resorts photo.').then(ok => { if (ok) resortHeroDraft = null; });
 }
 
 async function addEventPhotos(input) {
