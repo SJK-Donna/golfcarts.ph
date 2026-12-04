@@ -136,6 +136,11 @@ COLOR_PREVIEW['golfer-tempo-2-2:pro'] = { ...COLOR_PREVIEW['lifestyle-tempo-2-2:
 // striped seats, its plain-seat swatch the Golfer 2+2 cart, both from the same cameras as the Scratch 2+2 photos, so
 // it is previewed exactly as Scratch 2+2
 COLOR_PREVIEW['lifestyle-tempo-2-2:signature'] = { ...COLOR_PREVIEW['golfer-tempo-2-2:scratch'] };
+// The 2+2 photos shot on dark paint (Golfer black, Scratch and Signature green, Essential): White and Cashmere came out
+// flat, a cut-out without the hood's and side panel's shape (2026-12-04, the user's report). The body carries more of
+// the photo's broad light and fine detail over to a light colour (`formGain`, as the black seats; 1.5 went blotchy)
+['golfer-tempo-2-2:golf', 'golfer-tempo-2-2:scratch', 'lifestyle-tempo-2-2:signature', 'lifestyle-tempo-2-2:essential']
+    .forEach(key => { COLOR_PREVIEW[key].bodyFormGain = 1.1; });
 // The Golfer 2 photos are shot from different angles, so the Scratch photo has no plain seat to borrow. A one-color
 // seat shows instead on the Lifestyle 2 Essential photo (`plainSeatPhoto`): the same cart from the same side, with a
 // plain seat. `look` is that photo's own colors (Essential's in app.js), which are left as photographed.
@@ -880,6 +885,7 @@ async function loadMaskRegions(slug, cfg, base) {
         regions.body.lit = Uint8Array.from(regions.body.idx, i => (cfg.lit.some(p => inPoly(i % base.w, Math.floor(i / base.w), p)) ? 1 : 0));
     }
     if (cfg.seatFormGain && regions.seat) regions.seat.formGain = cfg.seatFormGain;
+    if (cfg.bodyFormGain && regions.body) regions.body.formGain = cfg.bodyFormGain;
     const seat = regions.seat;
     if (seat && cfg.seatTones) {
         // Each seat pixel's share of bolster, panel and stripe (the map's red, green and blue)
