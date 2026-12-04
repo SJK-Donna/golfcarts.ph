@@ -645,6 +645,9 @@
     .home-stage-copy { grid-column: 1; grid-row: 1; align-self: start; max-width: 26rem; display: flex; flex-direction: column; gap: 1.25rem; }
     .home-stage-eyebrow { font-size: 0.8125rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
     .home-stage-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(3.25rem, 7vw, 7rem); line-height: 0.9; letter-spacing: -0.02em; }
+    /* The build's name on one line, and smaller buttons under it (2026-12-04) */
+    .home-stage-copy .home-stage-title { white-space: nowrap; font-size: clamp(2.25rem, 4.2vw, 4.25rem); }
+    .home-stage-copy .btn { min-height: 2.5rem; padding: 0 1.125rem; font-size: 0.8125rem; }
     /* Hidden (2026-11-17; the build cards show each build's line). Kept in the page so the page-text edits of the
        description after it stay on the right text */
     .home-stage-copy .home-stage-tagline { display: none; }
@@ -755,6 +758,41 @@
     .home-stage-facts dd { margin-top: 0.25rem; font-family: var(--font-display); font-size: 1.625rem; }
 
     .home-stage :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+    /* The cart stands still (2026-12-04, the user's choice, HOME_STAGE_STILL) */
+    .home-stage.is-still .home-stage-bob { animation: none; }
+    /* Christmas (2026-12-04, the user's mockup, HOME_STAGE_XMAS): a Santa hat on the back of the canopy, placed per photo
+       (--hat-x / --hat-y): the picture's brim, its lower edge's middle at 57% / 52%, slopes 32 degrees, so it's turned
+       to the roof's slope. (After the photo, sized here, not as the photo) */
+    .home-stage-drive .stage-hat { position: absolute; z-index: 1; left: var(--hat-x); top: var(--hat-y); width: var(--hat-w); height: auto; max-width: none; translate: -57% -52%; transform-origin: 57% 52%; rotate: calc(var(--hat-r) + 32deg); pointer-events: none; }
+    /* Gifts by the wheels (in front of the cart, multiplied onto the backdrop with it) and holly in the corners, under
+       the text and buttons */
+    .stage-gifts { position: absolute; z-index: 1; bottom: 2%; max-width: none; pointer-events: none; }
+    .stage-gifts-left { left: 4%; width: 44%; }
+    .stage-gifts-right { right: 3%; width: 24%; }
+    .stage-corner { position: absolute; z-index: 1; pointer-events: none; max-width: none; }
+    .stage-corner-top-right { top: 0; right: 0; width: clamp(120px, 15vw, 260px); }
+    .stage-corner-bottom-left { bottom: 0; left: 0; width: clamp(36px, 3.2vw, 60px); }
+    .stage-corner-bottom-right { bottom: 0; right: 0; width: clamp(110px, 13vw, 230px); }
+    /* The snow: the site's Christmas flakes, inside the stage only, at 30% */
+    /* A frosty winter backdrop (2026-12-04, the user's screenshot): the build's tint washed pale, with white mist along
+       the top and the floor. Part of the backdrop (under the cart, which is multiplied onto it, and under the text), so
+       the cart and the text stay crisp */
+    .home-stage.is-frost::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background:
+            radial-gradient(ellipse 60% 35% at 50% 0%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 70%),
+            linear-gradient(to top, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 30%),
+            rgba(255, 255, 255, 0.45);
+    }
+    .home-stage-snow { position: absolute; inset: 0; z-index: 1; overflow: hidden; opacity: 0.3; pointer-events: none; }
+    .home-stage-snow .holiday-shape { color: #FFFFFF; filter: none; }
+    .home-stage-snow .holiday-dot { box-shadow: none; }
+    @media (prefers-reduced-motion: reduce) { .home-stage-snow { display: none; } }
 
     /* Below the desktop layout: cart first, then text, builds and figures */
     @media (max-width: 1023px) {
@@ -1995,6 +2033,12 @@
     .build-tiers .build-card .type-md { font-size: 1.5rem; }
     .build-tiers .build-card .home-list { font-size: 0.8125rem; line-height: 1.4; }
     .build-tiers .build-card .home-list li + li { margin-top: 0.25rem; }
+    /* (2026-12-04, the user's choice) the build cards' lines with a green check, not a dash; and the level checks */
+    .build-card-list > li { padding-left: 1.375rem; }
+    .build-card-list > li::before { top: 0.2em; width: 0.875rem; height: 0.875rem; background: var(--green);
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.25 3.25L13 5' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.25 3.25L13 5' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .build-card-rating { display: flex; gap: 0.125rem; margin-top: 0.375rem; color: var(--green); }
     .build-tiers .build-card > button > .text-sm { font-size: 0.75rem; }
     .build-tiers .build-card > label { padding: 0 1.25rem 0.75rem; font-size: 0.75rem; }
     .build-tiers .build-card-confirm { padding: 0 1.25rem 1rem; }
@@ -2319,6 +2363,11 @@
         aspect-ratio: 3.33 / 1;
         margin-top: 0;
     }
+    /* The Christmas carts' names over the stage photo (2026-12-04, HOME_PROMO_NAMES), under the banner until it opens */
+    .promo-names { position: absolute; inset: 0; pointer-events: none; }
+    .promo-names li { position: absolute; left: var(--left); bottom: var(--bottom); display: grid; justify-items: center; color: #FFFFFF; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); line-height: 1.2; }
+    .promo-name { font-family: var(--font-text); font-weight: 600; font-size: clamp(0.6875rem, 0.3rem + 1vw, 1.25rem); }
+    .promo-name-note { font-size: clamp(0.5625rem, 0.25rem + 0.6vw, 0.8125rem); }
     /* The Red Series banner over the carts (togglePromoCover in app.js): slides away left to reveal them */
     .promo-cover {
         position: absolute;
@@ -4202,14 +4251,14 @@
 /* Resorts & Hospitality page (2026-12-03, the user's mockup and its colours: white page, black title bar, olive bands,
    cream type cards and panel, orange labels; the site's fonts and buttons). Get a quote sits under the hero photo; the
    chosen type card is outlined in the olive */
-.resort-page { --resort-olive: #658D1B; --resort-cream: #F5F5DC; --resort-orange: #FAA941; }
+.resort-page { --resort-olive: #658D1B; --resort-cream: #F6F6F2; --resort-orange: #FAA941; } /* cream to the site's off-white (2026-12-04, the user's choice) */
 html:not([data-theme="dark"]) .resort-page { background: #FFFFFF; }
 .resort-hero-media { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
 @media (min-width: 1024px) {
     .resort-hero .seg-hero-img { height: calc(100svh - 4rem - 8rem); }
 }
 .resort-bar { background: #000000; color: #FFFFFF; padding: 1.25rem 0; }
-.resort-band { height: 1.75rem; background: var(--resort-olive); }
+.resort-band { height: 0.5rem; background: #C9CAC3; } /* thinner, gray (2026-12-04, the user's choice) */
 .resort-types { display: grid; gap: 1.25rem; }
 @media (min-width: 768px) { .resort-types { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .resort-type { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; text-align: left; color: var(--ink); background: var(--resort-cream); border: 2px solid transparent; border-radius: 1.25rem; transition: border-color 0.15s, transform 0.15s; }
@@ -4226,12 +4275,20 @@ html:not([data-theme="dark"]) .resort-page { background: #FFFFFF; }
 
 /* Certified Pre-owned page (2026-12-03, the user's mockup): the intro, then a 2x2 grid (the banner is a page-builder section).
    Text and buttons use the site's own type and btn classes */
-.cpo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 20rem)); justify-content: center; gap: 5rem 10rem; padding: 3.5rem 1.25rem 6rem; }
+/* (2026-12-04, the user's choice) cards the size of the Fleet page's delivery cards; the carts without their photo's backdrop */
+.cpo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem 2rem; padding: 3.5rem 0 6rem; }
 .cpo-card { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.cpo-card img { width: 100%; aspect-ratio: 680 / 624; object-fit: cover; }
+.cpo-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; } /* (transparent cut-outs: scripts/cut-precedent.mjs) */
 .cpo-card h3 { margin-top: 1rem; }
 .cpo-card p { margin: 0.5rem 0 1.25rem; }
 .cpo-card .btn { margin-top: auto; }
+@media (min-width: 1024px) { .fleet-title { white-space: nowrap; font-size: clamp(2.5rem, 4.3vw, 3.6rem); } }
+/* (the intro now sits under the heading; a move saved in the page editor for the old side-by-side layout no longer applies) */
+.fleet-title + p { translate: none !important; }
+/* Add-ons for your fleet (2026-12-04, the user's mockup): VISAGE in wide capitals, its points as a plain list */
+.fleet-addon-title { font-size: clamp(2rem, 3vw, 2.75rem); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1; }
+.fleet-addon-list { display: grid; gap: 0.5rem; padding-left: 1.1rem; list-style: disc; color: var(--ink-2); }
+.fleet-addon-list li::marker { color: var(--green); }
 @media (max-width: 767px) {
-    .cpo-grid { grid-template-columns: minmax(0, 22rem); gap: 4rem; }
+    .cpo-grid { grid-template-columns: minmax(0, 1fr); gap: 4rem; }
 }

@@ -1867,11 +1867,12 @@ const VEHICLE_MODELS = {
     'landscaping':   { name: 'Landscaping Cart',    image: null,                                        slug: null },
     'cafe-express':  { name: 'Café Express',        image: 'image/Products/Cafe Express.png',           slug: 'cafe-express' },
     'custom':        { name: 'Custom Build',        image: null,                                        slug: null },
-    // Certified Pre-owned (2026-12-03, the user's mockup): four layouts, each opening its builder (PRE_OWNED_BASES)
-    'r-tempo-2':     { name: 'Certified Pre-Owned 2-Seater', label: '2 seater', image: 'image/reman/card-2.jpg', slug: 'pre-owned-tempo-2', blurb: 'Compact, agile, and easy to maneuver. Ideal for solo rounds, couples, or quick trips around the estate or resort.' },
-    'r-tempo-2-2':   { name: 'Certified Pre-Owned 2+2', label: '2+2 seater', image: 'image/reman/card-2-2.jpg', slug: 'pre-owned-tempo-2-2', blurb: 'Two front seats plus a rear flip-down seat that converts into a flat cargo bed—perfect for carrying extra passengers or gear.' },
-    'r-tempo-4':     { name: 'Certified Pre-Owned 4-Seater', label: '4 seater', image: 'image/reman/card-4.jpg', slug: 'pre-owned-tempo-4', blurb: 'All-forward-facing seating for four with extra legroom and a smooth ride. Built for comfortable family cruising and neighborhood drives.' },
-    'r-tempo-4-2':   { name: 'Certified Pre-Owned 4+2', label: '4+2 seater', image: 'image/reman/card-4-2.jpg', slug: 'pre-owned-tempo-4-2', blurb: 'Maximum capacity with four forward-facing seats and a rear flip seat for two more—or fold it down for extra cargo space.' }
+    // Certified Pre-owned (2026-12-03, the user's mockup): four layouts, each opening its builder (PRE_OWNED_BASES);
+    // the photos are Club Car Precedent renders (2026-12-04)
+    'r-tempo-2':     { name: 'Certified Pre-Owned 2-Seater', label: '2 seater', image: 'image/reman/precedent-2.png', slug: 'pre-owned-tempo-2', blurb: 'Compact, agile, and easy to maneuver. Ideal for solo rounds, couples, or quick trips around the estate or resort.' },
+    'r-tempo-2-2':   { name: 'Certified Pre-Owned 2+2', label: '2+2 seater', image: 'image/reman/precedent-2-2.png', slug: 'pre-owned-tempo-2-2', blurb: 'Two front seats plus a rear flip-down seat that converts into a flat cargo bed—perfect for carrying extra passengers or gear.' },
+    'r-tempo-4':     { name: 'Certified Pre-Owned 4-Seater', label: '4 seater', image: 'image/reman/precedent-4.png', slug: 'pre-owned-tempo-4', blurb: 'All-forward-facing seating for four with extra legroom and a smooth ride. Built for comfortable family cruising and neighborhood drives.' },
+    'r-tempo-4-2':   { name: 'Certified Pre-Owned 4+2', label: '4+2 seater', image: 'image/reman/precedent-4-2.png', slug: 'pre-owned-tempo-4-2', blurb: 'Maximum capacity with four forward-facing seats and a rear flip seat for two more—or fold it down for extra cargo space.' }
 };
 
 // Certified Pre-owned builders (2026-12-03, the user's choice): one page per layout, built like a Golfer / Lifestyle page
@@ -1887,6 +1888,9 @@ Object.entries(PRE_OWNED_BASES).forEach(([key, baseSlug]) => {
     if (typeof COLOR_PREVIEW !== 'undefined') Object.keys(COLOR_PREVIEW).filter(k => k === baseSlug || k.startsWith(baseSlug + ':'))
         .forEach(k => { COLOR_PREVIEW[m.slug + k.slice(baseSlug.length)] = COLOR_PREVIEW[k]; });
 });
+
+// The lights a pre-owned (Precedent) cart can have (2026-12-04, the user's photos). Names to be confirmed by sales
+const PRE_OWNED_LIGHTS = ['Precedent LED light bar', 'Precedent split LED headlights', 'Precedent LED light kit with running lights'];
 
 // The models a pre-owned builder combines: its base model first, then the other line's model of the same layout
 function allBuildSources(product) {
@@ -1947,7 +1951,15 @@ function allBuildsGroups(product) {
     const optional = out.map(g => g.type === 'fixed' && found[g.id] < builds ? { ...g, type: 'flag', label: g.value, value: undefined } : g);
     const offered = g => optional.some(x => x !== g && (x.options || []).includes(g.label));
     const groups = optional.filter(g => !(g.replaces && byId[g.replaces] && byId[g.replaces].type === 'single')
-        && !(g.type === 'flag' && byId[g.id].type === 'fixed' && offered(g)));
+        && !(g.type === 'flag' && byId[g.id].type === 'fixed' && offered(g)))
+        // (2026-12-04, the user's choice) no cooler count; and the Precedent's own lights, not the Tempo's
+        .filter(g => g.id !== 'cooler')
+        .map(g => g.id === 'lighting' ? { ...g, type: 'single', included: true, options: PRE_OWNED_LIGHTS, value: undefined, bundleDefault: undefined, labels: undefined, title: 'Headlight', part: 'upgrades', order: -1,
+            optionLock: (_, o) => (o.alpha ? 'The Alpha body has its own lights' : '') } : g);
+    // (2026-12-04, the user's choice) the Alpha body upgrade: it comes with its own lights, so the Precedent lights are
+    // off while it's on, and in its own finish, so there are no colours to choose. Chosen first, above the colours
+    // (renderPreOwnedBody), so not listed under Upgrades
+    groups.push({ id: 'alpha', section: 'Upgrades', title: 'Alpha body', type: 'flag', label: 'Upgrade to Alpha', part: 'body', clears: 'lighting' });
     allBuildsCache[product.slug] = { catalog: BUNDLE_CATALOG, groups };
     return groups;
 }
@@ -3032,11 +3044,12 @@ function finderModels(useId) {
         .filter(m => m.product);
 }
 
-function openFinder() {
+// `use` ('golfer' or 'lifestyle') starts on that use's seats step (2026-12-04, the Lifestyle banner's button)
+function openFinder(use) {
     const box = document.getElementById('finder');
-    if (!box) { openSegment('private'); return; }
+    if (!box) { openSegment(use || 'private'); return; }
     if (box.classList.contains('hidden')) finderReturnFocus = document.activeElement;
-    finder = { step: 1, use: null, model: null };
+    finder = use ? { step: 2, use, model: null } : { step: 1, use: null, model: null };
     toggleMobileMenu(false);
     renderFinder();
     box.classList.remove('hidden');
@@ -3434,8 +3447,8 @@ function getBuildDetails() {
         seat: detailBuild.seat || catalogDefault(product, li, 'seat'),
         canopy: detailBuild.canopy || catalogDefault(product, li, 'canopy')
     };
-    // (no colours chosen on a pre-owned builder for now)
-    if (!product.allBuilds) {
+    // (a pre-owned cart upgraded to the Alpha body has no colours chosen: its own finish)
+    if (!product.allBuilds || !(detailBuild.options || {}).alpha) {
         if (detailBodyColors(product).length) rows.push(['Body color', chosen.body || 'Standard']);
         if (getDetailSeatGroups(product).length) rows.push(['Seat', chosen.seat || 'Standard']);
         if (getDetailCanopyOptions(product).length) rows.push(['Canopy', chosen.canopy || 'Standard']);
@@ -3728,7 +3741,7 @@ function renderHomeBanners() {
                 `).join('')}
                 <!-- Each banner's button, on its picture (2026-12-02, the user's choice) -->
                 <div id="home-banner-ctas" class="banner-cta-over" data-txt-keep>
-                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" ${b.route === 'segment' && b.slug === 'private' ? 'onclick="event.preventDefault(); openFinder()" aria-haspopup="dialog"' : `data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''}`} class="btn btn-primary ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(b.cta || 'Learn more')}</a>`).join('')}
+                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" ${b.route === 'segment' && ['private', 'golfer', 'lifestyle'].includes(b.slug) ? `onclick="event.preventDefault(); openFinder(${b.slug === 'private' ? '' : `'${b.slug}'`})" aria-haspopup="dialog"` : `data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''}`} class="btn btn-primary ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(b.cta || 'Learn more')}</a>`).join('')}
                     </div>
             </div>
             <div class="banner-bar">
@@ -3925,6 +3938,15 @@ const HOME_PROMO = [
     { name: 'Golfer 2', seats: '2 seats', image: 'image/Promo/cutouts/red-series-tempo-2.png', slug: 'golfer-tempo-2', left: 79.5, width: 19.6, height: 66.1, seat: 'White', canopy: '2 Pass Canopy White' }
 ];
 
+// The names of the four Christmas carts in the stage photo (2026-12-04, the user's mockup), each under its cart:
+// left / bottom are percentages of the 3.33 : 1 stage. They follow the photo's carts, so a new stage photo needs them moved
+const HOME_PROMO_NAMES = [
+    { name: 'Rudolph Cart', left: 7, bottom: 19 },
+    { name: 'Evergreen Rider', note: '2 seater Pro golfer', left: 30, bottom: 9 },
+    { name: 'Red Sleigh', left: 53.5, bottom: 9 },
+    { name: 'Santa Cruiser', left: 76, bottom: 5 }
+];
+
 // The section's photos and effects. Marketing can change these, and each cart's photo, name, seats line, seat and
 // canopy, in the admin (site_edits row "promo", applied by account.js); the model, build, Sangria body and each cart's
 // place in the line-up stay as set here. What staff typed is escaped where it's drawn.
@@ -4039,6 +4061,9 @@ function renderHomePromo() {
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
                 </button>
                 <p class="promo-hint" hidden>Choose a cart to see it and get a quote</p>
+                <ul class="promo-names" aria-label="Christmas special carts">
+                    ${HOME_PROMO_NAMES.map(c => `<li style="--left:${c.left}%; --bottom:${c.bottom}%"><span class="promo-name">${c.name}</span>${c.note ? `<span class="promo-name-note">${c.note}</span>` : ''}</li>`).join('')}
+                </ul>
                 <ul class="lineup lineup-promo" aria-label="Red Series carts" inert>
                     ${HOME_PROMO.map((c, i) => `
                         <li class="lineup-item" style="--left:${c.left}%; --width:${c.width}%; --height:${c.height}%; z-index:${i + 1}">
@@ -4453,19 +4478,46 @@ const homeStageFeatsMore = (level, prev) => {
     return n ? `+${n} with ${level.name}` : '';
 };
 
+// Christmas (2026-12-04, the user's mockup, for the season): falling snow, a frosty backdrop, a Santa hat on the back
+// of the cart's canopy, gifts by its wheels and holly in the corners. false takes them off
+const HOME_STAGE_XMAS = true;
+// The cart stands still (2026-12-04, the user's choice): no bobbing, no leaning to the pointer, no driving off and on
+// between builds
+const HOME_STAGE_STILL = true;
+// Where the Santa hat sits on each stage photo: on the back of the canopy (a quarter of the roof in from its rear
+// end), the brim's middle as a share of the photo's width and height, its width (share of the photo) and its tilt,
+// the roof's slope there (measured on the photos, 2026-12-04)
+const HOME_STAGE_HATS = {
+    'golfer-2-golfer': [0.361, 0.138, 0.36, -14],
+    'golfer-2-scratch-right': [0.356, 0.108, 0.36, -13],
+    'golfer-2-pro': [0.335, 0.078, 0.36, -9],
+    'lifestyle-2-essential': [0.264, 0.126, 0.36, -12],
+    'lifestyle-2-signature': [0.331, 0.078, 0.36, -11],
+    'lifestyle-2-elite': [0.333, 0.073, 0.36, -12],
+    // (the Lifestyle 2 Signature photo uploaded in the admin)
+    '1795799178520-c77vi': [0.361, 0.104, 0.36, -12]
+};
+const homeStageHatStyle = photo => {
+    const h = HOME_STAGE_HATS[(/([^/.]+)\.(?:jpe?g|png|webp)/i.exec(photo) || [])[1]];
+    return h ? `--hat-x:${h[0] * 100}%; --hat-y:${h[1] * 100}%; --hat-w:${h[2] * 100}%; --hat-r:${h[3]}deg` : '--hat-w:0';
+};
+// The Christmas pieces (image/Christmas, cut from the user's Gemini pictures by scripts/cut-xmas-art.mjs)
+const XMAS_ART = name => `image/Christmas/${name}.png`;
+
 function renderHomeStage() {
     const builds = homeStageBuilds();
     const { level, product, photo, body } = builds[0];
     // The swatches stay hidden until initHomeStage finds the repaint works here (see livePreviewAvailable)
     return `
-        <section id="home-stage" class="rise home-stage" style="${homeStageBackdrop(builds[0])}" aria-labelledby="home-stage-title">
+        <section id="home-stage" class="rise home-stage${HOME_STAGE_STILL ? ' is-still' : ''}${HOME_STAGE_XMAS ? ' is-frost' : ''}" style="${homeStageBackdrop(builds[0])}" aria-labelledby="home-stage-title">
             <div class="home-stage-ui">
                 <div class="home-stage-cart" aria-hidden="true">
                     <div class="home-stage-bob">
                         <div class="home-stage-tilt">
-                            <div class="home-stage-drive"><img src="${photo}" alt="" onerror="if(!this.dataset.retry&&/\.webp$/.test(this.src)){this.dataset.retry=1;this.src=this.src.replace(/\.webp$/,'')}"></div>
+                            <div class="home-stage-drive"${HOME_STAGE_XMAS ? ` style="${homeStageHatStyle(photo)}"` : ''}><img src="${photo}" alt="" onerror="if(!this.dataset.retry&&/\.webp$/.test(this.src)){this.dataset.retry=1;this.src=this.src.replace(/\.webp$/,'')}">${HOME_STAGE_XMAS ? `<img class="stage-hat" src="${XMAS_ART('santa-hat')}" alt="">` : ''}</div>
                         </div>
                     </div>
+                    ${HOME_STAGE_XMAS ? `<img class="stage-gifts stage-gifts-left" src="${XMAS_ART('gifts-left')}" alt=""><img class="stage-gifts stage-gifts-right" src="${XMAS_ART('gifts-right')}" alt="">` : ''}
                 </div>
 
                 <div class="home-stage-copy">
@@ -4509,6 +4561,10 @@ function renderHomeStage() {
 
                 <dl class="home-stage-facts">${homeStageFacts(product)}</dl>
             </div>
+            ${HOME_STAGE_XMAS ? `<div class="home-stage-snow" aria-hidden="true">${holidayFlakes('christmas')}</div>
+            <img class="stage-corner stage-corner-top-right" src="${XMAS_ART('corner-top-right')}" alt="">
+            <img class="stage-corner stage-corner-bottom-left" src="${XMAS_ART('corner-bottom-left')}" alt="">
+            <img class="stage-corner stage-corner-bottom-right" src="${XMAS_ART('corner-bottom-right')}" alt="">` : ''}
         </section>
     `;
 }
@@ -4588,6 +4644,7 @@ function initHomeStage() {
         section.querySelectorAll('.home-stage-card').forEach((c, k) => c.setAttribute('aria-pressed', String(k === i)));
         setBackdrop(build.backdrop);
         photo.src = build.photo;
+        if (HOME_STAGE_XMAS) drive.style.cssText = homeStageHatStyle(build.photo);
         if (typeof applyPageText === 'function') applyPageText();
     };
 
@@ -4595,7 +4652,8 @@ function initHomeStage() {
     // one drives in from the left and overshoots a touch as it brakes
     const wait = a => a.finished.catch(() => {});
     const switchBuild = async i => {
-        if (!canAnimate) { showBuild(i); return; }
+        // (2026-12-04, the user's choice) the cart stays still: the next build shows in its place
+        if (!canAnimate || HOME_STAGE_STILL) { showBuild(i); return; }
         switching = true;
         const swaps = section.querySelectorAll('.home-stage-swap');
         swaps.forEach(t => t.classList.add('is-out'));
@@ -4656,7 +4714,7 @@ function initHomeStage() {
     if (canAnimate) {
         // With a mouse: the cart leans toward the pointer
         const target = { x: 0, y: 0 }, eased = { x: 0, y: 0 };
-        if (window.matchMedia('(pointer: fine)').matches) {
+        if (!HOME_STAGE_STILL && window.matchMedia('(pointer: fine)').matches) {
             section.addEventListener('pointermove', e => {
                 const r = section.getBoundingClientRect();
                 target.x = (e.clientX - r.left) / r.width - 0.5;
@@ -6472,7 +6530,8 @@ function moveColorLens(e) {
 // FOCUS on the color preview: picking a seat or canopy color zooms gently onto that part (its place in the photo
 // comes from the photo's paint map, recolor.js), so the change is easy to see; picking a body color shows the whole
 // cart again. The magnifier works on the whole photo, so turning it on shows the whole cart too.
-const COLOR_FOCUS_ZOOM = { seat: 1.45, canopy: 1.35 };
+// (2026-12-04, the user's choice) off on every cart: the photo stays still, the magnifier stays (was seat 1.45, canopy 1.35)
+const COLOR_FOCUS_ZOOM = {};
 let colorFocusPart = null;
 
 function focusColorPart(part) {
@@ -6965,7 +7024,7 @@ function renderBuildPanel(product) {
             <p class="type-md mt-1">${buildTitleHtml(product, level)} ${product.allBuilds ? '' : `<button type="button" onclick="scrollToDetailSection('build')" class="build-panel-link build-panel-change">Change build</button>`}</p>
         </div>
         <div class="build-panel-scroll">
-            ${product.allBuilds ? '' : `<div class="build-panel-col"><p class="build-panel-sub">Colors</p><dl class="build-panel-list">
+            ${product.allBuilds && (detailBuild.options || {}).alpha ? '' : `<div class="build-panel-col"><p class="build-panel-sub">Colors</p><dl class="build-panel-list">
                 ${colors.map(([l, v, h]) => row(l, v, h)).join('')}
             </dl></div>`}
             <!-- (2026-12-02, the user's choice) what the build includes, and the upgrades chosen; an included item that is
@@ -7200,7 +7259,7 @@ function findTempoGroup(product, i, id) {
 // Pick-one groups; picking an optional group's chosen option again clears it
 // What a locked option's message asks for
 const lockToast = note => /tail lights/.test(note) ? `${note}: choose a headlight kit with tail lights first.`
-    : /seat$/.test(note) ? `${note}: change the seat color first.` : `${note}: remove that one first.`;
+    : /seat$/.test(note) ? `${note}: change the seat color first.` : /Alpha/.test(note) ? `${note}: turn off Upgrade to Alpha first.` : `${note}: remove that one first.`;
 function pickTempoOption(id, index) {
     const product = currentDetailProduct();
     const i = detailLevelIndex(product);
@@ -7231,6 +7290,8 @@ function toggleTempoOption(id, index) {
         if (group.requires && !o[group.requires]) return;
         o[id] = !o[id];
         if (group.unlocks === 'wheels') syncLiftWheels(product, i, o);
+        // (the Alpha body: no Precedent light while it's on, the first one back when it's off)
+        if (group.clears) o[group.clears] = o[id] ? '' : findTempoGroup(product, i, group.clears).options[0];
     } else {
         const value = group.options[index];
         const lockNote = group.optionLock && group.optionLock(value, o);
@@ -7419,6 +7480,9 @@ function refreshTempoOptions() {
 // Drivetrain & Suspension" and "Step 4 Accessories"). scripts/import-option-photos.mjs copies them in from a
 // downloaded copy of those folders. Options without a photo here show a plain tile.
 const OPTION_PHOTOS = {
+    'Precedent LED light bar': 'light-precedent-bar',
+    'Precedent split LED headlights': 'light-precedent-split',
+    'Precedent LED light kit with running lights': 'light-precedent-led',
     // Battery
     'Trojan FLA lead-acid': 'battery-trojan-8v',
     batteryUpgrade: 'battery-battlite',
@@ -8195,10 +8259,35 @@ function renderTempoOptions(product) {
         sub('More for this build', part('accessories').map(withSubs).join(''))
     ].join('');
     return `
+        ${product.allBuilds ? renderPreOwnedBody(product, o) : ''}
         ${customize ? `<div class="opt-section">${includedBody}</div>` : ''}
         <div class="opt-section">${renderLiftUpgrade(groups, subs, o)}${liftParts}</div>
         ${section('Upgrades', renderTempoSection(upgrades, subs, o))}
         ${section('Accessories', accessories)}`;
+}
+
+// A Certified Pre-Owned cart's first choices (2026-12-04, the user's flow): keep the Precedent body, in the body,
+// seat and canopy colours chosen here, or upgrade to the Alpha body, which comes in its own finish (no colours)
+function renderPreOwnedBody(product, o) {
+    const items = [[false, 'Keep the Precedent body'], [true, 'Upgrade to Alpha']].map(([on, label]) => ({
+        key: `alpha:${on}`, label, active: !!o.alpha === on, onclick: `setAlphaBody(${on})`
+    }));
+    return `
+        <div class="opt-section">
+            <h3 class="opt-section-title">Body</h3>
+            ${optionSegments(items)}
+            <div class="opt-subsection mt-6">
+                <h4 class="opt-subsection-title">Colors</h4>
+                ${o.alpha
+                    ? '<p class="measure text-ink-2">The Alpha body comes in its own finish, with its own lights, so there are no colors to choose here. We confirm its color in your quote.</p>'
+                    : `<div class="space-y-8">${renderDetailColorPickers(product)}</div>`}
+            </div>
+        </div>`;
+}
+
+function setAlphaBody(on) {
+    if (!!(detailBuild.options || {}).alpha === !!on) return;
+    toggleTempoOption('alpha');
 }
 
 // The battery under Customize package, as text (2026-11-26, the user's choice): the included lead-acid, or the
@@ -8347,6 +8436,14 @@ function renderBuildCompareTable(buildSet) {
         </div>`;
 }
 
+// A Tempo build's level as green checks under its name: 3 on Scratch / Signature, 5 on Pro / Elite, none on Golfer /
+// Essential (2026-12-04, the user's choice)
+const BUILD_CHECK_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.25 3.25L13 5"/></svg>';
+function buildCardRating(product, k) {
+    const n = isTempoVersion(product) ? [0, 3, 5][k] : 0;
+    return n ? `<span class="build-card-rating" role="img" aria-label="Level ${k + 1} of 3">${BUILD_CHECK_SVG.repeat(n)}</span>` : '';
+}
+
 // One build card. focus: the chosen build drawn large (see renderFocusedBuilds)
 function renderBuildCard(product, b, k, focus) {
     // Tempo Scratch / Pro: the note's upgrades are a checkbox, kept outside the card's select button
@@ -8361,10 +8458,11 @@ function renderBuildCard(product, b, k, focus) {
                             <span>
                                 <span class="block type-md text-ink">${buildLabelHtml(b)}</span>
                                 <span class="block text-sm text-mute mt-1">${b.tagline}</span>
+                                ${buildCardRating(product, k)}
                             </span>
                             <span class="build-card-check" aria-hidden="true"></span>
                         </span>
-                        <ul class="home-list text-sm">
+                        <ul class="home-list build-card-list text-sm">
                             ${b.includes.map(x => `<li>${x}</li>`).join('')}
                         </ul>
                         ${b.note && !pkg ? `<span class="block text-sm text-mute mt-auto">${b.note}</span>` : ''}
@@ -8835,7 +8933,7 @@ function renderProductDetailsPage() {
                     </div>
 
                     <div class="lg:col-span-6 space-y-8">
-                        <div id="detail-color-pickers" class="space-y-8">${renderDetailColorPickers(product)}</div>
+                        <div id="detail-color-pickers" class="space-y-8">${product.allBuilds ? '' : renderDetailColorPickers(product)}</div>
 
                         ${accessoryCount && !tempo ? `
                             <div>
@@ -9073,7 +9171,7 @@ function renderCpoPage(segment) {
             <p class="measure">Inventory updates regularly as new units are rebuilt. Contact us for current availability, actual photos, and full rebuild specs.</p>
         </section>
         <!-- Named cpo-builds, not by its group (2026-12-03): the page builder's order and edits saved for the old layout's group don't apply -->
-        <section id="cpo-builds"><div id="${segment.id}-${sub.id}" class="cpo-grid scroll-mt-20">
+        <section id="cpo-builds" class="max-w-site mx-auto px-5 sm:px-8 lg:px-12"><div id="${segment.id}-${sub.id}" class="cpo-grid scroll-mt-20">
             ${sub.groups[0].items.map(key => {
                 const m = VEHICLE_MODELS[key];
                 return `
@@ -9298,14 +9396,16 @@ function renderSolutionsPage() {
     ];
 
     return `
-        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 pt-6 lg:pt-8">
-            <div class="aspect-[16/9] md:aspect-[21/9] overflow-hidden">
-                <img src="${HOME_USE_TILES.find(t => t.route === 'solutions').image}" alt="${HOME_USE_TILES.find(t => t.route === 'solutions').alt}" width="5328" height="4000" fetchpriority="high" class="w-full h-full object-cover">
-            </div>
+        <!-- (2026-12-04, the user's choice) the photo across the full width -->
+        <div class="aspect-[16/9] md:aspect-[21/9] overflow-hidden">
+            <img src="${HOME_USE_TILES.find(t => t.route === 'solutions').image}" alt="${HOME_USE_TILES.find(t => t.route === 'solutions').alt}" width="5328" height="4000" fetchpriority="high" class="w-full h-full object-cover">
+        </div>
+        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
             <p class="text-sm text-mute mt-10">Fleet solutions</p>
-            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mt-4">
-                <h1 class="type-xl text-ink lg:col-span-7">Fleets for golf courses, resorts and estates.</h1>
-                <p class="measure lg:col-span-5">Tell us how your operation runs. We'll recommend the vehicles, the service plan and the replacement schedule.</p>
+            <div class="mt-4 space-y-6">
+                <!-- (2026-12-04, the user's choice) the heading on one line on a computer -->
+                <h1 class="type-xl text-ink fleet-title">Fleets for golf courses, resorts and estates.</h1>
+                <p class="measure">Tell us how your operation runs. We'll recommend the vehicles, the service plan and the replacement schedule.</p>
             </div>
         </section>
 
@@ -9328,6 +9428,28 @@ function renderSolutionsPage() {
                     </li>
                 `).join('')}
             </ul>
+        </section>
+
+        <!-- Add-ons for your fleet (2026-12-04, the user's mockup): the Club Car Connect video and Visage, with a link to
+             Club Car's Visage playlist on YouTube -->
+        <section class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12" aria-labelledby="fleet-addons-title">
+            <h2 id="fleet-addons-title" class="type-lg text-ink">Add-ons for your fleet.</h2>
+            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center mt-10">
+                <div class="lg:col-span-7">
+                    <video src="video/club-car-connect.mp4#t=0.5" controls playsinline preload="metadata" class="w-full aspect-video bg-ink object-cover" aria-label="Club Car Connect overview video"></video>
+                </div>
+                <div class="lg:col-span-5 space-y-5">
+                    <h3 class="fleet-addon-title text-ink">Visage</h3>
+                    <ul class="fleet-addon-list measure">
+                        <li>Every cart's location on a live map</li>
+                        <li>Zones that slow or stop carts where they shouldn't go</li>
+                        <li>Pace of play and messages to the driver's screen</li>
+                        <li>Battery and service alerts before a cart breaks down</li>
+                        <li>Reports on how each cart is used</li>
+                    </ul>
+                    <a href="https://www.youtube.com/playlist?list=PLrCVf-lh96fRasECqQLHnHG9zZMQwRhIp" target="_blank" rel="noopener" class="btn btn-primary">Learn more about Visage</a>
+                </div>
+            </div>
         </section>
 
         <section class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12">
