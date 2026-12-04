@@ -3954,7 +3954,10 @@ const HOME_PROMO_NAMES = [
 // The section's photos and effects. Marketing can change these, and each cart's photo, name, seats line, seat and
 // canopy, in the admin (site_edits row "promo", applied by account.js); the model, build, Sangria body and each cart's
 // place in the line-up stay as set here. What staff typed is escaped where it's drawn.
-const HOME_PROMO_SETTINGS = { cover: 'image/Promo/christmas-cover.jpg', coverAlt: 'Christmas Special Carts', stage: 'image/Promo/christmas-stage.jpg', effects: true };
+// The stage: marketing's photo with the four carts (two red, two green), so a Reset in the admin keeps it (2026-12-04,
+// the user's choice: a Reset had put the plain background back). Its address stays the one marketing uploaded, which
+// their page edit (home-promo-title/bg0, the "Special Christmas Edition" photo) is made over
+const HOME_PROMO_SETTINGS = { cover: 'image/Promo/christmas-cover.jpg', coverAlt: 'Christmas Special Carts', stage: 'https://xcmkkvzxstzxqefhhgxa.supabase.co/storage/v1/object/public/site-photos/promo/1794992739423-5kz9x.jpg', effects: true };
 
 // A Red Series cart is one fixed cart, nothing to choose (the user's choice, 2026-11-07): the Scratch build in Sangria,
 // with the seats and canopy in its photo and the build's standard equipment. Its quote carries all of that, so the
@@ -4064,23 +4067,11 @@ function renderHomePromo() {
                 <button type="button" class="promo-arrow promo-back" onclick="togglePromoCover(false)" data-txt-pass aria-label="Back to the Red Series banner" hidden>
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
                 </button>
-                <p class="promo-hint" hidden>Choose a cart to see it and get a quote</p>
                 <ul class="promo-names" aria-label="Christmas special carts">
                     ${HOME_PROMO_NAMES.map(c => `<li style="--left:${c.left}%; --bottom:${c.bottom}%"><span class="promo-name">${c.name}</span>${c.note ? `<span class="promo-name-note">${c.note}</span>` : ''}</li>`).join('')}
                 </ul>
-                <ul class="lineup lineup-promo" aria-label="Red Series carts" inert>
-                    ${HOME_PROMO.map((c, i) => `
-                        <li class="lineup-item" style="--left:${c.left}%; --width:${c.width}%; --height:${c.height}%; z-index:${i + 1}">
-                            <button type="button" onclick="openRedSeries(${i})" class="lineup-cart">
-                                <img src="${attrText(c.image)}" alt="" loading="lazy" decoding="async">
-                                <span class="lineup-label">
-                                    <span class="lineup-name">${attrText(c.name)}</span>
-                                    <span class="lineup-seats">${attrText(c.seats)}</span>
-                                </span>
-                            </button>
-                        </li>
-                    `).join('')}
-                </ul>
+                <!-- The three Red Series cut-outs (HOME_PROMO) and their hint are off (2026-12-04, the user's choice): the
+                     background photo shows the four carts, named above -->
             </div>
         </section>
     `;
@@ -4093,9 +4084,7 @@ function togglePromoCover(open, quiet) {
     stage.classList.toggle('is-open', open);
     const back = stage.querySelector('.promo-back');
     stage.querySelector('.promo-cover').inert = open;
-    stage.querySelector('.lineup-promo').inert = !open;
     back.hidden = !open;
-    stage.querySelector('.promo-hint').hidden = !open;
     if (!quiet) (open ? back : stage.querySelector('.promo-open')).focus();
 }
 
@@ -9056,23 +9045,22 @@ function renderProductDetailsPage() {
 const MODEL_CARD_KEYS = ['ca300', 'ca500', 'ca700'];
 const MODEL_CARDS = {
     ca300: { title: '', button: '', bullets: [
-        'Performance: 70 km range per charge and 25 km/h max top speed.',
-        'Powertrain & Battery: 5.0 kW AC motor powered by a 72V Standard Utility Lithium battery (4.5-hour charge time).',
-        'Capacity: 2-seat configuration with an integrated cargo box.',
-        'Build & Controls: Aluminum box frame chassis equipped with a Curtis 350A controller and dual rear mechanical brakes.'] },
+        'Performance: Up to 27 km/h (17 mph) top speed.',
+        'Powertrain & Battery: 48V DC motor (2.4 kW / 3.3 hp rated; 9.6 kW / 13 hp peak) powered by six 8-volt flooded lead-acid batteries (or optional 48V Lithium-Ion pack) with a 650W high-frequency charger.',
+        'Capacity: 2-seat configuration with a 363 kg (800 lb) total payload capacity, 136 kg (300 lb) cargo bed capacity, and 363 kg (800 lb) towing capacity.',
+        'Build & Controls: Rust-proof aircraft-grade aluminum frame with ArmorFlex® body panels, solid-state controller, rack-and-pinion steering, and rear mechanical drum brakes.'] },
     ca500: { title: '', button: '', bullets: [
-        'Performance: 75 km range per charge and 30 km/h max top speed.',
-        'Powertrain & Battery: 6.3 kW heavy-duty AC torque motor powered by a 72V Heavy-Duty Lithium battery (4.0-hour charge time).',
-        'Capacity: 2-seat configuration with an integrated cargo box.',
-        'Build & Controls: Rust-proof Armor-Plex aluminum frame equipped with a Curtis 400A industrial controller and 4-wheel mechanical disc brakes.'] },
-    // (the text the user sent for the 700 was the 500's again, 2026-12-04: the same until marketing corrects it)
+        'Performance: Up to 27–31 km/h (17–19 mph) top speed depending on battery configuration.',
+        'Powertrain & Battery: 48V DC motor (2.7 kW / 3.7 hp rated; 14.9 kW / 20 hp peak) or 48V 3-phase AC motor on Lithium-Ion models (5.5 kW / 7.4 hp rated; 16 kW / 21.4 hp peak), powered by eight 6-volt flooded lead-acid batteries or a 48V Vanguard Lithium-Ion pack.',
+        'Capacity: 2-seat configuration with a 544 kg (1,200 lb) total payload capacity, 363 kg (800 lb) cargo bed capacity (112 cm / 44.2 in bed length), and 680 kg (1,500 lb) towing capacity.',
+        'Build & Controls: Rust-proof aircraft-grade aluminum frame with ArmorFlex® body panels, 500A solid-state controller, rack-and-pinion steering, and 4-wheel mechanical drum brakes.'] },
     ca700: { title: '', button: '', bullets: [
-        'Performance: 75 km range per charge and 30 km/h max top speed.',
-        'Powertrain & Battery: 6.3 kW heavy-duty AC torque motor powered by a 72V Heavy-Duty Lithium battery (4.0-hour charge time).',
-        'Capacity: 2-seat configuration with an integrated cargo box.',
-        'Build & Controls: Rust-proof Armor-Plex aluminum frame equipped with a Curtis 400A industrial controller and 4-wheel mechanical disc brakes.'] }
+        'Performance: Up to 27–31 km/h (17–19 mph) top speed depending on battery configuration.',
+        'Powertrain & Battery: 48V DC motor (2.7 kW / 3.7 hp rated; 14.9 kW / 20 hp peak) or 48V 3-phase AC motor on Lithium-Ion models (5.5 kW / 7.4 hp rated; 16 kW / 21.4 hp peak), powered by eight 6-volt flooded lead-acid batteries or an extended-range 48V Lithium-Ion pack.',
+        'Capacity: 2-seat configuration with a 680 kg (1,500 lb) total payload capacity, 454 kg (1,000 lb) extended cargo bed capacity (166 cm / 65.5 in bed length), and 680 kg (1,500 lb) towing capacity.',
+        'Build & Controls: Extended-wheelbase rust-proof aircraft-grade aluminum frame with ArmorFlex® body panels, 500A solid-state controller, rack-and-pinion steering, and 4-wheel mechanical drum brakes.'] }
 };
-const modelCardBullet = t => { const m = /^([^:]{1,40}):s*(.*)$/.exec(String(t)); return m ? `<strong class="text-ink">${attrText(m[1])}:</strong> ${attrText(m[2])}` : attrText(t); };
+const modelCardBullet = t => { const m = /^([^:]{1,40}):\s*(.*)$/.exec(String(t)); return m ? `<strong class="text-ink">${attrText(m[1])}:</strong> ${attrText(m[2])}` : attrText(t); };
 
 function renderSegmentModelCard(segmentId, subId, modelKey) {
     const model = VEHICLE_MODELS[modelKey];
@@ -9220,8 +9208,9 @@ function renderCpoPage(segment) {
 // by type. Picking a type shows its panel (showSegmentSub, as the side menu did, so the menus' links to a card still open
 // its panel); the Shuttle and Utility panels hold the page's Guest Transportation, Utility and Fit-to-Task groups
 const RESORT_DELIVERIES = [
-    { name: 'Anvaya Cove Beach & Nature Club', image: 'image/Stories/resort-anvaya-cove.jpg', alt: 'A white six-seat Club Car shuttle parked at Anvaya Cove at dusk.',
-        text: 'We elevated guest mobility at Anvaya Cove Beach & Nature Club with Villager 8 shuttles, delivering smooth, high-capacity group transfers across the coastal property.' },
+    // El Mar Resort and Spa in Anvaya Cove's place (2026-12-04, the user's photo; marketing's name and text)
+    { name: 'El Mar Resort and Spa', image: 'image/Stories/resort-el-mar.jpg', alt: 'A white Club Car 6+2 shuttle parked by the beach at El Mar Resort and Spa.',
+        text: 'We elevated guest mobility at El Mar Resort and Spa with versatile 6+2 shuttles, delivering smooth group transfers and adaptable rear seating for extra passengers or luggage across the seaside property.' },
     { name: 'Mount Camisong', image: 'image/Stories/resort-mount-camisong.jpg', alt: 'A row of dark green Club Car carts parked under the pines at Mount Camisong.',
         text: 'Golfcarts PH equipped Mt. Camisong with a versatile, low-emission fleet: Villager 6 and Villager 8 shuttles for group transfers, agile Tempo 4+2 and 2+2 Alpha carts for guests and luggage, and the Transporter 4 for daily resort logistics.' },
     { name: 'Crimson Resort and Spa Mactan', image: 'image/Stories/resort-crimson-mactan.jpg', alt: 'A guest beside a white Club Car cart with luggage on a garden path at Crimson Resort and Spa Mactan.',

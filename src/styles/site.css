@@ -2241,6 +2241,8 @@
         overflow: hidden;
         /* No colour of its own (2026-11-17): the background photo, changed in the admin, is the whole look */
         background: var(--paper) var(--promo-stage-img, url('../image/Promo/christmas-stage.jpg')) center / cover no-repeat;
+        /* The photo's own shape at every width (2026-12-04): on phones the cut-outs' grid gave it its height, and they are off */
+        aspect-ratio: 3.33 / 1;
     }
     /* The carts in holders (2026-11-17): each a card with a fixed photo frame and its name and seats under it, so any
        cart photo fits and the background's own title above stays clear. Tablet and desktop: a row in the lower right */
@@ -2392,6 +2394,10 @@
         text-shadow: 0 1px 6px rgba(60, 0, 0, 0.6);
         pointer-events: none;
     }
+    @media (max-width: 1023px) {
+        /* The back arrow goes to the top-left corner, off the first cart's name (2026-12-04) */
+        .promo-arrow.promo-back { top: 0.75rem; bottom: auto; }
+    }
     /* A Red Series cart's card (openRedSeries in app.js): the cut-out on the Red Series background, then its spec.
        Never taller than the screen: the spec scrolls, and Get a quote stays in view */
     .red-series-card {
@@ -2451,13 +2457,6 @@
             bottom: 0.75rem;
             min-height: 2.5rem;
             font-size: 0.875rem;
-        }
-        .promo-hint {
-            left: 3.75rem;
-            bottom: 0.75rem;
-            min-height: 2.5rem;
-            max-width: calc(100% - 4.5rem);
-            font-size: 0.8125rem;
         }
         .promo-back {
             left: 0.75rem;
