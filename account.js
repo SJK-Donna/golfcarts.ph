@@ -1469,7 +1469,8 @@ document.addEventListener('pointerdown', ev => {
 // The page's own sections are named as the page text names them (its id, its aria-labelledby, or section-<n> by its
 // place as drawn), stamped on them (data-pb-name) before any moves, so the page text's keys never shift. The added
 // sections are <div>s, not <section>s, for the same reason. Text is set as text, never as HTML
-// Classes made from values, written out in full so the CSS build keeps them: pb-cards-1 pb-cards-2 pb-cards-3 pb-cards-4
+// Classes made from values, written out in full so the CSS build keeps them: pb-banner-s pb-banner-m pb-banner-l
+// pb-banner-screen pb-banner-w-full pb-banner-w-page pb-banner-w-narrow pb-cards-1 pb-cards-2 pb-cards-3 pb-cards-4
 // pb-bg-paper pb-bg-stone pb-bg-band pb-space-s pb-space-m pb-space-l pb-gap-s pb-gap-m pb-gap-l pb-align-left
 // pb-align-center pb-cols-2 pb-cols-3
 const PB_PHOTOS = ['image/4.png', 'image/5.png', 'image/6.png', 'image/7.png'];
@@ -1480,8 +1481,9 @@ const PB_TYPES = {
         data: () => ({ image: PB_PHOTOS[0], alt: '', heading: 'A photo and its story', body: 'Say what the photo shows and why it matters.', side: 'left', btnLabel: '', btnLink: '' }) },
     columns: { label: 'Columns', hint: '2 or 3 columns, each with headings, text, photos and buttons',
         data: () => ({ heading: '', count: '2', cols: ['First', 'Second', 'Third'].map(n => ({ blocks: [{ kind: 'heading', text: `${n} column` }, { kind: 'text', text: 'Some text for this column.' }] })) }) },
-    banner: { label: 'Banner', hint: 'A wide photo with a headline over it',
-        data: () => ({ image: 'image/Banners/golf.jpg', alt: '', heading: 'A headline over the photo', body: '', btnLabel: '', btnLink: '', height: 'm' }) },
+    // (2026-12-04, the user's choice) its height and width chosen, and a photo, GIF or video behind the headline
+    banner: { label: 'Banner', hint: 'A wide photo, GIF or video with a headline over it',
+        data: () => ({ image: 'image/Banners/golf.jpg', alt: '', heading: 'A headline over the photo', body: '', btnLabel: '', btnLink: '', height: 'm', width: 'full' }) },
     cards: { label: 'Cards', hint: '2 to 4 cards, each with a photo, title, text and link',
         data: () => ({ heading: 'Three things to know', cards: [1, 2, 3].map(n => ({ image: PB_PHOTOS[n], title: `Card ${n}`, text: 'A short description.', btnLabel: '', btnLink: '' })) }) },
     gallery: { label: 'Photo gallery', hint: 'A grid of photos',
@@ -1552,7 +1554,9 @@ const pbText = v => escapeHtml(String(v == null ? '' : v));
 // Paragraphs from blank lines, line breaks kept
 const pbParas = v => String(v || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => `<p>${pbText(p).replace(/\n/g, '<br>')}</p>`).join('');
 // A photo on the site (image/...) or uploaded (https://...)
-const pbSrc = v => (/^(https:\/\/|image\/)/i.test(String(v || '').trim()) ? String(v).trim() : '');
+const pbSrc = v => (/^(https:\/\/|image\/|video\/)/i.test(String(v || '').trim()) ? String(v).trim() : '');
+// A video (MP4 or WebM, on the site in video/... or uploaded), by its file name
+const pbIsVideo = v => /\.(mp4|webm)(\?|#|$)/i.test(pbSrc(v));
 
 // A photo not chosen yet shows as a grey box while building, and not at all to visitors
 let pbDrawingDraft = false;
@@ -1591,8 +1595,12 @@ function pbSectionHtml(b, editing) {
         inner = wrap(`${heading(d.heading, 'type-lg pb-head')}<div class="pb-cols pb-cols-${count}">${(d.cols || []).slice(0, count)
             .map(c => `<div class="pb-col">${(c.blocks || []).map(k => pbBlockHtml(k, second)).join('')}</div>`).join('')}</div>`);
     } else if (b.type === 'banner') {
-        inner = `<div class="pb-banner${d.height === 'l' ? ' pb-banner-l' : ''}">${pbImg(d.image, d.alt, 'pb-banner-img')}<div class="pb-banner-shade"></div>
-            ${wrap(`<div class="pb-banner-text">${heading(d.heading, 'type-xl')}${d.body ? `<div class="pb-body measure">${pbParas(d.body)}</div>` : ''}${pbButton(d.btnLabel, d.btnLink, 'btn-primary')}</div>`)}</div>`;
+        const height = ['s', 'm', 'l', 'screen'].includes(d.height) ? d.height : 'm';
+        const width = ['full', 'page', 'narrow'].includes(d.width) ? d.width : 'full';
+        // a video plays by itself, silent and looping; a GIF is a photo that moves
+        const media = pbIsVideo(d.image) ? `<video src="${escapeHtml(pbSrc(d.image))}" class="pb-banner-img" autoplay muted loop playsinline aria-label="${pbText(d.alt)}"></video>` : pbImg(d.image, d.alt, 'pb-banner-img');
+        inner = `<div class="pb-banner-w pb-banner-w-${width}"><div class="pb-banner pb-banner-${height}">${media}<div class="pb-banner-shade"></div>
+            ${wrap(`<div class="pb-banner-text">${heading(d.heading, 'type-xl')}${d.body ? `<div class="pb-body measure">${pbParas(d.body)}</div>` : ''}${pbButton(d.btnLabel, d.btnLink, 'btn-primary')}</div>`)}</div></div>`;
     } else if (b.type === 'cards') {
         const cards = (d.cards || []).slice(0, 4);
         inner = wrap(`${heading(d.heading, 'type-lg pb-head')}<div class="pb-cards pb-cards-${cards.length}">${cards.map(c => `<article class="pb-card">
@@ -1969,14 +1977,15 @@ async function pbUpload(path, input) {
     const file = input.files && input.files[0];
     if (!file) return;
     const id = pbSelected;
-    showToast('Uploading the photo…');
+    const moving = /^(image\/gif|video\/)/.test(file.type);
+    showToast(moving ? 'Uploading… (a video can take a minute)' : 'Uploading the photo…');
     try {
-        const url = await uploadSitePhoto(file, 'page-sections');
+        const url = moving ? await uploadSiteMedia(file, 'page-sections') : await uploadSitePhoto(file, 'page-sections');
         pbSelected = id;
         pbSet(path, url, true);
-        showToast('Photo added.');
+        showToast(moving ? 'Added.' : 'Photo added.');
     } catch (err) {
-        showToast(`Photo not added: ${err.message}`);
+        showToast(`Not added: ${err.message}`);
     }
 }
 
@@ -1993,11 +2002,14 @@ function pbChoice(label, path, value, options) {
     return `<label>${label}<select onchange="pbSet('${path}', this.value, true)">${options.map(([v, text]) => `<option value="${v}"${value === v ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
 }
 
-function pbPhoto(label, path, value) {
+// moving: a GIF or a video may be chosen too (the banner, 2026-12-04)
+function pbPhoto(label, path, value, moving = false) {
     const url = pbSrc(value);
-    return `<div class="pb-photo-field"><span class="page-text-label">${label}</span>${url ? `<img src="${escapeHtml(url)}" alt="">` : ''}
-        <label class="pb-upload">Upload a photo<input type="file" accept="image/jpeg,image/png,image/webp" onchange="pbUpload('${path}', this)"></label>
-        <input type="text" value="${pbAttr(value)}" placeholder="or a photo address (image/… or https://…)" onchange="pbSet('${path}', this.value, true)"></div>`;
+    const shown = !url ? '' : pbIsVideo(url) ? `<video src="${escapeHtml(url)}" muted loop playsinline autoplay></video>` : `<img src="${escapeHtml(url)}" alt="">`;
+    return `<div class="pb-photo-field"><span class="page-text-label">${label}</span>${shown}
+        <label class="pb-upload">${moving ? 'Upload a photo, GIF or video' : 'Upload a photo'}<input type="file" accept="image/jpeg,image/png,image/webp${moving ? ',image/gif,video/mp4,video/webm' : ''}" onchange="pbUpload('${path}', this)"></label>
+        <input type="text" value="${pbAttr(value)}" placeholder="or its address (image/…, ${moving ? 'video/…, ' : ''}or https://…)" onchange="pbSet('${path}', this.value, true)">
+        ${moving ? '<span class="text-xs text-mute">Photos are resized. A GIF up to 10 MB, or an MP4 or WebM video up to 50 MB, goes up as it is; videos play silently, on a loop.</span>' : ''}</div>`;
 }
 
 const PB_LINK_HINT = 'e.g. carts/, contact/, #home-quote, https://…';
@@ -2049,8 +2061,9 @@ function renderPbPanel() {
         fields = pbInput('Heading (optional)', 'data.heading', d.heading) + pbChoice('Columns', 'data.count', String(count), [['2', '2 columns'], ['3', '3 columns']])
             + (d.cols || []).slice(0, count).map((c, i) => `<fieldset><legend>Column ${i + 1}</legend>${pbColumnFields(c, `data.cols.${i}`)}</fieldset>`).join('');
     } else if (b.type === 'banner') {
-        fields = pbPhoto('Photo', 'data.image', d.image) + pbInput('Photo description (for screen readers)', 'data.alt', d.alt)
-            + pbChoice('Height', 'data.height', d.height, [['m', 'Medium'], ['l', 'Tall']])
+        fields = pbPhoto('Photo, GIF or video', 'data.image', d.image, true) + pbInput('What it shows (for screen readers)', 'data.alt', d.alt)
+            + pbChoice('Height', 'data.height', d.height || 'm', [['s', 'Short'], ['m', 'Medium'], ['l', 'Tall'], ['screen', 'Full screen']])
+            + pbChoice('Width', 'data.width', d.width || 'full', [['full', 'Full width (edge to edge)'], ['page', 'Page width'], ['narrow', 'Narrow (centred)']])
             + pbInput('Headline', 'data.heading', d.heading) + pbInput('Text (optional)', 'data.body', d.body, { area: true }) + pbButtonFields(d, 'btn');
     } else if (b.type === 'cards') {
         fields = pbInput('Heading (optional)', 'data.heading', d.heading)
@@ -2743,6 +2756,20 @@ async function uploadSitePhoto(file, folder, options) {
     const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
     const { error } = await sb.storage.from(SITE_PHOTO_BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
     if (error) throw new Error(/bucket not found/i.test(error.message) ? 'photo storage isn\'t set up yet (re-run supabase/schema.sql)' : error.message);
+    return sb.storage.from(SITE_PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+// A GIF or a video, uploaded as it is (resizing would stop a GIF moving): a GIF up to 10 MB, an MP4 or WebM up to 50 MB
+// (2026-12-04, the page builder's banner)
+async function uploadSiteMedia(file, folder) {
+    const ext = { 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm' }[file.type];
+    if (!ext) throw new Error('choose a GIF, or an MP4 or WebM video');
+    const max = ext === 'gif' ? 10 : 50;
+    if (file.size > max * 1048576) throw new Error(`it's ${(file.size / 1048576).toFixed(1)} MB; the most is ${max} MB`);
+    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const { error } = await sb.storage.from(SITE_PHOTO_BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000' });
+    if (error) throw new Error(/mime|type/i.test(error.message) ? 'GIF and video uploads need the storage update (re-run supabase/schema.sql)'
+        : /size|large/i.test(error.message) ? 'the file is too big for the storage (re-run supabase/schema.sql)' : error.message);
     return sb.storage.from(SITE_PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 

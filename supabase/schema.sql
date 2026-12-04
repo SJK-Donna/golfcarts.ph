@@ -964,10 +964,11 @@ create trigger site_edits_revision after insert or update or delete on public.si
     for each row execute function public.keep_page_revision();
 
 -- Photos uploaded in the admin's Products (product, build, gallery and accessory photos): a public Storage bucket, so
--- the site shows them to everyone; master admins and marketing upload and replace them. JPEG and PNG up to 10 MB
--- (the admin resizes them to 1920px before uploading).
+-- the site shows them to everyone; master admins and marketing upload and replace them. JPEG and PNG (the admin
+-- resizes them to 1920px before uploading); and GIFs and MP4 / WebM videos for the page builder's banners, uploaded as
+-- they are (2026-12-04): up to 50 MB (the admin holds a GIF to 10 MB)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('site-photos', 'site-photos', true, 10485760, array['image/jpeg', 'image/png'])
+values ('site-photos', 'site-photos', true, 52428800, array['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'])
 on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 drop policy if exists site_photos_read on storage.objects;
 create policy site_photos_read on storage.objects for select to authenticated
