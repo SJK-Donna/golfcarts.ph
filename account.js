@@ -523,7 +523,7 @@ function renderGolferPage() {
                         <dl class="golfer-rows">${b.rows.filter(([k]) => k !== 'Model').map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>
                         <div class="flex flex-wrap gap-3">
                             <button type="button" onclick="quoteSavedBuild('${b.id}')" class="btn btn-primary min-h-[2.5rem] px-4 text-sm">Get a quote</button>
-                            <a href="${routeHref('product-details', b.slug)}" data-route="product-details" data-slug="${escapeHtml(b.slug)}" class="btn btn-outline min-h-[2.5rem] px-4 text-sm">See the model</a>
+                            <a href="${routeHref('product-details', b.slug)}" data-route="product-details" data-slug="${escapeHtml(b.slug)}" class="btn btn-outline">See the model</a>
                             <button type="button" onclick="removeSavedBuild('${b.id}')" class="link text-sm">Remove</button>
                         </div>
                     </div>
@@ -1226,6 +1226,10 @@ function setPageTextFields(fields, quiet) {
         return;
     }
     applyPageTextEl(el, pageTextDraft[key] || null);
+    // The text now shown is this edit's, not one the page changed by itself: without this, the next look over the page
+    // (renderPageTextBar) forgot the text's original, and the following keystrokes saved the edit without it, so it
+    // never showed (2026-12-04)
+    el.dataset.txtShown = pageTextNorm(el.textContent);
     renderPageTextBar();
     placePageTextHandles();
     if (quiet) return;

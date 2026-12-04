@@ -2268,8 +2268,8 @@ function askLiftUpgrade() {
             <h2 id="lift-offer-title" class="type-md text-ink">Want to upgrade with a Lift Kit?</h2>
             <p class="text-sm text-ink-2 leading-relaxed">The GC Premium lift kit raises your cart for more ground clearance, a bolder stance and room for bigger wheels. We'll include it in your quotation.</p>
             <div class="flex flex-wrap gap-3 pt-2">
-                <button type="button" onclick="closeRequestDialog('upgrade')" class="btn btn-primary min-h-[2.75rem]" data-autofocus>Upgrade</button>
-                <button type="button" onclick="closeRequestDialog('continue')" class="btn btn-outline min-h-[2.75rem]">Continue</button>
+                <button type="button" onclick="closeRequestDialog('upgrade')" class="btn btn-primary" data-autofocus>Upgrade</button>
+                <button type="button" onclick="closeRequestDialog('continue')" class="btn btn-outline">Continue</button>
             </div>
         </div>`, 'lift-offer-title');
 }
@@ -2295,7 +2295,7 @@ function showRequestSent(reference, next) {
             <h2 id="request-sent-title" class="type-md text-ink">Request sent successfully</h2>
             <p class="text-sm text-ink-2">Your reference is <b class="text-ink">${attrText(reference)}</b>.</p>
             <p class="text-sm text-mute leading-relaxed">We emailed you a confirmation. ${attrText(next)}</p>
-            <div class="pt-2"><button type="button" onclick="closeRequestDialog(null)" class="btn btn-primary min-h-[2.75rem] px-8" data-autofocus>Done</button></div>
+            <div class="pt-2"><button type="button" onclick="closeRequestDialog(null)" class="btn btn-primary" data-autofocus>Done</button></div>
         </div>`, 'request-sent-title');
 }
 
@@ -3133,7 +3133,7 @@ function renderFinder() {
         <h2 id="finder-title" class="finder-title">${title}</h2>
         <div class="finder-grid ${{ 2: 'finder-grid-2', 3: 'finder-grid-3', 4: 'finder-grid-4' }[cards.length] || ''}">${cards.join('')}</div>
         <div class="finder-foot">
-            ${finder.step > 1 ? '<button type="button" onclick="finderBack()" class="btn btn-outline min-h-[2.75rem] px-5 text-sm">Back</button>' : '<span></span>'}
+            ${finder.step > 1 ? '<button type="button" onclick="finderBack()" class="btn btn-outline">Back</button>' : '<span></span>'}
         </div>`;
     const first = dialog.querySelector('.finder-card');
     if (first) setTimeout(() => first.focus(), 0);
@@ -4232,8 +4232,8 @@ function openWarrantyModal() {
             <p class="text-sm text-mute mb-4 pr-8">${WARRANTY_NOTE}</p>
             <div class="flex-1 min-h-0 overflow-auto">${renderWarrantyTable()}</div>
             <div class="flex flex-wrap gap-3 mt-4">
-                <a href="${routeHref('service')}#service-request" data-route="service" onclick="closeWarrantyModal()" class="btn btn-primary min-h-[2.5rem] text-sm">Contact our service team</a>
-                <button type="button" onclick="closeWarrantyModal()" class="btn btn-outline min-h-[2.5rem] text-sm">Close</button>
+                <a href="${routeHref('service')}#service-request" data-route="service" onclick="closeWarrantyModal()" class="btn btn-primary">Contact our service team</a>
+                <button type="button" onclick="closeWarrantyModal()" class="btn btn-outline">Close</button>
             </div>
         </div>`;
     warrantyReturnFocus = document.activeElement;
@@ -4406,8 +4406,8 @@ function openHomeStageCompare() {
             <h2 id="home-compare-title" class="type-md text-ink mt-1 mb-3">Compare ${buildSet.builds.map(buildLabelHtml).join(', ')}.</h2>
             ${lifestyle ? `<div class="home-compare-scroll">${renderBuildCompareTable(tempoBuildSet('lifestyle'))}</div>` : renderHomeCompare(product, buildSet)}
             <div class="flex flex-wrap gap-3 mt-4">
-                <a href="${routeHref('product-details', product.slug)}" data-route="product-details" data-slug="${product.slug}" onclick="closeHomeStageCompare()" class="btn btn-primary min-h-[2.5rem] text-sm">Build your ${product.name}</a>
-                <button type="button" onclick="closeHomeStageCompare()" class="btn btn-outline min-h-[2.5rem] text-sm">Close</button>
+                <a href="${routeHref('product-details', product.slug)}" data-route="product-details" data-slug="${product.slug}" onclick="closeHomeStageCompare()" class="btn btn-primary">Build your ${product.name}</a>
+                <button type="button" onclick="closeHomeStageCompare()" class="btn btn-outline">Close</button>
             </div>
         </div>`;
     homeCompareReturnFocus = document.activeElement;

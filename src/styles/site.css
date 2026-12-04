@@ -99,43 +99,30 @@
         align-items: center;
         justify-content: center;
         gap: 0.5rem;
-        min-height: 3rem;
-        padding: 0 1.5rem;
+        min-height: 2.75rem;
+        padding: 0 1.25rem;
         border-radius: 999px;
-        font-size: 0.9375rem;
+        font-size: 0.875rem;
         font-weight: 700;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         white-space: nowrap;
         transition: background-color 0.25s var(--ease), color 0.25s var(--ease), border-color 0.25s var(--ease);
     }
-    /* A smaller button (2026-11-17), for one that sits under small print (the homepage's warranty) */
-    .btn.btn-sm {
-        min-height: 2.25rem;
-        padding: 0 1rem;
-        font-size: 0.8125rem;
-    }
-    .btn-primary {
+    /* One button for the whole site (2026-12-04, the user's choice): the green one. Outline and on-dark
+       buttons draw the same; the admin keeps its own outlined buttons (.adm .btn-outline below). */
+    .btn-primary,
+    .btn-outline,
+    .btn-on-dark {
+        border: 0;
         background: var(--green);
         color: var(--on-green);
         box-shadow: 0 8px 20px -10px rgba(79, 110, 34, 0.7);
     }
-    .btn-primary:hover {
-        background: var(--ink);
-        color: var(--paper);
-    }
-    .btn-outline {
-        border: 1px solid currentColor;
-        color: var(--ink);
-    }
+    .btn-primary:hover,
     .btn-outline:hover {
         background: var(--ink);
-        border-color: var(--ink);
         color: var(--paper);
-    }
-    .btn-on-dark {
-        border: 1px solid rgba(246, 246, 242, 0.6);
-        color: var(--on-band);
     }
     .btn-on-dark:hover {
         background: var(--on-band);
@@ -153,16 +140,20 @@
     .link:hover {
         text-decoration-color: var(--ink);
     }
-    /* Every action link looks like a button (2026-12-01, the user's choice); phone numbers, emails and a link inside a
-       sentence ("Already a member? Log in") stay underlined text */
+    /* Every action link looks like a button (2026-12-01, the user's choice), the same green button as .btn since
+       2026-12-04; phone numbers, emails and a link inside a sentence ("Already a member? Log in") stay underlined text.
+       The admin keeps them outlined (.adm .link below). */
     .link:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link):not(.auth-forgot) {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 2.5rem;
-        padding: 0 1rem;
-        border: 1px solid currentColor;
+        min-height: 2.75rem;
+        padding: 0 1.25rem;
+        border: 0;
         border-radius: 999px;
+        background: var(--green);
+        color: var(--on-green);
+        box-shadow: 0 8px 20px -10px rgba(79, 110, 34, 0.7);
         font-size: 0.875rem;
         font-weight: 700;
         letter-spacing: 0.04em;
@@ -173,7 +164,9 @@
         transition: background-color 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
     }
     .link.text-xs:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link) { min-height: 2rem; padding: 0 0.625rem; font-size: 0.75rem; }
-    .link:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link):not(.auth-forgot):hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+    .link:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link):not(.auth-forgot):hover { background: var(--ink); color: var(--paper); }
+    .adm .link:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link):not(.auth-forgot) { border: 1px solid currentColor; background: transparent; box-shadow: none; color: var(--ink); }
+    .adm .link:not([href^="tel:"]):not([href^="mailto:"]):not(p > .link):not(.auth-forgot):hover { border-color: var(--ink); background: var(--ink); color: var(--paper); }
     .link:disabled { opacity: 0.4; pointer-events: none; }
 
     /* ---- Header menus (pillar dropdowns in the header) ---- */
@@ -528,7 +521,7 @@
 
     /* All carts: the Carts / Parts / Accessories row, and each card's Get a quote */
     .product-kinds { margin-top: 1.25rem; }
-    .product-quote { align-self: flex-start; min-height: 2.5rem; margin-top: 0.75rem; padding: 0 1rem; font-size: 0.875rem; }
+    .product-quote { align-self: flex-start; margin-top: 0.75rem; }
 
     /* The Red Series runs straight into the Golfer section below it, with no gap between them */
     .home-section.home-promo { padding-bottom: 0; }
@@ -647,7 +640,6 @@
     .home-stage-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(3.25rem, 7vw, 7rem); line-height: 0.9; letter-spacing: -0.02em; }
     /* The build's name on one line, and smaller buttons under it (2026-12-04) */
     .home-stage-copy .home-stage-title { white-space: nowrap; font-size: clamp(2.25rem, 4.2vw, 4.25rem); }
-    .home-stage-copy .btn { min-height: 2.5rem; padding: 0 1.125rem; font-size: 0.8125rem; }
     /* Hidden (2026-11-17; the build cards show each build's line). Kept in the page so the page-text edits of the
        description after it stay on the right text */
     .home-stage-copy .home-stage-tagline { display: none; }
@@ -719,7 +711,7 @@
     /* Under the build cards, as wide as them (2026-11-17) */
     .home-stage-shown { display: flex; flex-direction: column; align-items: flex-end; gap: 0.625rem; margin-top: 0.75rem; font-size: 0.875rem; color: var(--ink-2); }
     .home-stage-shown b { color: var(--ink); font-weight: 600; }
-    .home-stage-compare { min-height: 2.5rem; padding: 0 1.25rem; font-size: 0.875rem; margin-top: 0.25rem; }
+    .home-stage-compare { margin-top: 0.25rem; }
     /* The Compare pop-up (2026-11-17): three columns, the builds' photos on top, then each row's part photo and line */
     /* Compact so the whole comparison fits one screen: each part's photo small, beside its line */
     .home-compare { display: grid; grid-template-columns: 7.5rem repeat(3, minmax(0, 1fr)); column-gap: 1.25rem; }
@@ -3811,7 +3803,7 @@
     .adm .field label { font-size: 0.75rem; font-weight: 600; color: var(--ink-2); }
     .adm .field input, .adm .field select { min-height: 2.25rem; height: 2.25rem; padding: 0 0.625rem; }
     .adm .field textarea { padding: 0.5rem 0.625rem; }
-    .adm .btn-outline { border-color: var(--field-border); background: var(--adm-panel); color: var(--ink); }
+    .adm .btn-outline { border: 1px solid var(--field-border); background: var(--adm-panel); box-shadow: none; color: var(--ink); }
     .adm .btn-outline:hover { border-color: var(--field-border); background: var(--adm-hover); color: var(--ink); }
     /* A table's column heads stay in view while it scrolls; the long lists scroll inside their panel */
     .adm .admin-table thead th, .adm .bundle-table .bundle-columns th { position: sticky; top: 0; z-index: 1; }
