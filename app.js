@@ -9051,8 +9051,33 @@ function renderProductDetailsPage() {
     `;
 }
 
+// The utility carts' cards (2026-12-04, the user's text): a title, bullets and the button's text, all editable in the
+// admin's Site content ("model-cards", applied by account.js). A bullet's words before its first colon are bold
+const MODEL_CARD_KEYS = ['ca300', 'ca500', 'ca700'];
+const MODEL_CARDS = {
+    ca300: { title: '', button: '', bullets: [
+        'Performance: 70 km range per charge and 25 km/h max top speed.',
+        'Powertrain & Battery: 5.0 kW AC motor powered by a 72V Standard Utility Lithium battery (4.5-hour charge time).',
+        'Capacity: 2-seat configuration with an integrated cargo box.',
+        'Build & Controls: Aluminum box frame chassis equipped with a Curtis 350A controller and dual rear mechanical brakes.'] },
+    ca500: { title: '', button: '', bullets: [
+        'Performance: 75 km range per charge and 30 km/h max top speed.',
+        'Powertrain & Battery: 6.3 kW heavy-duty AC torque motor powered by a 72V Heavy-Duty Lithium battery (4.0-hour charge time).',
+        'Capacity: 2-seat configuration with an integrated cargo box.',
+        'Build & Controls: Rust-proof Armor-Plex aluminum frame equipped with a Curtis 400A industrial controller and 4-wheel mechanical disc brakes.'] },
+    // (the text the user sent for the 700 was the 500's again, 2026-12-04: the same until marketing corrects it)
+    ca700: { title: '', button: '', bullets: [
+        'Performance: 75 km range per charge and 30 km/h max top speed.',
+        'Powertrain & Battery: 6.3 kW heavy-duty AC torque motor powered by a 72V Heavy-Duty Lithium battery (4.0-hour charge time).',
+        'Capacity: 2-seat configuration with an integrated cargo box.',
+        'Build & Controls: Rust-proof Armor-Plex aluminum frame equipped with a Curtis 400A industrial controller and 4-wheel mechanical disc brakes.'] }
+};
+const modelCardBullet = t => { const m = /^([^:]{1,40}):s*(.*)$/.exec(String(t)); return m ? `<strong class="text-ink">${attrText(m[1])}:</strong> ${attrText(m[2])}` : attrText(t); };
+
 function renderSegmentModelCard(segmentId, subId, modelKey) {
     const model = VEHICLE_MODELS[modelKey];
+    const card = MODEL_CARDS[modelKey] || {};
+    const bullets = (card.bullets || []).map(b => String(b).trim()).filter(Boolean);
     const product = model.slug ? PRODUCTS_DATA.find(p => p.slug === model.slug) : null;
     const quoteRef = (product ? product.slug : model.name).replace(/'/g, "\\'");
 
@@ -9065,12 +9090,12 @@ function renderSegmentModelCard(segmentId, subId, modelKey) {
                     : '<span class="text-sm text-ink-2">Photo to follow</span>'}
             </${product ? 'a' : 'div'}>
             <div class="pt-5 flex flex-col gap-2 flex-1">
-                <h3 class="type-md text-ink">${model.label || model.name}${model.badge ? ` <span class="font-sans text-sm text-green-text align-middle">${model.badge}</span>` : ''}</h3>
+                <h3 class="type-md text-ink">${card.title ? attrText(card.title) : model.label || model.name}${model.badge ? ` <span class="font-sans text-sm text-green-text align-middle">${model.badge}</span>` : ''}</h3>
                 ${model.label ? `<p class="text-sm text-mute -mt-1">${model.name}</p>` : ''}
-                ${product ? `<p class="text-[0.9375rem]">${product.tagline}</p>` : ''}
+                ${bullets.length ? `<ul class="model-card-bullets">${bullets.map(b => `<li>${modelCardBullet(b)}</li>`).join('')}</ul>` : product ? `<p class="text-[0.9375rem]">${product.tagline}</p>` : ''}
                 ${product && getProductBuildSet(product) ? `<p class="text-sm text-mute">${getProductBuildSet(product).builds.map(buildLabelHtml).join(' · ')}</p>` : ''}
                 <div class="mt-auto pt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-                    <button type="button" onclick="openQuoteModal('${quoteRef}')" class="link text-sm">Get a quote</button>
+                    <button type="button" onclick="openQuoteModal('${quoteRef}')" class="link text-sm">${card.button ? attrText(card.button) : 'Get a quote'}</button>
                 </div>
             </div>
         </div>
@@ -9214,6 +9239,45 @@ const RESORT_TYPES = [
         subs: ['utility-operations', 'fit-to-task'] }
 ];
 
+// The Resorts page's hero photos (2026-12-04, the user's choice): set in the admin's Site content ("resort-hero",
+// applied by account.js). None: the homepage's Resorts tile photo. More than one: they take turns (initResortHero)
+const RESORT_HERO_PHOTOS = [];
+const RESORT_HERO_MS = 4500;
+let resortHeroTimer = 0;
+
+function renderResortHeroMedia(tile) {
+    const photos = RESORT_HERO_PHOTOS.length ? RESORT_HERO_PHOTOS : [{ image: tile.image, alt: tile.alt }];
+    if (photos.length === 1) return `<img class="seg-hero-img" src="${attrText(photos[0].image)}" alt="${attrText(photos[0].alt || '')}" fetchpriority="high">`;
+    setTimeout(initResortHero, 0);
+    // the first photo sets the frame's size; the others lie over it, cropped to it
+    return `<div class="resort-hero-frame" aria-roledescription="carousel" aria-label="Resort photos">
+            ${photos.map((p, i) => `<img class="seg-hero-img resort-hero-slide${i === 0 ? ' is-active' : ''}" src="${attrText(p.image)}" alt="${attrText(p.alt || '')}"${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}${i === 0 ? '' : ' aria-hidden="true"'}>`).join('')}
+        </div>
+        <div class="resort-hero-dots" role="group" aria-label="Choose a photo">${photos.map((_, i) => `<button type="button" aria-label="Photo ${i + 1} of ${photos.length}" aria-pressed="${i === 0}" onclick="showResortHero(${i}, true)"></button>`).join('')}</div>`;
+}
+
+function showResortHero(i, byHand) {
+    const slides = [...document.querySelectorAll('.resort-hero-slide')];
+    if (!slides.length) return;
+    const n = ((i % slides.length) + slides.length) % slides.length;
+    slides.forEach((s, k) => { s.classList.toggle('is-active', k === n); s.setAttribute('aria-hidden', String(k !== n)); });
+    document.querySelectorAll('.resort-hero-dots button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === n)));
+    if (byHand) initResortHero(); // a photo chosen by hand stays its full time
+}
+
+// Turns every RESORT_HERO_MS, not while hovered or with motion turned down, and stops when the page changes
+function initResortHero() {
+    clearInterval(resortHeroTimer);
+    const frame = document.querySelector('.resort-hero-frame');
+    if (!frame || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    resortHeroTimer = setInterval(() => {
+        if (!frame.isConnected) { clearInterval(resortHeroTimer); return; }
+        if (frame.matches(':hover') || document.hidden) return;
+        const slides = [...frame.querySelectorAll('.resort-hero-slide')];
+        showResortHero(slides.findIndex(s => s.classList.contains('is-active')) + 1);
+    }, RESORT_HERO_MS);
+}
+
 function renderResortPage(segment) {
     const tile = HOME_USE_TILES.find(t => t.route === 'segment' && t.slug === segment.id);
     // A menu link to a card opens its type (openSegment); otherwise the page starts on Standard Passenger
@@ -9232,7 +9296,7 @@ function renderResortPage(segment) {
                 <a href="${routeHref('segment', segment.id)}#resort-types" onclick="event.preventDefault(); document.getElementById('resort-types').scrollIntoView({ behavior: scrollBehavior() })" class="btn btn-primary">Explore</a>
             </div>
             <div class="resort-hero-media">
-                <img class="seg-hero-img" src="${tile.image}" alt="${attrText(tile.alt)}" fetchpriority="high">
+                ${renderResortHeroMedia(tile)}
                 <button type="button" onclick="openQuoteModal()" class="btn btn-outline">Get a quote</button>
             </div>
         </section>
@@ -9561,13 +9625,8 @@ const SERVICE_GROUPS = [
         { name: 'Coastal rust and anti-corrosion care', cart: 'own', text: 'Rust treatment and protective coating for carts kept near the sea.' },
         { name: 'Custom commercial fabrication', tag: 'Utility, cargo, ambulance', cart: 'own', text: 'Cargo beds, utility boxes and stretcher builds on your cart\'s chassis.' },
         { name: 'Tournament and event tech standby', cart: 'own', onsite: true, text: 'A technician and spare parts on site through your tournament or event.' }
-    ] },
-    { id: 'trade', title: 'Buy, sell or rent', items: [
-        { name: 'Pre-purchase cart inspection', cart: 'buying', onsite: true, text: 'Buying a used cart? We inspect it before you pay.' },
-        { name: 'Cart trade-in, consignment and valuation', cart: 'selling', text: 'Trade your cart in towards a new one, have us sell it for you, or find out what it\'s worth.' },
-        { name: 'Short-term event and wedding rentals', cart: false, onsite: true, text: 'Carts for weddings, events and shoots, delivered and collected.' },
-        { name: 'Corporate long-term fleet leasing', cart: false, onsite: true, text: 'Carts for your property or company on a long-term lease.' }
     ] }
+    // (Buy, sell or rent: its inspection, trade-in, rental and leasing services were taken off, 2026-12-04, the user's choice)
 ];
 const SERVICE_LIST = SERVICE_GROUPS.flatMap(g => g.items);
 
@@ -9657,7 +9716,7 @@ function renderServiceCards() {
     if (servicePath === 'upgrade') return renderUpgradeCards();
     if (servicePath === 'parts') return renderPartsGrid();
     const cart = serviceCart();
-    // (the Repair path: its own services; fleets, trade-ins and rentals have their section further down, 2026-12-01)
+    // (the Repair path: its own services; fleet care has its section further down, 2026-12-01)
     const groups = (servicePath === 'repair' ? SERVICE_GROUPS.filter(g => g.id === 'fix')
         : serviceAudience === 'fleet' ? [SERVICE_GROUPS[2], ...SERVICE_GROUPS.filter(g => g.id !== 'fleet')] : SERVICE_GROUPS)
         .map(g => ({ ...g, items: g.items.filter(i => !i.noCard) }));
@@ -10617,13 +10676,13 @@ async function sendPartsCart(e) {
     showRequestSent(reference, 'Our sales team will confirm the prices and stock, then contact you.');
 }
 
-// --- Fleets, trade-ins and rentals: their own section, below the paths ---
+// --- Fleet care: its own section, below the parts (2026-12-04: buying, selling and renting taken off) ---
 function renderMoreServices() {
-    const groups = SERVICE_GROUPS.filter(g => g.id === 'fleet' || g.id === 'trade');
+    const groups = SERVICE_GROUPS.filter(g => g.id === 'fleet');
     return `
         <section id="service-more" data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12" aria-labelledby="service-more-title">
-            <h2 id="service-more-title" class="type-lg text-ink mb-2">Fleets, trade-ins and rentals.</h2>
-            <p class="measure text-ink-2 mb-4">For resorts, courses and companies, and for buying, selling or renting a cart.</p>
+            <h2 id="service-more-title" class="type-lg text-ink mb-2">Fleet care.</h2>
+            <p class="measure text-ink-2 mb-4">For resorts, hotels, golf courses and companies: scheduled maintenance, overhauls and custom builds for the whole fleet.</p>
             ${groups.map(g => `
                 <div class="grid lg:grid-cols-12 gap-6 py-8 border-t border-line">
                     <h3 class="type-md text-ink lg:col-span-3">${g.title}</h3>
@@ -10659,7 +10718,7 @@ function renderServicePage() {
                 <div class="max-w-3xl mx-auto text-center space-y-6">
                     <p class="text-sm text-mute">Service and Parts</p>
                     <h1 id="service-title" class="type-xl text-ink">We keep you rolling.</h1>
-                    <p class="measure mx-auto">Repairs, upgrades, fleet care, trade-ins and rentals from our service team, for Club Car and other brands, at your home, on your site or at our branches.</p>
+                    <p class="measure mx-auto">Repairs, upgrades and fleet care from our service team, for Club Car and other brands, at your home, on your site or at our branches.</p>
                     <!-- Parts and Accessories lives under Service and Support (website review) -->
                     <a href="service/" onclick="event.preventDefault(); openServicePath('parts')" class="link inline-block">Shop parts and accessories</a>
                 </div>
@@ -10797,8 +10856,7 @@ function renderServicePage() {
             </div>
         </section>
 
-        ${renderMoreServices()}
-
+        <!-- (2026-12-04, the user's choice) where the fleet section was: straight after the paths, before fleet care -->
         <!-- The white Tempo rises in, turns a little as the page scrolls; hover or tap a ping for what we do there -->
         <section class="home-section svc-parts" data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} aria-labelledby="svc-parts-title">
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
@@ -10830,6 +10888,8 @@ function renderServicePage() {
                 </div>
             </div>
         </section>
+
+        ${renderMoreServices()}
 
         <section data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid lg:grid-cols-12 gap-10 lg:gap-12">
             <div class="lg:col-span-4 space-y-4">

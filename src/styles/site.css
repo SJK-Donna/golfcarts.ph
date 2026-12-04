@@ -4228,6 +4228,18 @@
 .resort-page { --resort-olive: #658D1B; --resort-cream: #F6F6F2; --resort-orange: #FAA941; } /* cream to the site's off-white (2026-12-04, the user's choice) */
 html:not([data-theme="dark"]) .resort-page { background: #FFFFFF; }
 .resort-hero-media { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+/* More than one hero photo (2026-12-04): they fade in turn, each cropped to the first one's frame; dots under them */
+.resort-hero-frame { position: relative; }
+.resort-hero-frame .resort-hero-slide { opacity: 0; transition: opacity 0.9s var(--ease); }
+.resort-hero-frame .resort-hero-slide:not(:first-child) { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; object-fit: cover; }
+.resort-hero-frame .resort-hero-slide.is-active { opacity: 1; }
+/* The utility carts' bullets (2026-12-04): under the title, green dots; the card's button stays at its foot */
+.model-card-bullets { display: grid; gap: 0.5rem; padding-left: 1.125rem; list-style: disc; font-size: 0.9375rem; line-height: 1.5; color: var(--ink-2); }
+.model-card-bullets li::marker { color: var(--green); }
+.resort-hero-dots { display: flex; gap: 0.5rem; margin-top: -0.5rem; }
+.resort-hero-dots button { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--line); }
+.resort-hero-dots button[aria-pressed="true"] { background: var(--green); }
+@media (prefers-reduced-motion: reduce) { .resort-hero-frame .resort-hero-slide { transition: none; } }
 @media (min-width: 1024px) {
     .resort-hero .seg-hero-img { height: calc(100svh - 4rem - 8rem); }
 }
