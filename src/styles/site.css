@@ -1251,8 +1251,7 @@
     #sr-fields[hidden], #sr-review[hidden], #sr-running[hidden], #sr-running-note[hidden], #sr-date-field[hidden] { display: none !important; }
     .svc-urgent { padding: 0.875rem 1.125rem; border-left: 3px solid var(--ink); background: var(--stone); font-size: 0.9375rem; }
 
-    /* ---- Service page stage: the white Tempo on a light studio backdrop (the homepage stage's light), its pings,
-       and the team ring under it ---- */
+    /* ---- Service page stage: the white Tempo on a light studio backdrop (the homepage stage's light), its pings ---- */
     .svc-stage {
         background: radial-gradient(ellipse 70% 80% at 72% 55%, #FFFFFF 0%, var(--paper) 55%, var(--stone) 100%);
         padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(2rem, 5vw, 4rem);
@@ -1261,22 +1260,6 @@
     .svc-stage-grid { display: grid; gap: 2.5rem; align-items: center; }
     @media (min-width: 1024px) { .svc-stage-grid { grid-template-columns: 5fr 7fr; gap: 3rem; } }
     .svc-stage .svc-urgent { background: rgba(255, 255, 255, 0.6); }
-    .svc-stage .svc-ring-stage { margin-top: 1.5rem; }
-    @media (min-width: 640px) { .svc-stage .svc-ring-stage:not(.is-flat) { height: 480px; } }
-    /* The rows beside the ring (wide screens): the same white cards, moved by the ring's script so the photos run
-       in from the left, round the ring and out to the right */
-    .svc-film { display: none; }
-    @media (min-width: 1024px) {
-        .svc-film { display: block; position: absolute; top: 0; height: 480px; overflow: hidden; }
-        .svc-film-left { left: 0; right: calc(50% + 320px); -webkit-mask-image: linear-gradient(to right, transparent, #000 25%, #000 90%, transparent); mask-image: linear-gradient(to right, transparent, #000 25%, #000 90%, transparent); }
-        .svc-film-right { left: calc(50% + 320px); right: 0; -webkit-mask-image: linear-gradient(to left, transparent, #000 25%, #000 90%, transparent); mask-image: linear-gradient(to left, transparent, #000 25%, #000 90%, transparent); }
-    }
-    .svc-film-track { display: flex; align-items: flex-start; width: max-content; padding-top: 66px; will-change: transform; }
-    .svc-film-card { flex: 0 0 250px; height: 360px; margin: 0 18px 0 0; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 18px 40px -18px rgba(21, 23, 20, 0.45); }
-    .svc-film-card img { display: block; width: 100%; height: 280px; object-fit: cover; pointer-events: none; }
-    .svc-film-card[data-service] { cursor: pointer; }
-    .svc-film-card[data-service]:hover figcaption { text-decoration: underline; text-underline-offset: 3px; }
-    .svc-ring-stage.is-flat .svc-film { display: none; }
     .svc-parts { background: radial-gradient(ellipse 55% 70% at 50% 62%, #FFFFFF 0%, var(--paper) 60%); }
     .svc-cart { opacity: 0; transform: translateY(70px); transition: opacity 1.1s var(--ease), transform 1.6s cubic-bezier(0.16, 1, 0.3, 1); }
     .svc-cart.is-in { opacity: 1; transform: none; }
@@ -1285,7 +1268,6 @@
     .svc-cart-canvas { position: absolute; inset: 0; height: 100%; opacity: 0; transition: opacity 0.4s; }
     .svc-cart-frame.is-live .svc-cart-canvas { opacity: 1; }
     .svc-cart-frame.is-live .svc-cart-img { opacity: 0; }
-    .svc-cart-hint { margin-top: 0.75rem; text-align: center; font-size: 0.8125rem; color: var(--mute); }
     /* A ping: a green dot with a ring that grows and fades; the open one is ringed. Its label opens beside the cart */
     .svc-ping { position: absolute; width: 2.75rem; height: 2.75rem; margin: -1.375rem 0 0 -1.375rem; z-index: 2; }
     .svc-ping-btn { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -1336,32 +1318,6 @@
     .svc-ping-btn:focus-visible { outline: none; }
     .svc-ping-btn:focus-visible .svc-ping-dot { box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px var(--ink); }
 
-    .svc-ring-stage { position: relative; height: 470px; margin-top: 2rem; perspective: 1500px; touch-action: pan-y; cursor: grab; user-select: none; }
-    .svc-ring-stage:active { cursor: grabbing; }
-    /* the floor the ring stands on */
-    .svc-ring-stage::after { content: ''; position: absolute; left: 50%; bottom: 18px; width: min(760px, 92%); height: 70px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(21, 23, 20, 0.16), transparent); }
-    .svc-ring { --a: 0deg; --r: 360px; position: absolute; left: 50%; top: 24px; width: 250px; height: 360px; margin-left: -125px; transform-style: preserve-3d; transform: translateZ(calc(var(--r) * -1)) rotateX(-7deg) rotateY(var(--a)); }
-    .svc-panel { position: absolute; inset: 0; margin: 0; transform: rotateY(calc(var(--i) * 45deg)) translateZ(var(--r)); transition: opacity 0.3s; backface-visibility: hidden; }
-    .svc-panel.is-back { pointer-events: none; }
-    .svc-panel-btn { display: block; width: 100%; height: 100%; padding: 0; text-align: left; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 18px 40px -18px rgba(21, 23, 20, 0.45); cursor: pointer; }
-    .svc-panel-btn:disabled { cursor: default; }
-    .svc-panel-btn img { display: block; width: 100%; height: 280px; object-fit: cover; pointer-events: none; }
-    .svc-panel figcaption, .svc-film-card figcaption { padding: 0.625rem 0.75rem; font-size: 0.875rem; font-weight: 600; color: var(--ink); line-height: 1.3; }
-    .svc-panel figcaption small, .svc-film-card figcaption small { display: block; margin-top: 0.125rem; font-weight: 400; font-size: 0.75rem; color: var(--mute); }
-    .svc-panel-btn:not(:disabled):hover figcaption, .svc-panel-btn:focus-visible figcaption { text-decoration: underline; text-underline-offset: 3px; }
-    /* Phones: a strip to swipe through */
-    @media (max-width: 639px) {
-        .svc-ring-stage { height: auto; perspective: none; cursor: auto; touch-action: auto; }
-        .svc-ring-stage::after { display: none; }
-        .svc-ring { position: static; width: auto; height: auto; margin: 0; transform: none; display: flex; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 1.25rem 1rem; }
-        .svc-panel { position: relative; flex: 0 0 72%; height: 360px; transform: none; opacity: 1 !important; scroll-snap-align: center; }
-        .svc-panel.is-back { pointer-events: auto; }
-    }
-    /* Reduced motion: a still grid */
-    .svc-ring-stage.is-flat { height: auto; perspective: none; cursor: auto; }
-    .svc-ring-stage.is-flat::after { display: none; }
-    .svc-ring-stage.is-flat .svc-ring { position: static; width: auto; height: auto; margin: 0 auto; max-width: 1100px; transform: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; padding: 0 1.25rem; }
-    .svc-ring-stage.is-flat .svc-panel { position: relative; height: 360px; transform: none; }
     @media (prefers-reduced-motion: reduce) {
         .svc-cart { opacity: 1; transform: none; transition: none; }
         .svc-ping-dot::after { animation: none; }
@@ -1954,7 +1910,8 @@
     }
     /* Three columns like a pricing table (2026-11-19): the chosen build raised above the other two, with a shadow;
        each card's Confirm button sits at its foot, level across the row */
-    .build-tiers { align-items: center; padding: 1.5rem 0; }
+    /* (2026-12-04) the cards the same height, so the extra features and the buttons line up at their feet */
+    .build-tiers { align-items: stretch; padding: 1.5rem 0; }
     .build-tiers > .build-card { transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease), border-color 0.25s var(--ease); }
     @media (min-width: 768px) {
         .build-tiers > .build-card { transform: scale(0.95); opacity: 0.92; }
@@ -2038,11 +1995,18 @@
     .build-card-list > li::before { top: 0.2em; width: 0.875rem; height: 0.875rem; background: var(--green);
         -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.25 3.25L13 5' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.25 3.25L13 5' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
-    .build-card-rating { display: flex; gap: 0.125rem; margin-top: 0.375rem; color: var(--green); }
+    /* the extra features (blank until marketing fills them): at the card's bottom, lined up across the cards */
+    .build-card-extras { margin-top: auto; }
+    .build-card-extras > li { min-height: 1.4em; }
     .build-tiers .build-card > button > .text-sm { font-size: 0.75rem; }
     .build-tiers .build-card > label { padding: 0 1.25rem 0.75rem; font-size: 0.75rem; }
     .build-tiers .build-card-confirm { padding: 0 1.25rem 1rem; }
     .build-tiers .build-card-confirm .btn { min-height: 2.75rem; font-size: 0.875rem; }
+    /* "Confirm Scratch Golfer Build" wraps to two lines on a narrow card, not past its edges (2026-12-04) */
+    .build-card-confirm .btn { white-space: normal; text-align: center; line-height: 1.2; padding-block: 0.5rem; }
+    /* (where a name wraps, every button two lines high, so the rows stay level across the cards) */
+    @media (min-width: 768px) and (max-width: 1279px) { .build-tiers .build-card-confirm .btn { min-height: 3.5rem; } }
+    @media (min-width: 768px) and (max-width: 1023px) { .build-tiers .build-card-confirm .btn { padding-inline: 0.75rem; font-size: 0.75rem; letter-spacing: 0.02em; } }
     /* The chosen one: a green top band, its check and button green, the others muted */
     .build-tiers > .build-card-active { border-top: 6px solid var(--green); }
     @media (min-width: 768px) {
@@ -3948,11 +3912,25 @@
     }
     .pb-img-empty { display: flex; align-items: center; justify-content: center; min-height: 8rem; background: var(--stone); font-size: 0.875rem; color: var(--mute); }
     .pb-banner { position: relative; display: flex; align-items: flex-end; min-height: 26rem; overflow: hidden; }
+    /* Its height and width, chosen in the builder (2026-12-04): Short, Medium, Tall or Full screen (the screen under
+       the header); edge to edge, the page's width, or narrow and centred, with space around a boxed one */
+    .pb-banner-s { min-height: 18rem; }
     .pb-banner-l { min-height: 36rem; }
+    .pb-banner-screen { min-height: calc(100svh - 4rem); }
     @media (min-width: 1024px) {
         .pb-banner { min-height: 32rem; }
+        .pb-banner-s { min-height: 22rem; }
         .pb-banner-l { min-height: 44rem; }
+        .pb-banner-screen { min-height: calc(100svh - 4rem); }
     }
+    .pb-banner-w-page, .pb-banner-w-narrow { margin: 0 auto; padding: 2rem 1.25rem; }
+    .pb-banner-w-page { max-width: 85rem; }
+    .pb-banner-w-narrow { max-width: 60rem; }
+    @media (min-width: 640px) { .pb-banner-w-page, .pb-banner-w-narrow { padding-inline: 2rem; } }
+    @media (min-width: 1024px) { .pb-banner-w-page { padding-inline: 3rem; } }
+    .pb-banner-w-page .pb-banner, .pb-banner-w-narrow .pb-banner { border-radius: 8px; }
+    .pb-banner-w-page .pb-banner > .max-w-site, .pb-banner-w-narrow .pb-banner > .max-w-site { padding-inline: 1.5rem; }
+    @media (min-width: 640px) { .pb-banner-w-page .pb-banner > .max-w-site, .pb-banner-w-narrow .pb-banner > .max-w-site { padding-inline: 2.5rem; } }
     .pb-banner-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .pb-banner-shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(11, 12, 10, 0.78), rgba(11, 12, 10, 0.12) 65%); }
     .pb-banner > .max-w-site { position: relative; width: 100%; }
@@ -4227,15 +4205,8 @@
 .parts-buy button:disabled { opacity: 0.45; cursor: default; filter: none; }
 .parts-buy .parts-buy-add { font-size: 0.8125rem; font-weight: 600; color: var(--ink); background: var(--green); border-inline: 1px solid rgba(0, 0, 0, 0.12); }
 
-/* Service and Parts hero: the text and the turning photos fit one screen (2026-12-02); shorter screens scale the photos down */
-.svc-stage { padding-top: clamp(1.5rem, 3vw, 2.5rem); padding-bottom: 1rem; }
-@media (min-width: 640px) {
-    .svc-stage .svc-ring-stage { margin-top: 0.5rem; }
-    @media (max-height: 1000px) { .svc-stage .svc-ring-stage { zoom: 0.85; } }
-    @media (max-height: 880px) { .svc-stage .svc-ring-stage { zoom: 0.75; } }
-    @media (max-height: 780px) { .svc-stage .svc-ring-stage { zoom: 0.6; } }
-    @media (max-height: 680px) { .svc-stage .svc-ring-stage { zoom: 0.55; } }
-}
+/* Service and Parts hero (2026-12-02; its turning photos removed 2026-12-04) */
+.svc-stage { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
 
 /* Resorts & Hospitality hero (2026-12-02): text and the whole photo in one screen; side by side on wide screens */
 .seg-hero { display: grid; gap: 1.75rem; padding-top: clamp(1.5rem, 3vw, 2.5rem); padding-bottom: 1.5rem; text-align: center; }

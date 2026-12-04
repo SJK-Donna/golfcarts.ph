@@ -1156,10 +1156,10 @@ function getTempoOptionGroupsLegacy(product, i) {
     }
     if (m.audioUpgrades[i].length) add({ id: 'audio', section: 'Upgrades', title: 'Audio', type: 'multi', options: m.audioUpgrades[i] });
     if (m.electronicsAddOns[i].length) add({ id: 'charging', section: 'Upgrades', title: 'Charging', type: 'multi', options: m.electronicsAddOns[i] });
-    // Driver attachment (2026-11-26, the user's choice): an upgrade, one tick for the premium steering wheel and its
-    // scorecard holder, quoted as two lines
-    if (m.steering[i].length) add({ id: 'steering', section: 'Upgrades', title: 'Driver attachment', type: 'flag', label: 'Premium Steering Wheel with Scorecard Holder',
-        rowsFor: o => (o.steering ? [['Steering wheel', m.steering[i][0]], ['Scorecard holder', m.steering[i][1]]] : []) });
+    // Driver attachment: the premium steering wheel and its scorecard holder, included on Pro / Elite, not an add-on
+    // (2026-12-04, the user's rule), quoted as two lines
+    if (m.steering[i].length) add({ id: 'steering', section: 'Included', title: 'Driver attachment', type: 'fixed', value: 'Premium Steering Wheel with Scorecard Holder',
+        rowsFor: () => [['Steering wheel', m.steering[i][0]], ['Scorecard holder', m.steering[i][1]]] });
     if (m.overhead[line][i].length) add({ id: 'overhead', covers: ['audio'], section: 'Accessories', title: 'Overhead attachment', type: 'optional', options: m.overhead[line][i] });
     // Tinted windshield: not on Golf / Essential (2026-11-26, the user's choice)
     // Scratch / Signature and Pro / Elite: tinted, or the premium hinged one, as an upgrade (2026-11-27, the user's choice)
@@ -8436,12 +8436,15 @@ function renderBuildCompareTable(buildSet) {
         </div>`;
 }
 
-// A Tempo build's level as green checks under its name: 3 on Scratch / Signature, 5 on Pro / Elite, none on Golfer /
-// Essential (2026-12-04, the user's choice)
-const BUILD_CHECK_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.25 3.25L13 5"/></svg>';
-function buildCardRating(product, k) {
+// A Tempo build's extra features: 3 lines on Scratch / Signature, 5 on Pro / Elite, none on Golfer / Essential, at the
+// bottom of the card so they line up across the cards. Blank for now: marketing fills them in here, by build id
+// (2026-12-04, the user's choice)
+const BUILD_EXTRA_FEATURES = {};
+function buildCardExtras(product, b, k) {
     const n = isTempoVersion(product) ? [0, 3, 5][k] : 0;
-    return n ? `<span class="build-card-rating" role="img" aria-label="Level ${k + 1} of 3">${BUILD_CHECK_SVG.repeat(n)}</span>` : '';
+    if (!n) return '';
+    const text = BUILD_EXTRA_FEATURES[b.id] || [];
+    return `<ul class="home-list build-card-list build-card-extras text-sm">${Array.from({ length: n }, (_, j) => `<li>${text[j] || ''}</li>`).join('')}</ul>`;
 }
 
 // One build card. focus: the chosen build drawn large (see renderFocusedBuilds)
@@ -8458,13 +8461,13 @@ function renderBuildCard(product, b, k, focus) {
                             <span>
                                 <span class="block type-md text-ink">${buildLabelHtml(b)}</span>
                                 <span class="block text-sm text-mute mt-1">${b.tagline}</span>
-                                ${buildCardRating(product, k)}
                             </span>
                             <span class="build-card-check" aria-hidden="true"></span>
                         </span>
                         <ul class="home-list build-card-list text-sm">
                             ${b.includes.map(x => `<li>${x}</li>`).join('')}
                         </ul>
+                        ${buildCardExtras(product, b, k)}
                         ${b.note && !pkg ? `<span class="block text-sm text-mute mt-auto">${b.note}</span>` : ''}
                         ${b.proposed ? '<span class="block text-sm text-green-text font-medium">Proposed package, confirmed in your quote</span>' : ''}
                     </button>
@@ -8474,7 +8477,7 @@ function renderBuildCard(product, b, k, focus) {
                             <span>${b.note}</span>
                         </label>` : ''}
                     ${isTempoVersion(product) ? `<div class="build-card-confirm px-5 lg:px-6 pb-5 lg:pb-6">
-                        <button type="button" onclick="confirmBuildLevel('${b.id}')" class="btn ${b.id === detailBuild.level ? 'btn-primary' : 'btn-outline'} w-full">${b.id === detailBuild.level && detailBuild.confirmed ? 'Confirmed: choose colors' : 'Confirm ' + buildLabelHtml(b)}</button>
+                        <button type="button" onclick="confirmBuildLevel('${b.id}')" class="btn ${b.id === detailBuild.level ? 'btn-primary' : 'btn-outline'} w-full">${b.id === detailBuild.level && detailBuild.confirmed ? 'Confirmed: choose colors' : `<span>Confirm ${buildLabelHtml(b)} Build</span>`}</button>
                     </div>` : ''}
                     </div>`;
 }
@@ -9628,17 +9631,6 @@ document.addEventListener('click', e => { if (servicePingOpen >= 0 && !e.target.
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && servicePingOpen >= 0) showServicePing(-1); });
 window.addEventListener('resize', () => { if (servicePingOpen >= 0) drawServicePingLine(true); });
 
-// Our service team at work (photos from the team, 2026-11-12), in the turning ring under the hero
-const SERVICE_TEAM_PHOTOS = [
-    { src: 'image/Service/front-end-check.jpg', alt: 'Two technicians checking the front end of a black Club Car on a jack.', title: 'Front-end and suspension checks', service: 'Mobile home service' },
-    { src: 'image/Service/battery-test.jpg', alt: 'A multimeter reading 54.0 volts over a cart\'s open battery bay.', title: 'Battery health test', service: 'Lithium battery conversion' },
-    { src: 'image/Service/lithium-install.jpg', alt: 'A technician fitting a 51.2 V lithium battery pack under a cart\'s seat.', title: 'Lithium battery installs', service: 'Lithium battery conversion' },
-    { src: 'image/Service/dash-electrical.jpg', alt: 'A technician working on the wiring behind a cart\'s dash.', title: 'Electrical diagnosis', service: 'Emergency breakdown and flatbed transport' },
-    { src: 'image/Service/wheel-service.jpg', alt: 'A technician tightening a rear wheel with an impact driver.', title: 'Wheels and tires', service: 'Mobile home service' },
-    { src: 'image/Service/wiring-repair.jpg', alt: 'Hands repairing the wiring under a cart\'s dash, above the pedals.', title: 'Wiring repairs', service: 'Emergency breakdown and flatbed transport' },
-    { src: 'image/Service/wheel-removal.jpg', alt: 'A technician removing a rear wheel from a cart.', title: 'Tire changes', service: 'Mobile home service' },
-    { src: 'image/Service/service-report.jpg', alt: 'A technician filling in the digital service report on a tablet.', title: 'A digital report after every visit', service: '' }
-];
 let serviceAudience = 'owner'; // 'owner' or 'fleet': fleets see their services first
 let serviceChosen = null;      // the service picked on a card or in the form (its name), marked on its card
 let serviceQuery = '';         // the search over the service cards
@@ -9871,93 +9863,6 @@ function initServiceStage() {
     };
 }
 
-// The team ring: eight photos around a slowly turning cylinder. It stops while hovered or dragged, turns by
-// dragging, and the panels facing away fade. Phones get a swipe strip, reduced motion a plain grid (both in CSS)
-let serviceRing = null;
-
-function initServiceRing() {
-    if (serviceRing) serviceRing.stop();
-    serviceRing = null;
-    const stage = document.getElementById('svc-ring-stage'), ring = document.getElementById('svc-ring');
-    if (!stage || !ring) return;
-    if (!window.matchMedia || !window.IntersectionObserver) return; // the build's pre-render has neither
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const narrow = window.matchMedia('(max-width: 639px)');
-    if (reduce) { stage.classList.add('is-flat'); return; }
-    const panels = [...ring.querySelectorAll('.svc-panel')];
-    const step = 360 / panels.length;
-    const films = [...stage.querySelectorAll('.svc-film-track')];
-    const filmShift = 290 * Math.PI / 180; // px of film per degree of turn: the ring's front speed, at the size of its sides
-    let angle = 0, hovered = false, dragging = false, dragX = 0, moved = 0, resumeAt = 0, last = performance.now();
-    let running = false, onScreen = false, stopped = false;
-    const place = () => {
-        ring.style.setProperty('--a', angle + 'deg');
-        films.forEach((track, i) => {
-            const set = track.children[SERVICE_TEAM_PHOTOS.length]?.offsetLeft; // the width of one run of photos
-            if (!set) return;
-            const offset = angle * filmShift + i * set / 2;
-            track.style.transform = `translateX(${((offset % set) + set) % set - set}px)`;
-        });
-        panels.forEach((p, i) => {
-            const facing = Math.cos(((angle + i * step) % 360) * Math.PI / 180);
-            p.style.opacity = String(0.25 + 0.75 * Math.max(0, facing));
-            p.classList.toggle('is-back', facing < 0.2);
-        });
-    };
-    const loop = now => {
-        if (!running || stopped || !ring.isConnected) { running = false; return; }
-        const dt = Math.min(0.05, (now - last) / 1000);
-        last = now;
-        if (!narrow.matches) {
-            if (!hovered && !dragging && now > resumeAt) angle += dt * 7;
-            place();
-        }
-        requestAnimationFrame(loop);
-    };
-    const update = () => {
-        const should = onScreen && !document.hidden && !stopped;
-        if (should && !running) { running = true; last = performance.now(); requestAnimationFrame(loop); }
-        if (!should) running = false;
-    };
-    const down = e => {
-        if (narrow.matches || e.button > 0) return;
-        dragging = true; dragX = e.clientX; moved = 0;
-        stage.setPointerCapture(e.pointerId);
-    };
-    const move = e => {
-        if (!dragging) return;
-        const dx = e.clientX - dragX;
-        dragX = e.clientX;
-        moved += Math.abs(dx);
-        angle += dx * 0.25;
-    };
-    const up = () => { if (!dragging) return; dragging = false; resumeAt = performance.now() + 2500; };
-    // A drag isn't a tap on a photo
-    const click = e => { if (moved > 6) { e.preventDefault(); e.stopPropagation(); } moved = 0; };
-    const enter = () => { hovered = true; }, leave = () => { hovered = false; };
-    // A photo on the films opens its service, as on the ring
-    stage.addEventListener('click', e => { const photo = e.target.closest('[data-service]'); if (photo) focusServiceCard(Number(photo.dataset.service)); });
-    stage.addEventListener('pointerdown', down);
-    stage.addEventListener('pointermove', move);
-    stage.addEventListener('pointerup', up);
-    stage.addEventListener('pointercancel', up);
-    stage.addEventListener('click', click, true);
-    stage.addEventListener('pointerenter', enter);
-    stage.addEventListener('pointerleave', leave);
-    const observer = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; update(); });
-    observer.observe(stage);
-    document.addEventListener('visibilitychange', update);
-    place();
-    serviceRing = {
-        stop() {
-            stopped = true;
-            running = false;
-            observer.disconnect();
-            document.removeEventListener('visibilitychange', update);
-        }
-    };
-}
-
 // After the page renders: the cards, summary and form match the (empty) cart step
 function initServicePage() {
     serviceAudience = 'owner';
@@ -9965,7 +9870,6 @@ function initServicePage() {
     serviceQuery = '';
     updateService();
     initServiceStage();
-    initServiceRing();
 }
 
 function setServiceAudience(audience) {
@@ -10350,7 +10254,7 @@ function partsFind(id) {
 let partsShopQuery = '', partsShopCategory = '';
 // The shop's detail view (2026-12-02, the user's choice): the part shown in full, '' for the list
 let partsShopOpen = '';
-let partsZoho = null; // data/parts.json, loaded once: [{ id, name, sku, part, category, sub, image }]
+let partsZoho = null; // data/parts.json, loaded once: [{ id, name, sku, part, category, sub, image, other (1: not made by Club Car) }]
 let partsPhotos = null; // SKU -> photo in image/Parts (data/parts-photos.json, written by the build)
 function loadPartsZoho() {
     if (partsZoho !== null) return;
@@ -10408,7 +10312,7 @@ function renderPartsDetail(i) {
                     <dl class="parts-detail-specs">
                         ${i.sku ? `<div><dt>SKU</dt><dd>${attrText(i.sku)}</dd></div>` : ''}
                         ${part ? `<div><dt>Part number</dt><dd>${attrText(part)}</dd></div>` : ''}
-                        ${i.manufacturer || partsZoho && partsZoho.length ? `<div><dt>Brand</dt><dd>${attrText(i.manufacturer || 'Club Car')}</dd></div>` : ''}
+                        ${i.manufacturer || partsZoho && partsZoho.length && !i.other ? `<div><dt>Brand</dt><dd>${attrText(i.manufacturer || 'Club Car')}</dd></div>` : ''}
                         <div><dt>Category</dt><dd>${attrText(i.group)}${i.sub ? ` · ${attrText(i.sub)}` : ''}</dd></div>
                     </dl>
                     <div class="max-w-xs w-full">${partsBuyRow(i)}</div>
@@ -10746,7 +10650,7 @@ function renderServicePage() {
 
     return `
         <!-- The hero first again: it opens Service & Support (2026-12-02, the user's choice), then the cart, the list and the booking -->
-        <!-- The hero: our team's photos on a slowly turning ring (a strip on phones, a grid with reduced motion) -->
+        <!-- The hero (the turning ring of team photos under it removed 2026-12-04) -->
         <section class="svc-stage" aria-labelledby="service-title" data-svc-home${servicePath ? ' hidden' : ''}>
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 <div class="max-w-3xl mx-auto text-center space-y-6">
@@ -10757,26 +10661,6 @@ function renderServicePage() {
                     <a href="service/" onclick="event.preventDefault(); openServicePath('parts')" class="link inline-block">Shop parts and accessories</a>
                 </div>
             </div>
-            <div id="svc-ring-stage" class="svc-ring-stage">
-                <div id="svc-ring" class="svc-ring">
-                    ${SERVICE_TEAM_PHOTOS.map((ph, i) => {
-                        const index = SERVICE_LIST.findIndex(item => item.name === ph.service);
-                        return `
-                        <figure class="svc-panel" style="--i: ${i}">
-                            <button type="button" ${index >= 0 ? `onclick="focusServiceCard(${index})"` : 'disabled'} class="svc-panel-btn">
-                                <img src="${ph.src}" alt="${attrText(ph.alt)}" loading="lazy" decoding="async" draggable="false">
-                                <figcaption>${ph.title}${index >= 0 ? `<small>${attrText(ph.service)}</small>` : ''}</figcaption>
-                            </button>
-                        </figure>`;
-                    }).join('')}
-                </div>
-                ${['left', 'right'].map(side => `
-                <div class="svc-film svc-film-${side}" aria-hidden="true"><div class="svc-film-track">${[...SERVICE_TEAM_PHOTOS, ...SERVICE_TEAM_PHOTOS].map(ph => {
-                    const index = SERVICE_LIST.findIndex(item => item.name === ph.service);
-                    return `<figure class="svc-film-card"${index >= 0 ? ` data-service="${index}"` : ''}><img src="${ph.src}" alt="" loading="lazy" decoding="async" draggable="false"><figcaption>${ph.title}${index >= 0 ? `<small>${attrText(ph.service)}</small>` : ''}</figcaption></figure>`;
-                }).join('')}</div></div>`).join('')}
-            </div>
-            <p class="svc-cart-hint px-5">Our team at work, from diagnosis to a digital report. Tap a photo to see the service.</p>
         </section>
 
         <section id="service-cart" data-svc-paths="upgrade repair more" ${servicePath ? '' : 'hidden'} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 scroll-mt-20" aria-labelledby="service-cart-title">
