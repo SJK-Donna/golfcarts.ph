@@ -1854,8 +1854,8 @@ const VEHICLE_MODELS = {
     'transporter-6': { name: 'Transporter 6',       image: 'image/Products/Transporter 6 canopy.jpg',   slug: null },
     'minibus-14':    { name: 'Minibus 14',          image: 'image/Products/gc-minibus.jpg',             slug: 'minibus-14' },
     // (the 21- and 23-seaters, 2026-12-01, the user's choice; both show the one minibus photo there is, the website audit's)
-    'minibus-21':    { name: 'Minibus 21',          image: 'image/Products/Minibus 23 front.jpg',       slug: null },
-    'minibus-23':    { name: 'Minibus 23',          image: 'image/Products/Minibus 23 front.jpg',       slug: null },
+    'minibus-21':    { name: 'Minibus 21',          image: 'image/Products/Minibus 21-23.jpg',         slug: null },
+    'minibus-23':    { name: 'Minibus 23',          image: 'image/Products/Minibus 21-23.jpg',         slug: null },
     'ca300':         { name: 'Carryall 300',        image: 'image/Products/CA300.png',                  slug: 'carryall-300' },
     'ca500':         { name: 'Carryall 500',        image: 'image/Products/CA500.png',                  slug: 'carryall-500' },
     'ca700':         { name: 'Carryall 700',        image: 'image/Products/CA700.png',                  slug: null },
