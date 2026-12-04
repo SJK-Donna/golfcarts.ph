@@ -1910,12 +1910,13 @@
     }
     /* Three columns like a pricing table (2026-11-19): the chosen build raised above the other two, with a shadow;
        each card's Confirm button sits at its foot, level across the row */
-    /* (2026-12-04) the cards the same height, so the extra features and the buttons line up at their feet */
+    /* (2026-12-04) the cards the same height, so the buttons line up at their feet */
     .build-tiers { align-items: stretch; padding: 1.5rem 0; }
     .build-tiers > .build-card { transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease), border-color 0.25s var(--ease); }
     @media (min-width: 768px) {
-        .build-tiers > .build-card { transform: scale(0.95); opacity: 0.92; }
-        .build-tiers > .build-card-active { z-index: 1; transform: scale(1.04); opacity: 1; box-shadow: inset 0 0 0 1px var(--ink), 0 28px 50px -24px rgba(21, 23, 20, 0.45); }
+        /* (2026-12-04, the user’s choice) the three cards the same size: the chosen one is marked by its border and shadow, not made bigger */
+        .build-tiers > .build-card { opacity: 0.92; }
+        .build-tiers > .build-card-active { z-index: 1; opacity: 1; box-shadow: inset 0 0 0 1px var(--ink), 0 28px 50px -24px rgba(21, 23, 20, 0.45); }
     }
     .build-card-confirm { margin-top: auto; }
     /* Sections after the builds, until one is confirmed (updateConfirmGate): faded, with a notice on top */
@@ -1995,9 +1996,6 @@
     .build-card-list > li::before { top: 0.2em; width: 0.875rem; height: 0.875rem; background: var(--green);
         -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.25 3.25L13 5' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.25 3.25L13 5' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
-    /* the extra features (blank until marketing fills them): at the card's bottom, lined up across the cards */
-    .build-card-extras { margin-top: auto; }
-    .build-card-extras > li { min-height: 1.4em; }
     .build-tiers .build-card > button > .text-sm { font-size: 0.75rem; }
     .build-tiers .build-card > label { padding: 0 1.25rem 0.75rem; font-size: 0.75rem; }
     .build-tiers .build-card-confirm { padding: 0 1.25rem 1rem; }
@@ -2331,7 +2329,7 @@
     .promo-names { position: absolute; inset: 0; pointer-events: none; }
     .promo-names li { position: absolute; left: var(--left); bottom: var(--bottom); display: grid; justify-items: center; color: #FFFFFF; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); line-height: 1.2; }
     .promo-name { font-family: var(--font-text); font-weight: 600; font-size: clamp(0.6875rem, 0.3rem + 1vw, 1.25rem); }
-    .promo-name-note { font-size: clamp(0.5625rem, 0.25rem + 0.6vw, 0.8125rem); }
+    .promo-name-note { font-style: italic; font-size: clamp(0.5625rem, 0.25rem + 0.6vw, 0.8125rem); }
     /* The Red Series banner over the carts (togglePromoCover in app.js): slides away left to reveal them */
     .promo-cover {
         position: absolute;

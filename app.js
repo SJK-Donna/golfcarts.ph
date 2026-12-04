@@ -3941,10 +3941,10 @@ const HOME_PROMO = [
 // The names of the four Christmas carts in the stage photo (2026-12-04, the user's mockup), each under its cart:
 // left / bottom are percentages of the 3.33 : 1 stage. They follow the photo's carts, so a new stage photo needs them moved
 const HOME_PROMO_NAMES = [
-    { name: 'Rudolph Cart', left: 7, bottom: 19 },
+    { name: 'Rudolph Cart', note: '2 seater golfer', left: 7, bottom: 19 },
     { name: 'Evergreen Rider', note: '2 seater Pro golfer', left: 30, bottom: 9 },
-    { name: 'Red Sleigh', left: 53.5, bottom: 9 },
-    { name: 'Santa Cruiser', left: 76, bottom: 5 }
+    { name: 'Red Sleigh', note: '2+2 seater golfer', left: 53.5, bottom: 9 },
+    { name: 'Santa Cruiser', note: '4 seater Scratch golfer', left: 76, bottom: 5 }
 ];
 
 // The section's photos and effects. Marketing can change these, and each cart's photo, name, seats line, seat and
@@ -8436,15 +8436,15 @@ function renderBuildCompareTable(buildSet) {
         </div>`;
 }
 
-// A Tempo build's extra features: 3 lines on Scratch / Signature, 5 on Pro / Elite, none on Golfer / Essential, at the
-// bottom of the card so they line up across the cards. Blank for now: marketing fills them in here, by build id
+// A Tempo build's extra features: 3 lines on Scratch / Signature, 5 on Pro / Elite, none on Golfer / Essential, straight
+// after its included list. "Text" for now, so marketing can type over each in Edit this page, or set them here by build id
 // (2026-12-04, the user's choice)
 const BUILD_EXTRA_FEATURES = {};
 function buildCardExtras(product, b, k) {
     const n = isTempoVersion(product) ? [0, 3, 5][k] : 0;
     if (!n) return '';
     const text = BUILD_EXTRA_FEATURES[b.id] || [];
-    return `<ul class="home-list build-card-list build-card-extras text-sm">${Array.from({ length: n }, (_, j) => `<li>${text[j] || ''}</li>`).join('')}</ul>`;
+    return Array.from({ length: n }, (_, j) => `<li>${text[j] || 'Text'}</li>`).join('');
 }
 
 // One build card. focus: the chosen build drawn large (see renderFocusedBuilds)
@@ -8465,9 +8465,8 @@ function renderBuildCard(product, b, k, focus) {
                             <span class="build-card-check" aria-hidden="true"></span>
                         </span>
                         <ul class="home-list build-card-list text-sm">
-                            ${b.includes.map(x => `<li>${x}</li>`).join('')}
+                            ${b.includes.map(x => `<li>${x}</li>`).join('')}${buildCardExtras(product, b, k)}
                         </ul>
-                        ${buildCardExtras(product, b, k)}
                         ${b.note && !pkg ? `<span class="block text-sm text-mute mt-auto">${b.note}</span>` : ''}
                         ${b.proposed ? '<span class="block text-sm text-green-text font-medium">Proposed package, confirmed in your quote</span>' : ''}
                     </button>
