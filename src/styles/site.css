@@ -1049,7 +1049,7 @@
         border-top: 1px solid var(--line);
     }
     .stat-strip > div {
-        padding: 0.75rem 1.25rem 0.75rem 0; /* was 1.75rem: shorter, so the build section fits (2026-12-02) */
+        padding: 0.5rem 1.25rem 0.5rem 0; /* was 1.75rem, then 0.75rem: shorter, so the build cards fit on screen (2026-12-04) */
         border-bottom: 1px solid var(--line);
     }
     @media (min-width: 1024px) {
@@ -1064,7 +1064,7 @@
     /* Colors section of a model page: compact enough that the preview, body, seat and canopy fit on one screen
        (below the header and the page's section bar) without scrolling */
     .colors-fit.home-section { padding-top: 2rem; padding-bottom: 2.5rem; }
-    #build.home-section { padding-top: 2.5rem; } /* closer under the figures, so the build cards fit (2026-12-01) */
+    #build.home-section { padding-top: 1.25rem; } /* closer under the figures, so the build cards fit (2026-12-01; 2.5rem until 2026-12-04) */
     .colors-fit-title { font-family: var(--font-display); font-size: clamp(1.75rem, 2.6vw, 2.25rem); line-height: 1.1; letter-spacing: -0.015em; margin-bottom: 1.25rem; }
     .colors-fit .lg\:top-36 { top: 8.5rem; }
     .colors-fit-frame { aspect-ratio: 16 / 11; max-height: calc(100vh - 27rem); margin: 0 auto; } /* room for the caption and summary under it, so the box ends on screen (2026-12-01; was 19rem) */
@@ -1986,7 +1986,7 @@
     .detail-step:not([data-step])::before { display: none; }
     .detail-step::before { content: attr(data-step); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--paper); color: var(--green-text); font-size: 1rem; font-weight: 700; }
     /* Compact (2026-11-19): the three cards fit on one screen, so they can be compared at a glance */
-    .build-tiers .build-card-photo { aspect-ratio: 16 / 10; margin-bottom: -0.25rem; } /* taller cards, bigger carts (2026-12-02; was 5 / 2) */
+    .build-tiers .build-card-photo { aspect-ratio: 2 / 1; margin-bottom: -0.25rem; } /* (2026-12-04: 2 / 1, so the whole card fits on screen; 16 / 10 from 2026-12-02, 5 / 2 before) */
     .build-tiers .build-card > button { padding: 1rem 1.25rem 0.75rem; gap: 0.625rem; }
     .build-tiers .build-card .type-md { font-size: 1.5rem; }
     .build-tiers .build-card .home-list { font-size: 0.8125rem; line-height: 1.4; }
@@ -2807,10 +2807,15 @@
         aspect-ratio: 2880 / 864;
     }
     /* Each banner's button on its picture, bottom left under the banner's own text (2026-12-02) */
-    .banner-cta-over { position: absolute; z-index: 2; left: 5%; bottom: 7%; max-width: 90%; }
-    .banner-cta-over .btn { box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.55); }
+    /* (2026-12-04) each button placed on its own: bottom left, bottom centre, or centred under a centred headline */
+    .banner-cta-over { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    .banner-cta-over .btn { position: absolute; left: 5%; bottom: 7%; max-width: 90%; pointer-events: auto; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.55); }
+    .banner-cta-over .btn.banner-cta-bottom-center { left: 50%; translate: -50% 0; }
+    .banner-cta-over .btn.banner-cta-center { left: 50%; bottom: auto; top: 46%; translate: -50% 0; }
+    .banner-cta-over .btn.banner-cta-off { display: none; }
     @media (max-width: 767px) {
-        .banner-cta-over { left: 4%; bottom: 6%; }
+        .banner-cta-over .btn { left: 4%; bottom: 6%; }
+        .banner-cta-over .btn.banner-cta-bottom-center, .banner-cta-over .btn.banner-cta-center { left: 50%; }
         .banner-cta-over .btn { min-height: 2rem; padding: 0 0.75rem; font-size: 0.75rem; }
     }
     .banner-bar {
