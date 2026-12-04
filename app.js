@@ -3722,6 +3722,10 @@ const HOME_BANNERS = [
     // loads and when motion is turned down. The slide lasts as long as the video
     { image: 'image/Hero/hero-rebuilds.jpg', video: 'image/Hero/hero-rebuilds.mp4', alt: 'Certified pre-owned Club Car carts: dealer-certified rebuilt cart deals, every model built to order with either battery setup.', cta: 'Shop Our Rebuilds', route: 'segment', slug: 'remanufactured' }
 ];
+// Where a banner's button sits on its picture, chosen per banner in the admin (2026-12-04): bottom left (the default),
+// bottom centre, or centred under a centred headline. A banner with no button text shows no button; its picture still
+// goes where the button would (banner-cta-off)
+const BANNER_CTA_PLACES = { 'bottom-center': ' banner-cta-bottom-center', center: ' banner-cta-center' };
 const HOME_BANNER_MS = 3000;
 const HOME_BANNER_VIDEO_MS = 4300; // until the video says how long it is
 let homeBanners = null;
@@ -3741,7 +3745,7 @@ function renderHomeBanners() {
                 `).join('')}
                 <!-- Each banner's button, on its picture (2026-12-02, the user's choice) -->
                 <div id="home-banner-ctas" class="banner-cta-over" data-txt-keep>
-                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" ${b.route === 'segment' && ['private', 'golfer', 'lifestyle'].includes(b.slug) ? `onclick="event.preventDefault(); openFinder(${b.slug === 'private' ? '' : `'${b.slug}'`})" aria-haspopup="dialog"` : `data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''}`} class="btn btn-primary ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(b.cta || 'Learn more')}</a>`).join('')}
+                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" ${b.route === 'segment' && ['private', 'golfer', 'lifestyle'].includes(b.slug) ? `onclick="event.preventDefault(); openFinder(${b.slug === 'private' ? '' : `'${b.slug}'`})" aria-haspopup="dialog"` : `data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''}`} class="btn btn-primary${BANNER_CTA_PLACES[b.ctaPlace] || ''}${String(b.cta || '').trim() ? '' : ' banner-cta-off'} ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(String(b.cta || '').trim() || 'Learn more')}</a>`).join('')}
                     </div>
             </div>
             <div class="banner-bar">
@@ -8539,7 +8543,7 @@ function focusBuildLevel(id) {
 function renderBuildSection(product, buildSet) {
     return `
         <section id="build" class="detail-section rise scroll-mt-32 home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12">
-            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mb-8">
+            <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mb-4">
                 <div class="lg:col-span-7">
                     ${isTempoVersion(product) ? '<p class="detail-step">Choose your build</p>' : ''}
                     ${isTempoVersion(product) ? '' : `<h2 class="type-lg text-ink">${buildSet.title}</h2>`}
@@ -8890,7 +8894,7 @@ function renderProductDetailsPage() {
                     ${stats.map(s => `
                         <div>
                             <dt class="text-xs text-mute">${s.label}</dt>
-                            <dd class="mt-1 text-ink font-display leading-none"><span class="text-[clamp(1.5rem,1.2rem+0.8vw,2rem)] tracking-[-0.02em]">${s.number}</span>${s.unit ? `<span class="text-sm ml-1">${s.unit}</span>` : ''}</dd>
+                            <dd class="mt-1 text-ink font-display leading-none"><span class="text-[clamp(1.25rem,1rem+0.6vw,1.625rem)] tracking-[-0.02em]">${s.number}</span>${s.unit ? `<span class="text-sm ml-1">${s.unit}</span>` : ''}</dd>
                             ${s.note ? `<dd class="text-xs text-mute mt-1">${s.note}</dd>` : ''}
                         </div>
                     `).join('')}

@@ -3106,9 +3106,11 @@ function renderBannerEditor() {
                         </span>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-4">
-                        <div class="field"><label for="ab-cta-${i}">Button text</label><input id="ab-cta-${i}" type="text" value="${escapeHtml(b.cta)}" oninput="setBannerField(${i}, 'cta', this.value)"></div>
+                        <div class="field"><label for="ab-cta-${i}">Button text (empty: no button)</label><input id="ab-cta-${i}" type="text" value="${escapeHtml(b.cta)}" oninput="setBannerField(${i}, 'cta', this.value)"></div>
                         <div class="field"><label for="ab-link-${i}">Button goes to</label>
                             <select id="ab-link-${i}" onchange="setBannerLink(${i}, this.value)">${destinations.map(([route, slug, label]) => `<option value="${route}|${slug}"${route === b.route && slug === (b.slug || '') ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></div>
+                        <div class="field"><label for="ab-place-${i}">Button place</label>
+                            <select id="ab-place-${i}" onchange="setBannerField(${i}, 'ctaPlace', this.value)">${[['', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['center', 'Centre, under a centred headline']].map(([v, label]) => `<option value="${v}"${(b.ctaPlace || '') === v ? ' selected' : ''}>${label}</option>`).join('')}</select></div>
                         <div class="field sm:col-span-2"><label for="ab-alt-${i}">What the banner shows or says</label><input id="ab-alt-${i}" type="text" value="${escapeHtml(b.alt)}" oninput="setBannerField(${i}, 'alt', this.value)">
                             <p class="text-xs text-mute mt-1">For people using screen readers, and for search engines. Type out any words in the photo.</p></div>
                     </div>
