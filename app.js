@@ -9599,8 +9599,8 @@ function renderServiceSeats(model, chosen) {
 }
 let serviceSeatsModel = '';
 
-// cart: 'own' is the visitor's cart, 'buying' or 'selling' a cart they want inspected or valued, false no cart
-// (they're renting ours). onsite: done where the cart is, so the booking asks for the address.
+// cart: 'own', the visitor's cart (every service, since buying, selling and renting were taken off, 2026-12-04).
+// onsite: done where the cart is, so the booking asks for the address.
 // note(cart): a line on the card for the cart described, or ''
 const SERVICE_GROUPS = [
     { id: 'fix', title: 'Fix it', items: [
@@ -9944,23 +9944,18 @@ function setServiceAudience(audience) {
     updateService();
 }
 
-// The booking form shows what the chosen service needs: the cart, or (for rentals) how many carts and when
+// The booking form shows what the chosen service needs: where it's done, and the cart's running state
 function updateServiceForm() {
     const form = document.getElementById('svc-book');
     if (!form) return;
     const item = SERVICE_LIST.find(i => i.name === form.querySelector('#sr-type').value) || SERVICE_LIST[0];
     const cartBox = form.querySelector('#sr-cart');
     cartBox.hidden = !item.cart;
-    form.querySelector('#sr-cart-label').textContent = item.cart === 'buying' ? 'The cart you want inspected' : item.cart === 'selling' ? 'The cart you\'re selling' : 'Your cart';
-    const rental = form.querySelector('#sr-rental');
-    rental.hidden = !!item.cart;
-    rental.querySelectorAll('input').forEach(i => { i.required = !item.cart; });
     const where = form.querySelector('#sr-where');
     where.hidden = !!item.onsite;
     const atSite = item.onsite || form.querySelector('input[name="where"]:checked')?.value === 'site';
     const address = form.querySelector('#sr-address-field');
     address.hidden = !atSite;
-    address.querySelector('label').textContent = item.cart === false ? 'Where the carts are needed' : item.cart === 'buying' ? 'Where the cart is' : 'Address where the cart is';
     address.querySelector('textarea').required = atSite;
     form.querySelector('#sr-date-field').hidden = !item.cart;
     const date = form.querySelector('#sr-date');
@@ -10001,8 +9996,6 @@ function serviceRequestRows(form) {
         if (item.cart === 'own') rows.push(['Bought from us', cart.ours || 'Not given'], ['Running', value('running') || 'Not given']);
         if (cart.count) rows.push(['Carts in the fleet', cart.count]);
         rows.push(['Preferred date', value('date') ? formatServiceDate(value('date')) : 'Any day']);
-    } else {
-        rows.push(['Carts needed', value('carts')], ['Dates', value('dates')]);
     }
     const atSite = item.onsite || value('where') === 'site';
     rows.push(['Where', atSite ? 'At the customer\'s home or site' : 'Customer brings it to the branch']);
@@ -10020,7 +10013,7 @@ function updateServiceSummary() {
     const box = document.getElementById('sr-summary'), form = document.getElementById('svc-book');
     if (!box || !form) return;
     const { item, cart, value } = serviceRequestRows(form);
-    const cartText = item.cart ? serviceCartSummary(cart) : 'Not needed: you\'re renting ours';
+    const cartText = serviceCartSummary(cart);
     const atSite = item.onsite || value('where') === 'site';
     const details = [value('name'), value('branch'), atSite ? 'At your home or site' : 'At the branch', item.cart && value('date') && formatServiceDate(value('date'))].filter(Boolean).join(' · ');
     const set = (step, text, done) => {
@@ -10093,7 +10086,7 @@ async function handleServiceRequestSubmit(e) {
 // SERVICE AND SUPPORT PATHS (2026-12-01, the user's design): first a choice of Upgrades, Repair and maintenance, or
 // Parts and accessories; once confirmed, the page shows that path: the cart questions that apply to it, then its
 // upgrades (to tick, then book), its repair services (then book), or its parts (each with Add to cart). Fleets,
-// trade-ins and rentals have their own section further down. The parts cart has no prices yet (payment comes later):
+// fleet care has its own section further down. The parts cart has no prices yet (payment comes later):
 // it's sent to sales as a request, and kept in this browser until then
 // ==========================================
 let servicePath = null;               // 'upgrade' | 'repair' | 'parts' | 'more' (a fleet or trade service picked)
@@ -10813,10 +10806,6 @@ function renderServicePage() {
                         </select>
                     </div>
                     <p id="sr-cart" class="sm:col-span-2 text-sm text-ink-2"><span id="sr-cart-label">Your cart</span>: <span data-svc-summary class="text-ink font-semibold">Not described yet</span> · <button type="button" onclick="scrollToDetailSection('service-cart')" class="link">Change</button></p>
-                    <div id="sr-rental" class="sm:col-span-2 grid sm:grid-cols-2 gap-x-6 gap-y-5" hidden>
-                        <div class="field"><label for="sr-carts">Carts needed</label><input id="sr-carts" name="carts" type="number" min="1"></div>
-                        <div class="field"><label for="sr-dates">Dates or lease start</label><input id="sr-dates" name="dates" type="text" placeholder="e.g. 14 to 15 Feb 2027"></div>
-                    </div>
                     <div class="field"><label for="sr-name">Name</label><input id="sr-name" name="name" required type="text" autocomplete="name"></div>
                     <div class="field"><label for="sr-phone">Mobile number</label><input id="sr-phone" name="phone" required type="tel" autocomplete="tel" placeholder="+63 900 000 0000"></div>
                     <div class="field"><label for="sr-org">Company, club or resort (optional)</label><input id="sr-org" name="org" type="text" autocomplete="organization"></div>
