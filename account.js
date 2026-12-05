@@ -1611,7 +1611,9 @@ function pbSectionHtml(b, editing) {
         const width = ['full', 'page', 'narrow'].includes(d.width) ? d.width : 'full';
         // a video plays by itself, silent and looping; a GIF is a photo that moves
         const media = pbIsVideo(d.image) ? `<video src="${escapeHtml(pbSrc(d.image))}" class="pb-banner-img" autoplay muted loop playsinline aria-label="${pbText(d.alt)}"></video>` : pbImg(d.image, d.alt, 'pb-banner-img');
-        inner = `<div class="pb-banner-w pb-banner-w-${width}"><div class="pb-banner pb-banner-${height}">${media}<div class="pb-banner-shade"></div>
+        // A banner with no words of its own (the words are in the picture) shows the whole picture below desktop (pb-banner-bare)
+        const bare = !String(d.heading || '').trim() && !String(d.body || '').trim() && !String(d.btnLabel || '').trim();
+        inner = `<div class="pb-banner-w pb-banner-w-${width}"><div class="pb-banner pb-banner-${height}${bare ? ' pb-banner-bare' : ''}">${media}<div class="pb-banner-shade"></div>
             ${wrap(`<div class="pb-banner-text">${heading(d.heading, 'type-xl')}${d.body ? `<div class="pb-body measure">${pbParas(d.body)}</div>` : ''}${pbButton(d.btnLabel, d.btnLink, 'btn-primary')}</div>`)}</div></div>`;
     } else if (b.type === 'cards') {
         const cards = (d.cards || []).slice(0, 4);
