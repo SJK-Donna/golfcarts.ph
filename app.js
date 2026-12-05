@@ -996,8 +996,8 @@ const TEMPO_MATRIX_LEGACY = {
     golfExtras: [true, true, true], // Golf too, as accessories (2026-11-27, the user's choice)
     lifestyleCooler: [false, true, true], // an add-on on the Lifestyle builds
     lift: [false, true, true],           // Lifted 3.5" GC lift kit: not on Golf / Essential (2026-11-27, the user's choice)
-    liftFenders: ['Tempo Fenders'], // the 3" kit, named without its size; the 1.5" and the Onward Fender Flare Kit taken out (2026-11-26, the user's choice)
-    liftAddOns: ['GC Brush Guard', 'Nerf Bar'],
+    // The fender is a lift add-on, no longer part of the kit (2026-12-04, the user's choice): the 3" kit, named without its size
+    liftAddOns: ['GC Brush Guard', 'Nerf Bar', 'Tempo Fenders'],
     // +2 layouts: the included rear flip seat, by line and layout (Golfer Pro may take the Club Car premium seat
     // instead), and its colours
     flipSeat: {
@@ -1119,13 +1119,14 @@ function getTempoOptionGroupsLegacy(product, i) {
                 // On Golf (2026-11-27) they're accessories: nothing on either side to start
                 add({ id: 'sandBottle', section: 'Accessories', title: 'Sand bottle', type: 'single', options: m.sandBottles, included: i > 0, startEmpty: i === 0,
                     // Which side the one bottle goes on is said in the quote
-                    rowsFor: o => o.sandBottle ? [['Sand bottle', o.sandBottle + (/two|2/i.test(o.sandBottle) ? '' : `, ${o.sandSide === 'right' ? 'right' : 'left'} side`)]] : [] });
+                    rowsFor: o => o.sandBottle ? [['Sand bottle', o.sandBottle + (/two|2/i.test(o.sandBottle) ? '' : `, ${o.sandSide === 'right' ? "passenger's" : "driver's"} side`)]] : [] });
                 // A ball washer and a cooler on either side, or two coolers; never two washers. `sides`: what each choice
                 // puts left and right (priced from the bundles' Accessories 2 and 3, see bundleTempoGroups); the quote
                 // gets a row per side. The group also stands for the cooler among the quote accessories
                 const sideName = { washer: 'Ball and club washer', cooler: 'Caddy Master cooler' };
                 const sides = Object.fromEntries(m.golfSides.map((name, k) => [name, m.golfSideItems[k]]));
                 add({ id: 'ballWasher', covers: ['cooler'], section: 'Accessories', title: 'Ball washer and cooler', type: 'single',
+                    labels: Object.fromEntries(m.golfSides.map(n => [n, n.replace(/ left(?=,|$)/, " (driver's side)").replace(/ right$/, " (passenger's side)")])),
                     hint: `${i > 0 ? 'Included, choose one' : 'Optional'}. One ball washer per cart, on the left or the right`, options: m.golfSides, included: i > 0, startEmpty: i === 0, sides,
                     // The Premium Caddie Cooler has its own row (the bundles' side items are the Caddy Master and the washer),
                     // one row for both sides
@@ -1188,7 +1189,6 @@ function getTempoSubGroupsLegacy(product, i, o) {
     const subs = [];
     // Shown wherever a lift is offered; locked until the cart is lifted (2026-11-19)
     if (liftOffered(product, i)) {
-        subs.push({ id: 'liftFender', parent: 'lift', title: 'Fenders', type: 'single', options: m.liftFenders, locked: !o.lift });
         subs.push({ id: 'liftAddOns', parent: 'lift', title: 'Lift add-ons', type: 'multi', options: m.liftAddOns, locked: !o.lift });
     }
     if (o.flipSeat) {
@@ -1351,8 +1351,22 @@ function getProductBuildSet(product) {
             if (lightText && /light/i.test(line) && !/^No headlights$/.test(line)) return lightText;
             return line;
         });
-        return { ...b, includes };
+        return { ...b, includes: product.version === 'golfer' ? golferCardWording(includes, i) : includes };
     }) };
+}
+
+// The Golfer build cards' included lines in marketing's wording (2026-12-04, from their page-text edits on Golfer 2,
+// for every Golfer seater)
+function golferCardWording(includes, i) {
+    return includes.flatMap(line => {
+        if (line === 'Lead-acid battery') return 'Trojan FLA lead-acid battery';
+        if (line === '8" steel rims with cover') return '8" rims';
+        if (line === 'No headlights') return [];
+        if (line === 'GC bag cover, black') return 'Bag cover, black';
+        if (/^Bag cover, sand bottle/.test(line)) return i === 1 ? 'Bag cover with choices' : 'Bag cover, sand bottle, ball washers and Caddy cooler';
+        if (line === 'Club Car Tempo Deluxe Light Kit, or 1 other light kit') return 'Deluxe Light Kit or go without one';
+        return line.replace(/^GC LED /, 'LED ').replace(/^(\d+") Club Car premium wheels/, '$1 premium wheels');
+    });
 }
 
 // What a Tempo build carries and offers, from its bundle (see TEMPO_MATRIX). `big`: the 4 and 4+2 layouts
@@ -1394,7 +1408,7 @@ function getTempoOptionGroups(product, i) {
         const lift = { ...groups.splice(li, 1)[0], section: wheels.section, unlocks: 'wheels' };
         groups.splice(groups.indexOf(wheels), 0, lift);
         groups[groups.indexOf(wheels)] = { ...versionsWheelsGroup(wheels), liftUnlocks: true };
-    }
+    } else if (wi >= 0 && isLegacyTempo(product)) groups[wi] = versionsWheelsGroup(groups[wi]); // every wheel on every build (2026-12-04)
     // Mirrors (2026-11-19): packages ("Side Mirror + 5 pannel") are choose-one; single mirrors are one side pair and one
     // inner mirror at most (choosing another of the same kind replaces it)
     const mirrors = groups.find(g => g.id === 'mirrors');
@@ -1562,6 +1576,33 @@ function arrangeTempoGroups(product, i, groups) {
         const wheels = get('wheels');
         if (wheels) wheels.allowed = sheetWheels(product, i, wheels.options) || { std: golferDocWheels()[0].std.map(n => wheelOptionName(wheels.options, n)).filter(Boolean), up: [] };
     }
+    // Every wheel on every build (2026-12-04, the user's choice), in groups: the build's standard wheel (what it includes:
+    // 8" steel, or 10" on Pro / Elite), the 10", and every 12" rim on street tires; lifted, every 12" and 14" wheel. A
+    // wheel the build's bundle doesn't price comes into the quotation unpriced
+    const allWheels = get('wheels');
+    if (allWheels && allWheels.rims && allWheels.allowed) {
+        const standard = allWheels.allowed.std[0] || allWheels.bundleDefault;
+        const sized = size => allWheels.options.filter(n => { const p = parseWheel(n); return p && p.size === size; });
+        allWheels.standard = standard;
+        allWheels.allowed = {
+            std: [standard, ...(standard === WHEEL_STEEL_8 ? [WHEEL_ALLOY_10] : []), ...sized(12).filter(n => !isOffroad12(parseWheel(n).tire))],
+            up: get('lift') ? [...sized(12), ...sized(14)] : []
+        };
+    }
+    // The under seat storage tray: not with a lithium battery (2026-12-04, the user's choice): gone where lithium is
+    // standard (Pro / Elite), and locked while the lithium upgrade is on
+    const storageGroup = get('storage');
+    if (storageGroup && storageGroup.options) {
+        if (/lithium/i.test(TEMPO_MATRIX_LEGACY.battery[i])) storageGroup.options = storageGroup.options.filter(n => !/under seat/i.test(n));
+        else storageGroup.optionLock = (n, o) => (/under seat/i.test(n) && o.batteryUpgrade ? 'Not with the lithium battery' : '');
+    }
+    // Windshield (2026-12-04, the user's choice): the included Clear Hinged first, then the upgrades, the Premium Tinted
+    // Hinged one too
+    const windshield = get('windshield');
+    if (windshield && windshield.options) {
+        if (!windshield.options.includes(PREMIUM_TINTED_WINDSHIELD)) windshield.options = [...windshield.options, PREMIUM_TINTED_WINDSHIELD];
+        windshield.baseOption = 'Clear Hinged Windshield';
+    }
     const kept = out.filter(g => !(g.options && !g.options.length && g.type !== 'fixed'));
     kept.forEach(g => {
         if (g.type === 'fixed') g.part = 'included';
@@ -1666,6 +1707,7 @@ const LIFT_KRAKEN_TIRE = 'Kraken 23x10-14';
 const isKrakenTire = t => /kraken/i.test(t);
 const WHEEL_STEEL_8 = '8" steel rims with cover';
 const WHEEL_ALLOY_10 = '10" 5 Spoke Alloy Wheel In Gunmetal';
+const PREMIUM_TINTED_WINDSHIELD = 'Premium Tinted Hinged Windshield';
 const wheelCombo = (size, rim, tire) => `${size}" ${rim} with ${size}" ${tire}`;
 function parseWheel(name) {
     const m = String(name || '').match(/^(1[24])" (.+?) with \1" (.+)$/);
@@ -1700,6 +1742,7 @@ function versionsWheelsGroup(g) {
         if (k && g.bundleIds) { const rim = k[1].replace(/\bChome\b/i, 'Chrome'); extra[14].push(rim); byId[wheelCombo(14, rim, 'Kraken 23x10-14')] = ids[n]; }
     });
     if (!std.length) std.push(WHEEL_STEEL_8);
+    if (!std.includes(WHEEL_ALLOY_10)) std.push(WHEEL_ALLOY_10); // every build offers the 10" (2026-12-04, the user's choice)
     const rims = { 12: [], 14: [] };
     [12, 14].forEach(size => {
         VERSIONS_WHEELS[size].rims.forEach(rim => rims[size].push({ rim, tires: VERSIONS_WHEELS[size].tires }));
@@ -1827,8 +1870,7 @@ function defaultTempoOptions(product, i) {
         if (g.type === 'flag') o[g.id] = false;
     });
     o.wheelUpgrade = false;
-    // Lifestyle 2 and 4's sub-choices (lift fenders and add-ons)
-    o.liftFender = TEMPO_MATRIX_LEGACY.liftFenders[0];
+    // Lifestyle 2 and 4's sub-choices (lift add-ons)
     o.liftAddOns = [];
     o.flipSeatColor = '';
     o.sandSide = 'left';
@@ -4099,8 +4141,10 @@ const HOME_USE_TILES = [
     { route: 'segment', slug: 'private', image: 'image/Banners/private-golf-carts-tempo.jpg', alt: 'A white Tempo with caramel seats, a brush guard and alloy wheels in a home driveway under bougainvillea', width: 1600, height: 1200 },
     { route: 'segment', slug: 'golfer', image: 'image/Banners/b2c golf.JPG', alt: 'Two Tempo carts on a golf course cart path', width: 5328, height: 4000 },
     { route: 'solutions', label: 'Fleet Solutions', tagline: 'Fleets for golf courses, resorts and sites.', image: 'image/Banners/Fleet Solutions1.JPG', alt: 'Five numbered fleet carts lined up under a clubhouse', width: 5328, height: 4000 },
-    { route: 'segment', slug: 'remanufactured', tagline: 'Rebuilt Tempo carts, each quoted with its rebuild scope, battery condition and warranty terms.', image: 'image/Banners/Rebuilt and Pre Owned.png', alt: 'A red lifted rebuilt cart on a village street', width: 2390, height: 1792 },
-    { route: 'segment', slug: 'resort', image: 'image/Banners/Resort and Hospitality.png', alt: 'A black six-seat shuttle at a resort hotel entrance', width: 1086, height: 1448 }
+    // Resort first, then Certified Pre-owned (2026-12-04, the user's choice). The tagline, photo and title were
+    // marketing's page edits, kept here since edits follow a tile's place and would drop off when the tiles swap
+    { route: 'segment', slug: 'resort', label: 'Resorts & Hospitality', image: 'image/Banners/Resort and Hospitality.png', alt: 'A black six-seat shuttle at a resort hotel entrance', width: 1086, height: 1448 },
+    { route: 'segment', slug: 'remanufactured', tagline: 'Each vehicle is fitted with all-new parts and premium-quality equipment, ensuring dependable performance, enhanced durability, and the quality standards that GolfCarts PH stands behind.', image: 'image/Banners/certified-pre-owned.png', position: '57% 50%', alt: 'A blue and a red rebuilt Tempo parked on the grass', width: 648, height: 796 }
 ];
 
 function renderHomeUses() {
@@ -4111,7 +4155,7 @@ function renderHomeUses() {
             <div class="block">
                 <div class="overflow-hidden ${aspect}${t.whole ? ' media-whole' : ''}">
                     ${t.whole ? `<span class="media-whole-bg" style="background-image: url('${t.image}')" aria-hidden="true"></span>` : ''}
-                    <img src="${t.image}" alt="${t.alt}" width="${t.width}" height="${t.height}" loading="lazy" decoding="async" class="w-full h-full ${t.whole ? 'object-contain' : 'object-cover'}">
+                    <img src="${t.image}" alt="${t.alt}" width="${t.width}" height="${t.height}" loading="lazy" decoding="async" class="w-full h-full ${t.whole ? 'object-contain' : 'object-cover'}"${t.position ? ` style="object-position: ${t.position}"` : ''}>
                 </div>
                 <div class="pt-5 space-y-2">
                     <h3 class="type-lg text-ink">${t.label || seg.label}</h3>
@@ -4264,7 +4308,8 @@ function renderHomeInside() {
 // were taken out 2026-11-26.)
 // ==========================================
 // Golfer / Lifestyle toggle (2026-12-01, the user's choice): the stage shows the Golfer 2 or the Lifestyle 2
-const HOME_STAGE_LINES = { golfer: 'golfer-tempo-2', lifestyle: 'lifestyle-tempo-2' };
+// Golfer only (2026-12-04, the user's choice: Lifestyle taken off); the line switch shows with two or more
+const HOME_STAGE_LINES = { golfer: 'golfer-tempo-2' };
 let homeStageLine = 'golfer';
 const homeStageSlug = () => HOME_STAGE_LINES[homeStageLine];
 // Backdrop per build: centre, middle and edge of the radial gradient
@@ -4532,9 +4577,9 @@ function renderHomeStage() {
                 </div>
 
                 <div class="home-stage-models">
-                    <div class="home-stage-lines" role="group" aria-label="Cart line">
+                    ${Object.keys(HOME_STAGE_LINES).length > 1 ? `<div class="home-stage-lines" role="group" aria-label="Cart line">
                         ${Object.keys(HOME_STAGE_LINES).map(k => `<button type="button" class="home-stage-line" aria-pressed="${k === homeStageLine}" onclick="setHomeStageLine('${k}')">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}
-                    </div>
+                    </div>` : ''}
                     <p id="home-stage-models-label" class="home-stage-eyebrow">Choose a build</p>
                     <div class="home-stage-cards" role="group" aria-labelledby="home-stage-models-label" data-txt-pass>
                         ${builds.map((b, k) => `
@@ -6951,7 +6996,7 @@ function isIncludedNow(g, o) {
     if (g.type === 'fixed') return true;
     // (a build with no lifted wheels, like Golf, keeps its standard wheel when lifted)
     // (a build with one wheel, like the Lifestyle 4+2 Essential's 8" steel, lists it too, 2026-11-28)
-    if (g.id === 'wheels') return (!o.lift || (g.allowed && !g.allowed.up.length)) && (g.upgradeFrom != null || g.options.length === 1) && g.options.indexOf(o.wheels) > -1 && !parseWheel(o.wheels);
+    if (g.id === 'wheels') return (!o.lift || (g.allowed && !g.allowed.up.length)) && (g.upgradeFrom != null || g.options.length === 1) && g.options.indexOf(o.wheels) > -1 && (g.standard ? o.wheels === g.standard : !parseWheel(o.wheels));
     return !!g.included;
 }
 
@@ -7031,12 +7076,16 @@ function renderBuildPanel(product) {
                 ${choices.map(([l, v]) => tagged(l, v)).join('')}
             </dl>
             <p class="build-panel-note">Upgrades may change the price. We confirm it in your quote.</p></div>` : ''}
-        </div>
-        <div class="build-panel-foot">
-            <button type="button" onclick="requestQuoteInColor()" class="btn btn-primary w-full">Get a quote for this build</button>
-            <button type="button" onclick="addBuildToCart()" class="btn btn-on-dark w-full mt-2" data-cart-add>${cartButtonLabel(product)}</button>
-            <p class="text-xs text-on-band-mute mt-2">We confirm inclusions, pricing and availability in the quote.</p>
         </div>`;
+}
+
+// Get a quote and Add to cart: after the last accessory, in a dark bar that joins the Your build column, an L
+// (2026-12-04, the user's choice; they were at the foot of the panel)
+function renderBuildFoot(product) {
+    return `
+        <button type="button" onclick="requestQuoteInColor()" class="btn btn-primary">Get a quote for this build</button>
+        <button type="button" onclick="addBuildToCart()" class="btn btn-on-dark" data-cart-add>${cartButtonLabel(product)}</button>
+        <p class="build-foot-note">We confirm inclusions, pricing and availability in the quote.</p>`;
 }
 
 function updateBuildPanel() {
@@ -7096,7 +7145,6 @@ function carryTempoOptions(product, i, prev) {
     next.wheelUpgrade = !!(prev.wheelUpgrade && wheels && wheels.upgradeFrom);
     if (wheels && !next.wheelUpgrade && wheels.options.indexOf(next.wheels) >= (wheels.upgradeFrom || Infinity)) next.wheels = wheels.options[0];
     if (wheels && wheels.allowed && ![...wheels.allowed.std, ...wheels.allowed.up].includes(next.wheels)) next.wheels = wheels.allowed.std[0];
-    if (TEMPO_MATRIX_LEGACY.liftFenders.includes(prev.liftFender)) next.liftFender = prev.liftFender;
     // Still lifted on the new build: its wheels follow the lift (a lifted wheel, or its standard one if it has none)
     if (next.lift) syncLiftWheels(product, i, next);
     if (prev.liftAddOns) next.liftAddOns = prev.liftAddOns.slice();
@@ -7129,6 +7177,7 @@ function fixTempoSubChoices(product, i, o) {
     const flipColor = getTempoSubGroups(product, i, o).find(x => x.id === 'flipSeatColor');
     o.flipSeatColor = flipColor ? chosenSeatName(product, i) : '';
     if (!o.enclosure) o.cooling = false;
+    if (o.batteryUpgrade && Array.isArray(o.storage)) o.storage = o.storage.filter(n => !/under seat/i.test(n));
     // the lift's parts go with it (2026-11-19); once lifted, its add-ons (brush guard, side step) start ticked, and can
     // be unticked (2026-12-02, the user's choice; liftDefaulted: done once per lift, so an untick stays)
     if (!o.lift) { o.liftAddOns = []; o.liftDefaulted = false; }
@@ -7268,6 +7317,12 @@ function pickTempoOption(id, index) {
     if (lockNote) { showToast(lockToast(lockNote)); return; }
     detailBuild.options[id] = group.type === 'optional' && detailBuild.options[id] === value ? '' : value;
     fixTempoSubChoices(product, i, detailBuild.options);
+    refreshTempoOptions();
+}
+
+// An upgrade group back to the build's included item (the windshield's Clear Hinged)
+function clearTempoOption(id) {
+    detailBuild.options[id] = '';
     refreshTempoOptions();
 }
 
@@ -7516,6 +7571,7 @@ const OPTION_PHOTOS = {
     '14" Athena Solid Gloss Black, Kraken tires': 'wheel-14-athena-gloss-kraken',
     'Clear windshield': 'windshield-clear',
     'Tinted windshield': 'windshield-tinted',
+    'Premium Tinted Hinged Windshield': 'windshield-tinted', // (the tinted one's photo until it has its own, 2026-12-04)
     'Premium Hinged Windshield': 'windshield-folding',
     'Clear Hinged Windshield': 'windshield-clear',
     'Golf Bag Attachment Combo': 'bag-attachment',
@@ -7728,7 +7784,7 @@ function optionGroupHint(g) {
     if (g.id === 'flipSeatColor') return 'Same as your seat';
     if (g.locked) return 'Available with the lift kit';
     if (g.hint) return g.hint;
-    if (g.included) return g.options.length > 1 ? 'Included, choose one' : 'Included';
+    if (g.included || g.baseOption) return g.options.length > 1 || g.baseOption ? 'Included, choose one' : 'Included';
     if (g.type === 'single') return g.upgradeFrom ? 'Choose one; upgrade rims are priced on top' : 'Choose one';
     if (g.type === 'optional') return 'Optional, choose one (tap again to remove)';
     if (g.type === 'multi') return 'Optional, add any';
@@ -7963,10 +8019,48 @@ function buildPanelWheels(product) {
     </svg>`;
 }
 
+// Four wheels to a group, then "Browse more wheels" (2026-12-04, the user's choice); a group opens whole once asked, or
+// when its chosen wheel is past the first four
+let wheelsShownAll = new Set();
+function showMoreWheels(key) {
+    wheelsShownAll.add(key);
+    refreshTempoOptions();
+}
+function limitWheelCards(key, cards, activeIndex) {
+    if (cards.length <= 4 || wheelsShownAll.has(key) || activeIndex >= 4) return `<div class="opt-grid">${cards.join('')}</div>`;
+    return `<div class="opt-grid">${cards.slice(0, 4).join('')}</div>
+        <button type="button" class="btn btn-primary wheel-more" onclick="showMoreWheels('${key}')">Browse more wheels (${cards.length - 4})</button>`;
+}
+
 function renderWheelPicker(g, o) {
     const cur = parseWheel(o.wheels);
     const card = (n, label, photoText) => optionCard({ key: `wheels:${g.options.indexOf(n)}`, label, photo: wheelPhoto(photoText || n), active: o.wheels === n,
         onclick: `pickTempoOption('wheels', ${g.options.indexOf(n)})`, kind: 'radio', inline: true });
+    // Not lifted (2026-12-04, the user's choice): Standard wheels (the build's own), Upgraded 10", Upgraded 12" (rims, then
+    // the chosen rim's tire)
+    if (g.allowed && g.standard && !(o.lift && g.allowed.up.length)) {
+        const std = g.allowed.std;
+        const ten = std.filter(n => n !== g.standard && /^10"/.test(n));
+        // Upgraded 12" as the lifted wheels go (2026-12-04, the user's choice): the tire first, then the rims on it. Unlifted,
+        // the street tires only (215/35-12, Kruizer 205/40-R12); the off-road 12" tires and the 14" wheels stay hidden until
+        // the cart is lifted
+        const street12 = std.map(n => ({ n, p: parseWheel(n) })).filter(x => x.p && x.p.size === 12 && !isOffroad12(x.p.tire));
+        const tires12 = [...new Set(street12.map(x => x.p.tire))];
+        const tire12 = cur && cur.size === 12 && tires12.includes(cur.tire) ? cur.tire : tires12.includes(wheelsTire12) ? wheelsTire12 : tires12[0];
+        const onTire12 = street12.filter(x => x.p.tire === tire12);
+        const cards12 = onTire12.map(x => optionCard({ key: `wheels:12:${x.p.rim}`, label: `12" ${x.p.rim} rims, ${shownName(x.p.tire)} tires`, photo: wheelPhoto(x.n),
+            active: x.n === o.wheels, onclick: `pickTempoOption('wheels', ${g.options.indexOf(x.n)})`, kind: 'radio', inline: true }));
+        const tireSegs12 = optionSegments(tires12.map(t => ({ key: `wheels:tire:${t}`, label: shownName(t), active: t === tire12, onclick: `pickWheelTire12('${t}')` })));
+        const section = (title, body) => `<p class="opt-grid-label opt-upgrade-head"><span>${title}</span></p>${body}`;
+        return `
+        <div class="opt-group" role="group" aria-label="${g.title}">
+            <div class="opt-group-head"><p class="opt-group-title">${g.title}</p><p class="opt-group-hint">Choose one</p></div>
+            ${section('Standard wheels', `<div class="opt-grid">${card(g.standard, g.labels[g.standard] || g.standard)}</div>`)}
+            ${ten.length ? section('Upgraded 10"', limitWheelCards('10', ten.map(n => card(n, g.labels[n] || n)), ten.indexOf(o.wheels))) : ''}
+            ${cards12.length ? section('Upgraded 12"', `<p class="opt-group-title">Tire for 12"</p>${tireSegs12}
+                <div class="mt-3">${limitWheelCards(`12:${tire12}`, cards12, onTire12.findIndex(x => x.n === o.wheels))}</div>`) : ''}
+        </div>`;
+    }
     // The Golfer line (2026-11-26): only the document's wheels, the Rims Upgrade ones once lifted
     if (g.allowed) {
         const list = o.lift && g.allowed.up.length ? g.allowed.up : g.allowed.std;
@@ -8036,7 +8130,7 @@ function renderWheelGroups(g, o, list) {
             <p class="opt-group-title">Wheel size</p>${optionSegments(sizes.map(s => ({ key: `wheels:size:${s}`, label: `${s}"`, active: s === cur.p.size,
                 onclick: pick((all.filter(x => x.p.size === s && x.p.tire === cur.p.tire && x.p.rim === cur.p.rim)[0] || keepRim(all.filter(x => x.p.size === s))).n) })))}
             <p class="opt-group-title mt-4">Tires & Rims</p>${optionSegments(tires.map(t => ({ key: `wheels:tire:${t}`, label: shownName(t), active: t === cur.p.tire, onclick: pick(keepRim(inSize.filter(x => x.p.tire === t)).n) })))}
-            <div class="opt-grid mt-3">${cards.join('')}</div>
+            <div class="mt-3">${limitWheelCards(`lift:${cur.p.size}:${cur.p.tire}`, cards, onTire.findIndex(x => x.n === o.wheels))}</div>
         </div>`;
 }
 
@@ -8049,6 +8143,15 @@ function pickWheelRim(size, rim, mode) {
     const allow = mode === 'standard' ? t => !isKrakenTire(t) : mode === 'offroad' ? isOffroad12 : mode === 'street' ? t => !isOffroad12(t) : () => true;
     const tires = r.tires.filter(allow), cur = parseWheel(o.wheels);
     o.wheels = wheelCombo(size, rim, cur && cur.size === size && tires.includes(cur.tire) ? cur.tire : tires[0]);
+    refreshTempoOptions();
+}
+
+// Upgraded 12" (unlifted): a tire shows its rims; on a 12" wheel already, it changes the tire and keeps the rim
+let wheelsTire12 = '';
+function pickWheelTire12(tire) {
+    wheelsTire12 = tire;
+    const o = detailBuild.options, cur = parseWheel(o.wheels);
+    if (cur && cur.size === 12) o.wheels = wheelCombo(12, cur.rim, tire);
     refreshTempoOptions();
 }
 
@@ -8088,6 +8191,9 @@ function renderTempoGroup(g, o, nested, cell = false, forceOpen = false) {
     let body = '';
     if (g.type === 'single' || g.type === 'optional' || g.type === 'multi') {
         const cards = [];
+        // (an upgrade group's included item as its first card: picking it takes the upgrade off, 2026-12-04)
+        if (g.baseOption) cards.push(optionCard({ key: `${g.id}:base`, label: g.baseOption, photo: optionPhoto(g.baseOption), active: !o[g.id],
+            onclick: `clearTempoOption('${g.id}')`, kind: 'radio', note: 'Included' }));
         g.options.forEach((opt, k) => {
             if (g.upgradeFrom && k === g.upgradeFrom) {
                 cards.push(`
@@ -8206,7 +8312,7 @@ function renderTempoOptions(product) {
     // Lift: its fenders and add-ons, and the lifted wheels, under the button once it's on
     const lift = groups.find(g => g.id === 'lift');
     // (a single fender isn't a choice: it's named under "Lifted" instead)
-    const liftParts = lift && o.lift ? `<div class="opt-subpanel opt-lift-parts">${subs.filter(s => s.parent === 'lift' && !(s.id === 'liftFender' && s.options.length === 1)).map(s => renderTempoGroup(s, o, true)).join('')}${wheels ? renderTempoGroup(wheels, o, true, false, true) : ''}</div>` : '';
+    const liftParts = lift && o.lift ? `<div class="opt-subpanel opt-lift-parts">${subs.filter(s => s.parent === 'lift').map(s => renderTempoGroup(s, o, true)).join('')}${wheels ? renderTempoGroup(wheels, o, true, false, true) : ''}</div>` : '';
 
     // Included: the list, then the included choices behind "Customize package"
     // Golf / Essential have no customization (2026-11-26, the user's rule): no "Customize package" there
@@ -8255,6 +8361,7 @@ function renderTempoOptions(product) {
         ${product.allBuilds ? renderPreOwnedBody(product, o) : ''}
         ${customize ? `<div class="opt-section">${includedBody}</div>` : ''}
         <div class="opt-section">${renderLiftUpgrade(groups, subs, o)}${liftParts}</div>
+        ${!customize && wheels && wheels.standard && !o.lift ? `<div class="opt-section">${renderWheelPicker(wheels, o)}</div>` : ''}
         ${section('Upgrades', renderTempoSection(upgrades, subs, o))}
         ${section('Accessories', accessories)}`;
 }
@@ -8311,19 +8418,20 @@ function renderSideAttachment(product, i, o) {
     const sandOne = sand && sand.options.find(n => !/two|2/i.test(n)), sandTwo = sand && sand.options.find(n => /two|2/i.test(n));
     const sandOn = s => !!o.sandBottle && (o.sandBottle === sandTwo || (o.sandSide || 'left') === s);
     const rows = [
-        sides && ['cooler', 'Caddy Master cooler', s => items[s === 'left' ? 0 : 1] === 'cooler', sides.included ? 'Included. Left, right or both' : 'Left, right or both'],
-        sides && ['premium', 'Premium Caddie Cooler', s => items[s === 'left' ? 0 : 1] === 'premium', 'Upgrade (SJK-1363). Left, right or both'],
-        sides && ['washer', 'Ball washer', s => items[s === 'left' ? 0 : 1] === 'washer', 'Left or right'],
+        sides && ['cooler', 'Caddy Master cooler', s => items[s === 'left' ? 0 : 1] === 'cooler', sides.included ? "Included. Driver's side, passenger's side or both" : "Driver's side, passenger's side or both"],
+        sides && ['premium', 'Premium Caddie Cooler', s => items[s === 'left' ? 0 : 1] === 'premium', "Upgrade (SJK-1363). Driver's side, passenger's side or both"],
+        sides && ['washer', 'Ball washer', s => items[s === 'left' ? 0 : 1] === 'washer', "Driver's side or passenger's side"],
         sand && sandOne && ['sand', 'Sand bottle', sandOn, 'Up to two']
     ].filter(Boolean);
     const photo = { cooler: 'image/Options/caddy-cooler.jpg', premium: 'image/Options/cooler-premium.jpg', washer: 'image/Options/ball-washer.jpg', sand: 'image/Options/sand-bottle.jpg' };
     return `
         <div class="side-attach" role="group" aria-label="Side attachment">
-            <div class="side-attach-head"><span></span><span>Left</span><span>Right</span></div>
+            <!-- Driver's and passenger's side, not left and right (2026-12-04, the user's choice; the driver sits on the left) -->
+            <div class="side-attach-head"><span></span><span>Driver's Side</span><span>Passenger's Side</span></div>
             ${rows.map(([key, label, on, note]) => `
                 <div class="side-attach-row">
                     <span class="side-attach-item">${photo[key] ? `<img src="${photo[key]}" alt="" loading="lazy">` : ''}<span><span class="text-ink font-medium">${label}</span><span class="block text-xs text-ink-2">${note}</span></span></span>
-                    ${['left', 'right'].map(s => `<label class="side-attach-check"><input type="checkbox" ${on(s) ? 'checked' : ''} onchange="setSideItem('${key}', '${s}', this.checked)" aria-label="${label}, ${s} side"></label>`).join('')}
+                    ${['left', 'right'].map(s => `<label class="side-attach-check"><input type="checkbox" ${on(s) ? 'checked' : ''} onchange="setSideItem('${key}', '${s}', this.checked)" aria-label="${label}, ${s === 'left' ? 'driver' : 'passenger'}'s side"></label>`).join('')}
                 </div>`).join('')}
             <p class="text-xs text-ink-2 mt-2">Each side holds one: a cooler or the ball washer. Untick to leave a side empty.</p>
         </div>`;
@@ -8360,7 +8468,7 @@ function renderLiftUpgrade(groups, subs, o) {
     if (!lift) return '';
     const wheels = groups.find(g => g.id === 'wheels' && g.liftUnlocks);
     const opens = [
-        ...subs.filter(s => s.parent === 'lift').flatMap(s => s.id === 'liftFender' ? ['fenders'] : s.options.map(x => shownName(x))),
+        ...subs.filter(s => s.parent === 'lift').flatMap(s => s.options.map(x => shownName(x))),
         ...(wheels ? ['14" wheels and tires'] : [])
     ];
     const on = !!o.lift;
@@ -8371,7 +8479,6 @@ function renderLiftUpgrade(groups, subs, o) {
             <div class="lift-cta-body">
                 <p class="lift-cta-kicker">${on ? 'Lifted' : 'Upgrade to lift'}</p>
                 ${on ? `<p class="text-sm text-ink mt-1">3.5" Lift Kit</p>` : ''}
-                ${on && o.liftFender ? `<p class="text-sm text-ink">${shownName(o.liftFender)}</p>` : ''}
             </div>
             <button type="button" onclick="toggleTempoOption('lift')" class="btn ${on ? 'btn-outline' : 'btn-primary'}" aria-pressed="${on}">${on ? 'Remove the lift' : 'Upgrade to lift'}</button>
         </div>`;
@@ -8432,11 +8539,16 @@ function renderBuildCompareTable(buildSet) {
 // A Tempo build's extra features: 3 lines on Scratch / Signature, 5 on Pro / Elite, none on Golfer / Essential, straight
 // after its included list. "Text" for now, so marketing can type over each in Edit this page, or set them here by build id
 // (2026-12-04, the user's choice)
-const BUILD_EXTRA_FEATURES = {};
+// Scratch and Pro: marketing's lines from their Golfer 2 and 2+2 edits, for every Golfer seater (2026-12-04). Scratch has
+// no Electronics Upgrade: its builder offers no speaker or charging
+const BUILD_EXTRA_FEATURES = {
+    scratch: ['Clear hinged windshield', 'Lift Upgrade', 'Overhead attachment'],
+    pro: ['Premium custom paint', 'Premium seats', 'Clear hinged windshield', 'Lift Upgrade', 'Electronics Upgrade', 'Overhead attachment']
+};
 function buildCardExtras(product, b, k) {
-    const n = isTempoVersion(product) ? [0, 3, 5][k] : 0;
-    if (!n) return '';
     const text = BUILD_EXTRA_FEATURES[b.id] || [];
+    const n = isTempoVersion(product) ? (text.length || [0, 3, 5][k]) : 0;
+    if (!n) return '';
     return Array.from({ length: n }, (_, j) => `<li>${text[j] || 'Text'}</li>`).join('');
 }
 
@@ -8962,15 +9074,13 @@ function renderProductDetailsPage() {
                 </div>
                 <!-- (2026-12-02, the user's choice) Your build back as a column beside the choices, kept in view while they scroll;
                      a panel taller than the screen scrolls with the page until its buttons show (placeBuildPanel) -->
-                <div class="lg:col-span-4 lg:self-stretch"><div id="detail-build-panel" class="build-panel build-panel-sticky" aria-label="Your build" aria-live="polite">${renderBuildPanel(product)}</div></div>
+                <div class="lg:col-span-4 lg:self-stretch build-panel-column"><div id="detail-build-panel" class="build-panel build-panel-sticky" aria-label="Your build" aria-live="polite">${renderBuildPanel(product)}</div></div>
                 <div class="lg:col-span-8">
                     <div id="detail-options">${renderTempoOptions(product)}</div>
                     <!-- The "More accessories" list was taken out (2026-11-26, the user's choice): the builder's
                          Accessories section is the one place to choose them -->
-                    <!-- The Get a quote / Add to cart pair under the options was taken out (2026-12-03, the user's choice):
-                         the build panel beside them has the same two buttons -->
-
                 </div>
+                <div class="lg:col-span-12 build-foot-bar">${renderBuildFoot(product)}</div>
             </div>
         </section>
         ` : ''}
@@ -10189,7 +10299,8 @@ function renderUpgradeCards() {
 const serviceLift = { addOns: new Set(), size: null, tire: null, wheel: null };
 const SERVICE_LIFT_ADDONS = [
     { id: 'brush', name: 'Brush Guard', image: 'image/Options/brush-guard.jpg' },
-    { id: 'step', name: 'Side Step', image: 'image/Options/nerf-bar.jpg' }
+    { id: 'step', name: 'Side Step', image: 'image/Options/nerf-bar.jpg' },
+    { id: 'fender', name: 'Fender', image: 'image/Options/fender-tempo-3.jpg' } // an add-on, no longer in the kit (2026-12-04)
 ];
 
 function serviceLiftWheels() {
@@ -10211,7 +10322,7 @@ function renderServiceLiftPanel() {
         <div class="bg-paper border border-line p-5 mt-6 space-y-5" aria-label="Upgrade to lift">
             <div class="flex gap-4 items-center">
                 <img src="image/Options/lift-gc-35.jpg" alt="" class="w-24 h-20 object-contain">
-                <div><p class="font-semibold text-ink">3.5" Lift Kit</p><p class="text-sm text-ink-2">Comes with: Fender</p></div>
+                <div><p class="font-semibold text-ink">3.5" Lift Kit</p></div>
             </div>
             <div>
                 <p class="font-semibold text-ink mb-2">Lift add-ons <span class="text-sm text-mute font-normal">(optional)</span></p>
@@ -10248,7 +10359,7 @@ function setServiceLiftWheel(v) { serviceLift.wheel = serviceLift.wheel === v ? 
 // The lift's choices as booking rows
 function serviceLiftRows() {
     if (!serviceUpgradesChosen.has('lift')) return [];
-    const rows = [['Lift kit', '3.5" Lift Kit, with Fender']];
+    const rows = [['Lift kit', '3.5" Lift Kit']];
     const addOns = SERVICE_LIFT_ADDONS.filter(a => serviceLift.addOns.has(a.id)).map(a => a.name);
     if (addOns.length) rows.push(['Lift add-ons', addOns.join(', ')]);
     const w = serviceLift.wheel && parseWheel(serviceLift.wheel);
