@@ -8599,12 +8599,13 @@ function renderLiftUpgrade(groups, subs, o) {
     const photo = optionPhoto('lift') || optionPhoto(lift.label);
     return `
         <div class="lift-cta ${on ? 'is-on' : ''}">
-            ${photo ? `<img src="${photo}" alt="" loading="lazy" decoding="async">` : ''}
+            ${photo && !on ? `<img src="${photo}" alt="" loading="lazy" decoding="async">` : ''}
             <div class="lift-cta-body">
                 <p class="lift-cta-kicker">${on ? 'Lifted' : 'Upgrade to lift'}</p>
                 ${on ? `<p class="text-sm text-ink mt-1">3.5" Lift Kit</p>` : ''}
             </div>
             <button type="button" onclick="toggleTempoOption('lift')" class="btn ${on ? 'btn-outline' : 'btn-primary'}" aria-pressed="${on}">${on ? 'Remove the lift' : 'Upgrade to lift'}</button>
+            ${photo && on ? `<button type="button" class="lift-cta-photo" onclick="showOptionPhoto(this)" data-wide="1" data-photo="${attrText(photo)}" data-name="3.5&quot; lift kit, front view" aria-label="See a large photo of the lift kit from the front"><img src="${photo}" alt="The lift kit between the front wheels of a lifted cart, seen from the front" decoding="async"></button>` : ''}
         </div>`;
 }
 
