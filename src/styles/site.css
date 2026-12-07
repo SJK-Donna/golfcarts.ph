@@ -2024,14 +2024,13 @@
         .options-photo::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1.125rem; border-radius: 1.125rem 1.125rem 0 0; background: radial-gradient(circle, var(--line) 0 0) center 0.5rem / 2.5rem 0.25rem no-repeat var(--paper); }
         .options-head { padding-top: 0.875rem; }
         .options-head .options-back { display: none; }
-        .option-tabs { display: flex; gap: 0.125rem; margin: 1rem -1.25rem 0; padding: 0 1.25rem 0.75rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); position: relative; }
+        .option-tabs { display: flex; gap: 0.125rem; margin: 1rem -1.25rem 0; padding: 0 0.75rem 0.75rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); position: relative; }
         .option-tabs::-webkit-scrollbar { display: none; }
-        .option-tab { flex: none; min-height: 2.5rem; padding: 0 0.75rem; border-radius: 999px; font-size: 0.9375rem; white-space: nowrap; color: var(--ink-2); }
-        .option-tab[aria-pressed="true"] { background: #3F4D1E; color: #FFFFFF; font-weight: 600; }
+        /* (they share the width, so all of them show: 2026-12-07, the user's choice) */
+        .option-tab { flex: 1 0 auto; min-height: 2.5rem; padding: 0 0.25rem; border-radius: 999px; font-size: clamp(0.75rem, 3.5vw, 0.9375rem); white-space: nowrap; color: var(--ink-2); }
+        .option-tab[aria-pressed="true"] { background: #749E35; color: #FFFFFF; font-weight: 600; }
         .opt-tab-off { display: none !important; }
         .options-choices { min-width: 0; min-height: calc(100svh - 123px - 24svh - 8rem); padding-bottom: 1.5rem; }
-        #detail-options .opt-card-active { border-color: var(--green); }
-        #detail-options .opt-card-active::after { box-shadow: inset 0 0 0 1px var(--green); }
         .options-fit #detail-options .opt-section { margin-top: 0; }
         /* the tab is the heading */
         #detail-options .opt-section-title { display: none; }
@@ -2042,11 +2041,16 @@
         #detail-options .opt-card { flex-direction: row; align-items: center; min-height: 3.25rem; border-radius: 1.625rem; }
         #detail-options .opt-card .opt-card-media { flex: none; width: 2.5rem; height: 2.5rem; margin-left: 0.3125rem; padding: 0; aspect-ratio: auto; border-radius: 50%; overflow: hidden; }
         #detail-options .opt-card .opt-card-media img { inset: 0.1875rem; width: calc(100% - 0.375rem); height: calc(100% - 0.375rem); }
-        #detail-options .opt-card .opt-card-body { min-width: 0; padding: 0.375rem 0.625rem 0.375rem 0.5rem; }
+        #detail-options .opt-card .opt-card-body { display: flex; flex: 1; flex-direction: column; justify-content: center; align-self: stretch; min-width: 0; margin-left: 0.3125rem; padding: 0.375rem 0.625rem 0.375rem 0.5rem; }
         #detail-options .opt-card .opt-card-name { font-size: 0.8125rem; line-height: 1.25; overflow-wrap: anywhere; }
         #detail-options .opt-card :is(.opt-card-detail, .opt-card-note) { font-size: 0.6875rem; line-height: 1.3; }
-        #detail-options .opt-card .opt-card-check, #detail-options .opt-card[data-opt-key^="wheels:"] .opt-card-detail { display: none; } /* (the outline marks a chosen one; the wheels' tire is above them) */
-        #detail-options .opt-card-active .opt-card-name { color: var(--green-text); }
+        #detail-options .opt-card .opt-card-check, #detail-options .opt-card[data-opt-key^="wheels:"] .opt-card-detail { display: none; } /* (the fill marks a chosen one; the wheels' tire is above them) */
+        /* a chosen one: its name's part filled, the border as the others' (2026-12-07, the user's choice) */
+        #detail-options .opt-card.opt-card-active { border-color: var(--line); }
+        #detail-options .opt-card.opt-card-active::after { display: none; }
+        #detail-options .opt-card-active .opt-card-body { background: #749E35; }
+        #detail-options .opt-card-active .opt-card-body * { color: #FFFFFF; }
+        #detail-options .opt-seg-active { background: #749E35; color: #FFFFFF; } /* (tire, wheel size, battery: the same green) */
         #detail-options .opt-card-zoom { inset: 0 auto 0 0; width: 2.875rem; height: auto; aspect-ratio: auto; clip-path: none; border-radius: 1.625rem 0 0 1.625rem; }
         .opt-card-zoom svg { display: none; }
         #detail-options .opt-card-zoom:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
