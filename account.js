@@ -765,7 +765,7 @@ async function saveSiteEdit(key, value, message) {
 // banners' counter, the event's Read more, the branch map's live coordinates). The banners, the Red Series and the event (2026-11-17) are edited on the
 // page too; their admin editors (Site content) stay, and an edit made here goes out of date if the admin changes the
 // text or photo underneath. Text is set as plain text (never as HTML)
-const PAGE_TEXT_SKIP = '.home-stage-cards, .home-stage-swatches, .home-stage-shown > p, .home-stage-facts, .home-banners h1, .banner-bar .tabular-nums, #home-banner-status, #home-promo-title, [aria-controls="home-events-more"], .branch-map-hud, form';
+const PAGE_TEXT_SKIP = '.color-tabs, .option-tabs, .options-bar, .options-photo, .phone-photo-note, .build-tabs, .build-phone-title, .home-stage-cards, .home-stage-swatches, .home-stage-shown > p, .home-stage-facts, .home-banners h1, .banner-bar .tabular-nums, #home-banner-status, #home-promo-title, [aria-controls="home-events-more"], .branch-map-hud, form';
 // Photos (2026-11-17, the homepage): any photo is clicked and replaced (uploaded to site-photos/page-photos) and its
 // description changed. key: the section's name and "img<n>", n the place of the first photo with the same address (the
 // event's scrolling photos repeat, and both copies change together), plus "@<build>" in the stage's features; orig: the
