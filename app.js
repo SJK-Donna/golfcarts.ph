@@ -3098,6 +3098,20 @@ function openFinder(use) {
     document.body.classList.add('overflow-hidden');
 }
 
+// The floating cart (2026-12-07, the user's design): the first tap rolls it open, the next opens the finder; a tap
+// anywhere else, or Escape, rolls it back
+function setBuildFloat(open) {
+    const btn = document.getElementById('build-float');
+    if (btn) btn.setAttribute('aria-expanded', String(open));
+}
+function tapBuildFloat() {
+    const open = document.getElementById('build-float').getAttribute('aria-expanded') === 'true';
+    setBuildFloat(!open);
+    if (open) openFinder();
+}
+document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#build-float'))) setBuildFloat(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setBuildFloat(false); });
+
 function closeFinder() {
     const box = document.getElementById('finder');
     if (!box || box.classList.contains('hidden')) return;
