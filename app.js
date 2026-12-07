@@ -6918,6 +6918,7 @@ function applyOptionTab() {
     const left = bar.scrollLeft;
     bar.innerHTML = tabs.map(([id, name]) => `<button type="button" class="option-tab" data-tab="${id}" aria-pressed="${id === optionTab}" onclick="showOptionTab('${id}')">${label(id, name)}</button>`).join('');
     bar.scrollLeft = left;
+    document.getElementById('options').dataset.tab = optionTab;
     tagged.forEach(el => el.classList.toggle('opt-tab-off', el.dataset.optTab !== optionTab));
     // and the frames around them that have nothing left to show
     box.querySelectorAll('.opt-section, .opt-subpanel, .opt-subsection, .opt-cells').forEach(el => {
@@ -7819,11 +7820,14 @@ function showOptionPhoto(button) {
     modal.returnFocus = button;
     const name = button.dataset.name;
     modal.innerHTML = `
-        <div role="dialog" aria-modal="true" aria-labelledby="option-photo-title" class="w-full ${button.dataset.wide ? 'max-w-5xl story-photo-modal' : 'max-w-lg'} bg-paper border border-line">
+        <div role="dialog" aria-modal="true" aria-labelledby="option-photo-title" class="w-full ${button.dataset.wide ? 'max-w-5xl story-photo-modal' : button.matches('.opt-card-zoom') ? 'max-w-2xl wheel-photo-modal' : 'max-w-lg'} bg-paper border border-line">
             <div class="opt-photo-frame"><img src="${attrText(button.dataset.photo)}" alt="${attrText(name)}"></div>
             <div class="p-5 flex items-center justify-between gap-4">
                 <h2 id="option-photo-title" class="text-ink font-medium">${attrText(name)}</h2>
-                <button type="button" onclick="closeOptionPhoto()" class="btn btn-outline">Close</button>
+                <div class="opt-photo-actions">
+                    ${button.dataset.choose ? '<button type="button" onclick="chooseOptionPhoto()" class="btn btn-primary">Choose this wheel</button>' : ''}
+                    <button type="button" onclick="closeOptionPhoto()" class="btn btn-outline">Close</button>
+                </div>
             </div>
         </div>`;
     modal.classList.remove('hidden');
@@ -7835,6 +7839,18 @@ function closeOptionPhoto() {
     if (!modal) return;
     modal.classList.add('hidden');
     if (modal.returnFocus && document.contains(modal.returnFocus)) modal.returnFocus.focus();
+}
+
+// A wheel card's photo opens large (2026-12-07, the user's choice): a button over the photo, beside the card's own, so
+// looking at a wheel doesn't choose it
+function wheelZoom(photo, name, active) {
+    return `<button type="button" class="opt-card-zoom" onclick="showOptionPhoto(this)" data-photo="${attrText(photo)}" data-name="${attrText(name)}"${active ? '' : ' data-choose="1"'} aria-label="See a large photo of ${attrText(name)}" title="See a large photo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></button>`;
+}
+function chooseOptionPhoto() {
+    const card = document.getElementById('option-photo-modal').returnFocus.previousElementSibling;
+    closeOptionPhoto();
+    card.focus({ preventScroll: true });
+    card.click();
 }
 
 // One selectable card. `extra` holds attributes such as disabled. `inline`: the photo shows on the card (wheels);
@@ -7850,7 +7866,7 @@ const OPTION_NOTES = {
 
 function optionCard({ key, label, photo, active, onclick, kind, note = '', extra = '', inline = false }) {
     const [name, detail] = splitOptionName(shownName(label));
-    const eye = inline || OPTION_CARD_PHOTOS ? '' : optionEye(photo, name);
+    const eye = inline ? (photo ? wheelZoom(photo, shownName(label), active) : '') : optionEye(photo, name);
     const card = `
         <button type="button" onclick="${onclick}" data-opt-key="${key}" aria-pressed="${active}" class="opt-card ${active ? 'opt-card-active' : ''}" ${extra}>
             ${optionMedia(photo, inline)}
@@ -9185,6 +9201,7 @@ function renderProductDetailsPage() {
                 <!-- Phones only: the cart pinned at the top, with its lift and wheels, while the choices scroll (2026-12-07) -->
                 <div class="options-photo">
                     <div class="options-photo-frame" onpointermove="moveBuildZoom(event)" onpointerdown="moveBuildZoom(event)"><div id="options-photo"></div></div>
+                    <span class="options-photo-hint">Tap thumbnail to preview</span>
                     <button type="button" class="color-lens-toggle" onclick="toggleBuildZoom(this)" aria-pressed="false" aria-label="Magnify the photo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></button>
                     ${product.allBuilds ? '' : '<p class="phone-photo-note">Color preview · final finish may vary</p>'}
                 </div>
