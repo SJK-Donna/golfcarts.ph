@@ -3106,6 +3106,15 @@ function closeFinder() {
     if (finderReturnFocus && finderReturnFocus.focus) finderReturnFocus.focus();
 }
 
+// Phones (2026-12-07, the user's design): a tap marks the card and Continue goes on; on wider screens a click goes straight on
+const finderOnPhone = () => window.matchMedia('(max-width: 639px)').matches;
+
+function finderTap(value) {
+    if (!finderOnPhone()) { finderChoose(value); return; }
+    finder.picked = value;
+    document.querySelectorAll('#finder-dialog .finder-card').forEach(card => card.setAttribute('aria-pressed', card.dataset.value === value ? 'true' : 'false'));
+}
+
 function finderChoose(value) {
     if (finder.step === 1) finder = { step: 2, use: value, model: null };
     else if (finder.step === 2) {
@@ -3127,18 +3136,19 @@ function finderChoose(value) {
 }
 
 function finderBack() {
-    finder = finder.step === 3 ? { ...finder, step: 2, model: null } : { step: 1, use: null, model: null };
+    finder = finder.step === 3 ? { ...finder, step: 2, model: null, picked: finder.model } : { step: 1, use: null, model: null, picked: finder.use };
     renderFinder();
 }
 
 function finderCard({ value, image, title, badge, text, detail }) {
-    return `<button type="button" class="finder-card" onclick="finderChoose('${value}')">
+    return `<button type="button" class="finder-card" data-value="${value}" onclick="finderTap('${value}')">
         <span class="finder-photo"><img src="${image}" alt="" decoding="async"></span>
         <span class="finder-card-body">
             <span class="finder-card-title">${title}${badge ? ` <span class="finder-badge">${badge}</span>` : ''}</span>
             ${detail ? `<span class="finder-card-detail">${detail}</span>` : ''}
             ${text ? `<span class="finder-card-text">${text}</span>` : ''}
         </span>
+        <span class="finder-radio" aria-hidden="true"></span>
     </button>`;
 }
 
@@ -3176,8 +3186,15 @@ function renderFinder() {
         <div class="finder-grid ${{ 2: 'finder-grid-2', 3: 'finder-grid-3', 4: 'finder-grid-4' }[cards.length] || ''}">${cards.join('')}</div>
         <div class="finder-foot">
             ${finder.step > 1 ? '<button type="button" onclick="finderBack()" class="btn btn-outline">Back</button>' : '<span></span>'}
+            <button type="button" onclick="finderChoose(finder.picked)" class="btn btn-primary finder-continue">Continue</button>
         </div>`;
-    const first = dialog.querySelector('.finder-card');
+    document.getElementById('finder').scrollTop = 0;
+    let first = dialog.querySelector('.finder-card');
+    // Phones: one card is always marked, the first unless the visitor came back to their choice
+    if (first && finderOnPhone()) {
+        first = [...dialog.querySelectorAll('.finder-card')].find(card => card.dataset.value === finder.picked) || first;
+        finderTap(first.dataset.value);
+    }
     if (first) setTimeout(() => first.focus(), 0);
 }
 
@@ -6826,6 +6843,7 @@ function selectDetailColor(index, fromVisitor) {
     if (label) label.textContent = color.name;
     const paint = document.getElementById('detail-paint-photo');
     if (paint) paint.innerHTML = paintPhotoHtml(color.name);
+    document.querySelectorAll('[data-color-tier]').forEach(p => { p.dataset.pick = p.parentElement.querySelector('.detail-swatch-active') ? color.name : ''; });
     const quoteBtn = document.getElementById('detail-color-quote');
     if (quoteBtn) quoteBtn.dataset.color = color.name;
     // Show the real photo for this color when we have one. Carts with a live preview are then repainted by
@@ -6871,10 +6889,77 @@ function showDetailOptions() {
     const section = document.getElementById('options');
     if (!section) return;
     section.hidden = false;
+    section.classList.remove('is-review');
     document.querySelectorAll('[data-pre-options]').forEach(el => { el.hidden = true; });
     updateBuildPanel();
+    applyOptionTab();
     scrollToDetailSection('options');
 }
+
+// PHONE VIEW of Equipment and upgrades (2026-12-07, the user's mockup): the choices under tabs, and Your build on a
+// review screen of its own. Every choice carries its tab (data-opt-tab); only the phone styles hide the other tabs'
+const isPhoneView = () => !!(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
+const OPTION_TABS = [['body', 'Body & Colors'], ['wheels', 'Wheels & Lift'], ['upgrades', 'Upgrades'], ['accessories', 'Accessories'], ['weather', 'Weather']];
+let optionTab = null, optionTabSlug = null; // (each model starts on its first tab)
+const optionTabOf = g => ['wheels', 'lift'].includes(g.id) || g.parent === 'lift' ? 'wheels'
+    : g.id === 'enclosure' ? 'weather'
+    : g.part === 'upgrades' || ['battery', 'batteryUpgrade'].includes(g.id) ? 'upgrades' : 'accessories';
+const tagOptionTab = (html, tab) => html.replace('<div', `<div data-opt-tab="${tab}"`);
+
+function applyOptionTab() {
+    const bar = document.getElementById('option-tabs'), box = document.getElementById('detail-options');
+    if (!bar || !box) return;
+    const tagged = [...box.querySelectorAll('[data-opt-tab]')];
+    const tabs = OPTION_TABS.filter(([id]) => tagged.some(el => el.dataset.optTab === id && el.textContent.trim()));
+    if (!tabs.length) return;
+    if (optionTabSlug !== currentSlug || !tabs.some(([id]) => id === optionTab)) optionTab = tabs[0][0];
+    optionTabSlug = currentSlug;
+    const label = (id, name) => id === 'wheels' && !box.querySelector('.lift-cta') ? 'Wheels' : name;
+    const left = bar.scrollLeft;
+    bar.innerHTML = tabs.map(([id, name]) => `<button type="button" class="option-tab" data-tab="${id}" aria-pressed="${id === optionTab}" onclick="showOptionTab('${id}')">${label(id, name)}</button>`).join('');
+    bar.scrollLeft = left;
+    tagged.forEach(el => el.classList.toggle('opt-tab-off', el.dataset.optTab !== optionTab));
+    // and the frames around them that have nothing left to show
+    box.querySelectorAll('.opt-section, .opt-subpanel, .opt-subsection, .opt-cells').forEach(el => {
+        if (!el.closest('[data-opt-tab]')) el.classList.toggle('opt-tab-off', !el.querySelector(`[data-opt-tab="${optionTab}"]`));
+    });
+}
+
+function showOptionTab(id) {
+    optionTab = id;
+    applyOptionTab();
+    const bar = document.getElementById('option-tabs'), tab = bar.querySelector(`[data-tab="${id}"]`);
+    tab.focus({ preventScroll: true });
+    bar.scrollTo({ left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: scrollBehavior() });
+}
+
+function reviewBuild(on) {
+    document.getElementById('options').classList.toggle('is-review', on);
+    scrollToDetailSection('options');
+}
+
+function optionsBarBack() {
+    if (document.getElementById('options').classList.contains('is-review')) reviewBuild(false);
+    else closeDetailOptions();
+}
+
+// The pinned photo's magnifier: the whole photo (cart, lift and wheels are layers) grows around the finger
+function toggleBuildZoom(btn) {
+    const on = document.getElementById('options-photo').parentElement.classList.toggle('is-zoomed');
+    btn.setAttribute('aria-pressed', String(on));
+}
+function moveBuildZoom(e) {
+    const frame = e.currentTarget;
+    if (!frame.classList.contains('is-zoomed')) return;
+    const r = frame.getBoundingClientRect();
+    frame.style.setProperty('--zoom-at', `${((e.clientX - r.left) / r.width * 100).toFixed(1)}% ${((e.clientY - r.top) / r.height * 100).toFixed(1)}%`);
+}
+
+// Turned on its side, or resized past a step: the choices are drawn again for the new width
+if (window.matchMedia) ['(max-width: 767px)', '(max-width: 1023px)'].forEach(q => {
+    const m = window.matchMedia(q);
+    if (m && m.addEventListener) m.addEventListener('change', () => { if (document.getElementById('detail-options')) refreshTempoOptions(); });
+});
 
 function closeDetailOptions(scroll = true) {
     detailOptionsOpen = null;
@@ -7092,6 +7177,8 @@ function updateBuildPanel() {
     const panel = document.getElementById('detail-build-panel');
     const product = currentDetailProduct();
     if (panel && product && isTempoVersion(product)) panel.innerHTML = renderBuildPanel(product);
+    const pinned = document.getElementById('options-photo'), preview = document.getElementById('detail-color-img');
+    if (pinned && preview && product && isTempoVersion(product)) pinned.innerHTML = buildPanelPhoto(product, preview.getAttribute('src'));
     syncBuildPanelPhoto();
     placeBuildPanel();
     const box = document.getElementById('detail-included');
@@ -7112,9 +7199,10 @@ function syncBuildPanelPhoto() {
     const preview = document.getElementById('detail-color-img');
     if (!preview || preview._panelSync) return;
     preview._panelSync = new MutationObserver(() => {
-        const img = document.querySelector('#detail-build-panel .build-panel-photo img');
+        // (the panel's, and the one pinned on a phone)
+        const imgs = document.querySelectorAll('#detail-build-panel .build-panel-photo img:first-child, #options-photo .build-panel-photo img:first-child');
         const shown = currentDetailProduct();
-        if (img && !(shown && shown.allBuilds)) {
+        if (imgs.length && !(shown && shown.allBuilds)) imgs.forEach(img => {
             img.src = preview.getAttribute('src');
             // and the chosen rims, for the photo now shown
             const product = currentDetailProduct();
@@ -7122,7 +7210,8 @@ function syncBuildPanelPhoto() {
             if (old) old.remove();
             // (lifted, over the chassis layer)
             if (product) (img.parentElement.querySelector('.build-panel-chassis') || img).insertAdjacentHTML('afterend', buildPanelWheels(product));
-        } else updateBuildPanel();
+        });
+        else updateBuildPanel();
     });
     preview._panelSync.observe(preview, { attributes: true, attributeFilter: ['src'] });
 }
@@ -7245,10 +7334,8 @@ function selectBuildLevel(id) {
         const active = card.dataset.build === id;
         card.classList.toggle('build-card-active', active);
         card.querySelector('[role="radio"]').setAttribute('aria-checked', active ? 'true' : 'false');
-        // Phones show the cards as a swipe row: bring the chosen one into view (sideways only)
-        const row = card.parentElement;
-        if (active && row.scrollWidth > row.clientWidth) row.scrollTo({ left: card.offsetLeft - row.offsetLeft - parseFloat(getComputedStyle(row).paddingLeft), behavior: 'smooth' });
     });
+    document.querySelectorAll('.build-tab').forEach(tab => tab.setAttribute('aria-pressed', tab.dataset.build === id ? 'true' : 'false'));
     const product = currentDetailProduct();
     if (product && isTempoVersion(product)) {
         // Another build starts over (2026-11-26, the user's rule): its own colours, no lift, no upgrades ticked and
@@ -7510,11 +7597,16 @@ function refreshTempoOptions() {
     const product = currentDetailProduct();
     if (box && product && isTempoVersion(product)) {
         const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.optKey : null;
+        // (on a phone the cards are rows that swipe: each stays where it was)
+        const rows = () => [...box.querySelectorAll('.opt-group[aria-label]')].map(g => [g.getAttribute('aria-label'), g.querySelector('.opt-grid')]).filter(([, r]) => r);
+        const swiped = new Map(rows().map(([name, r]) => [name, r.scrollLeft]));
         box.innerHTML = renderTempoOptions(product);
+        applyOptionTab();
         if (focused) {
             const again = box.querySelector(`[data-opt-key="${focused}"]`);
-            if (again) again.focus();
+            if (again) again.focus({ preventScroll: isPhoneView() });
         }
+        rows().forEach(([name, r]) => { if (swiped.get(name)) r.scrollLeft = swiped.get(name); });
     }
     if (product && isTempoVersion(product)) {
         const on = tempoPackageOn(product, detailLevelIndex(product));
@@ -8027,7 +8119,7 @@ function showMoreWheels(key) {
     refreshTempoOptions();
 }
 function limitWheelCards(key, cards, activeIndex) {
-    if (cards.length <= 4 || wheelsShownAll.has(key) || activeIndex >= 4) return `<div class="opt-grid">${cards.join('')}</div>`;
+    if (isPhoneView() || cards.length <= 4 || wheelsShownAll.has(key) || activeIndex >= 4) return `<div class="opt-grid">${cards.join('')}</div>`;
     return `<div class="opt-grid">${cards.slice(0, 4).join('')}</div>
         <button type="button" class="btn btn-primary wheel-more" onclick="showMoreWheels('${key}')">Browse more wheels (${cards.length - 4})</button>`;
 }
@@ -8051,6 +8143,13 @@ function renderWheelPicker(g, o) {
         const cards12 = onTire12.map(x => optionCard({ key: `wheels:12:${x.p.rim}`, label: `12" ${x.p.rim} rims, ${shownName(x.p.tire)} tires`, photo: wheelPhoto(x.n),
             active: x.n === o.wheels, onclick: `pickTempoOption('wheels', ${g.options.indexOf(x.n)})`, kind: 'radio', inline: true }));
         const tireSegs12 = optionSegments(tires12.map(t => ({ key: `wheels:tire:${t}`, label: shownName(t), active: t === tire12, onclick: `pickWheelTire12('${t}')` })));
+        // On a phone, all of them in one row to swipe, then the 12" ones' tire (2026-12-07, the user's mockup)
+        if (isPhoneView()) return `
+        <div class="opt-group" role="group" aria-label="${g.title}">
+            <div class="opt-group-head"><p class="opt-group-title">${g.title}</p><p class="opt-group-hint">Choose one</p></div>
+            <div class="opt-grid">${card(g.standard, g.labels[g.standard] || g.standard)}${ten.map(n => card(n, g.labels[n] || n)).join('')}${cards12.join('')}</div>
+            ${tires12.length > 1 ? `<p class="opt-group-title mt-4">Tire for 12"</p>${tireSegs12}` : ''}
+        </div>`;
         const section = (title, body) => `<p class="opt-grid-label opt-upgrade-head"><span>${title}</span></p>${body}`;
         return `
         <div class="opt-group" role="group" aria-label="${g.title}">
@@ -8177,7 +8276,10 @@ function pickLiftedTireType(type) {
     refreshTempoOptions();
 }
 
-function renderTempoGroup(g, o, nested, cell = false, forceOpen = false) {
+function renderTempoGroup(g, ...rest) {
+    return tagOptionTab(tempoGroupHtml(g, ...rest), optionTabOf(g));
+}
+function tempoGroupHtml(g, o, nested, cell = false, forceOpen = false) {
     if (g.id === 'flipSeatColor') return ''; // follows the seat; its section taken out (2026-11-27, the user's choice)
     const open = forceOpen || g.open || (detailBuild.openIncluded || []).includes(g.id);
     if (!open && g.included && g.type === 'single' && g.options && g.options.length > 1) {
@@ -8334,12 +8436,12 @@ function renderTempoOptions(product) {
         && !(g.type === 'single' && g.id !== 'wheels' && (g.options || []).length < 2));
     // The battery first (the colours line was taken out, 2026-11-26, the user's choice), then the other included choices
     const batteryChoice = choices.find(g => g.id === 'batteryUpgrade');
-    const includedBody = `
-
-        ${customize ? `<div class="opt-subpanel">
-            ${batteryChoice ? renderBatteryChoice(product, i, batteryChoice, o) : ''}
-            ${choices.filter(g => g !== batteryChoice).map(g => renderTempoGroup(g, o, true, false, true) + (subs.some(s => s.parent === g.id) ? subs.filter(s => s.parent === g.id).map(s => renderTempoGroup(s, o, true)).join('') : '')).join('')}
-        </div>` : ''}`;
+    const battery = batteryChoice ? tagOptionTab(renderBatteryChoice(product, i, batteryChoice, o), 'upgrades') : '';
+    const otherChoices = choices.filter(g => g !== batteryChoice).map(g => renderTempoGroup(g, o, true, false, true) + (subs.some(s => s.parent === g.id) ? subs.filter(s => s.parent === g.id).map(s => renderTempoGroup(s, o, true)).join('') : '')).join('');
+    const includedSection = body => customize && body ? `<div class="opt-section"><div class="opt-subpanel">${body}</div></div>` : '';
+    const liftSection = `<div class="opt-section" data-opt-tab="wheels">${renderLiftUpgrade(groups, subs, o)}${liftParts}</div>`;
+    // On a phone or tablet (one column) the lift comes before the wheels, since it changes which wheels fit (2026-12-07)
+    const oneColumn = window.matchMedia && window.matchMedia('(max-width: 1023px)').matches;
 
     // Upgrades: battery, headlight, tinted windshield, caddy stand, then the rest
     const upgrades = part('upgrades').sort((a, b) => a.order - b.order);
@@ -8351,17 +8453,16 @@ function renderTempoOptions(product) {
         // Up to storage, then the side attachment, then the rain enclosure and the rest (2026-11-26, the user's choice)
         sub('Overhead attachment', part('overhead').map(withSubs).join('')),
         renderTempoSection(extras.filter(g => g.order <= EXTRA_ORDER.indexOf('storage')), subs, o),
-        sub('Side attachment', side),
+        tagOptionTab(sub('Side attachment', side), 'accessories'),
         renderTempoSection(extras.filter(g => g.order > EXTRA_ORDER.indexOf('storage')), subs, o),
-        sub('Driver attachment', driver.length ? `<p class="opt-group-hint mb-2">Included</p>${renderTempoIncluded(driver)}` : ''),
+        tagOptionTab(sub('Driver attachment', driver.length ? `<p class="opt-group-hint mb-2">Included</p>${renderTempoIncluded(driver)}` : ''), 'accessories'),
         sub('Mirrors', part('mirrors').map(withSubs).join('')),
         sub('More for this build', part('accessories').map(withSubs).join(''))
     ].join('');
     return `
         ${product.allBuilds ? renderPreOwnedBody(product, o) : ''}
-        ${customize ? `<div class="opt-section">${includedBody}</div>` : ''}
-        <div class="opt-section">${renderLiftUpgrade(groups, subs, o)}${liftParts}</div>
-        ${!customize && wheels && wheels.standard && !o.lift ? `<div class="opt-section">${renderWheelPicker(wheels, o)}</div>` : ''}
+        ${oneColumn ? includedSection(battery) + liftSection + includedSection(otherChoices) : includedSection(battery + otherChoices) + liftSection}
+        ${!customize && wheels && wheels.standard && !o.lift ? `<div class="opt-section" data-opt-tab="wheels">${renderWheelPicker(wheels, o)}</div>` : ''}
         ${section('Upgrades', renderTempoSection(upgrades, subs, o))}
         ${section('Accessories', accessories)}`;
 }
@@ -8373,7 +8474,7 @@ function renderPreOwnedBody(product, o) {
         key: `alpha:${on}`, label, active: !!o.alpha === on, onclick: `setAlphaBody(${on})`
     }));
     return `
-        <div class="opt-section">
+        <div class="opt-section" data-opt-tab="body">
             <h3 class="opt-section-title">Body</h3>
             ${optionSegments(items)}
             <div class="opt-subsection mt-6">
@@ -8625,9 +8726,6 @@ function redrawBuildSection() {
     section.outerHTML = renderBuildSection(product, buildSet);
     // Already faded in (see .rise): the new copy shows at once
     document.getElementById('build').classList.add('is-visible');
-    // Phones show the cards as a swipe row: keep the chosen one in view (sideways only)
-    const row = document.querySelector('#build .build-cards'), card = row && row.querySelector('.build-card-active');
-    if (card && row.scrollWidth > row.clientWidth) row.scrollLeft = card.offsetLeft - row.offsetLeft - parseFloat(getComputedStyle(row).paddingLeft);
 }
 
 function setBuildFocus(on) {
@@ -8646,14 +8744,18 @@ function renderBuildSection(product, buildSet) {
         <section id="build" class="detail-section rise scroll-mt-32 home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12">
             <div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end mb-4">
                 <div class="lg:col-span-7">
-                    ${isTempoVersion(product) ? '<p class="detail-step">Choose your build</p>' : ''}
+                    ${isTempoVersion(product) ? '<h2 class="build-phone-title">Select Your Build</h2><p class="detail-step">Choose your build</p>' : ''}
                     ${isTempoVersion(product) ? '' : `<h2 class="type-lg text-ink">${buildSet.title}</h2>`}
                 </div>
                 ${buildSet.note ? `<p class="measure lg:col-span-5">${buildSet.note}</p>` : ''}
             </div>
 
+            <!-- Phones: a tab per build, and the chosen build's card under them (2026-12-07, the user's design) -->
+            <div class="build-tabs" role="group" aria-label="Build level">
+                ${buildSet.builds.map(b => `<button type="button" class="build-tab" data-build="${b.id}" aria-pressed="${b.id === detailBuild.level}" onclick="selectBuildLevel('${b.id}')"><span>${buildLabelHtml(b)}</span></button>`).join('')}
+            </div>
             ${`
-            <div class="build-cards build-tiers md:grid ${{ 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' }[buildSet.builds.length] || 'md:grid-cols-3'} gap-4" role="radiogroup" aria-label="Build level">
+            <div class="build-tiers grid ${{ 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' }[buildSet.builds.length] || 'md:grid-cols-3'} gap-4" role="radiogroup" aria-label="Build level">
                 ${buildSet.builds.map((b, k) => renderBuildCard(product, b, k, false)).join('')}
             </div>`}
 
@@ -8743,6 +8845,14 @@ function attrText(value) {
 }
 
 // Body, seat and canopy pickers on the model page, for the current choices (and, on a Tempo, its build)
+// On a phone the colour step shows one part at a time: Body, Seats or Canopy (2026-12-07, the user's mockup)
+let colorPartOpen = { slug: null, part: 'body' };
+function showColorPart(part) {
+    colorPartOpen = { slug: currentSlug, part };
+    document.querySelectorAll('.color-tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.part === part)));
+    document.querySelectorAll('[data-color-part]').forEach(el => el.classList.toggle('color-part-off', el.dataset.colorPart !== part));
+}
+
 function renderDetailColorPickers(product) {
     const groups = getProductBodyGroups(product, detailLevelArg(product));
     const bodyColors = groups.flatMap(g => g.colors);
@@ -8751,14 +8861,19 @@ function renderDetailColorPickers(product) {
     const seatGroups = getDetailSeatGroups(product);
     const canopyOptions = getDetailCanopyOptions(product);
     let idx = 0;
+    const parts = [['body', 'Body'], ...(seatGroups.length ? [['seat', 'Seats']] : []), ...(canopyOptions.length ? [['canopy', 'Canopy']] : [])];
+    const openPart = colorPartOpen.slug === product.slug && parts.some(([p]) => p === colorPartOpen.part) ? colorPartOpen.part : 'body';
+    const partAttrs = p => `data-color-part="${p}" class="${p === openPart ? '' : 'color-part-off '}`; // (the class list goes on after it)
     return `
-        <div class="space-y-5">
+        ${parts.length > 1 ? `<div class="color-tabs" role="group" aria-label="Part to color">${parts.map(([p, label]) =>
+            `<button type="button" class="color-tab" data-part="${p}" aria-pressed="${p === openPart}" onclick="showColorPart('${p}')">${label}</button>`).join('')}</div>` : ''}
+        <div ${partAttrs('body')}space-y-5">
             ${bodyColors.length ? `
-                <p class="text-lg text-ink">Body color: <span id="detail-color-name" class="font-semibold">${detailBuild.body || ''}</span></p>
+                <p class="text-lg text-ink color-body-line">Body color: <span id="detail-color-name" class="font-semibold">${detailBuild.body || ''}</span></p>
                 <div id="detail-paint-photo">${paintPhotoHtml(detailBuild.body)}</div>
                 ${groups.map(group => `
                     <div class="space-y-3">
-                        <p class="text-sm text-mute">${group.tier}</p>
+                        <p class="text-sm text-mute" data-color-tier data-pick="${group.colors.some(c => c.name === detailBuild.body) ? attrText(detailBuild.body) : ''}">${group.tier}</p>
                         <div class="flex flex-wrap gap-3" role="radiogroup" aria-label="${group.tier}">
                             ${group.colors.map(c => {
                                 const i = idx++;
@@ -8778,7 +8893,7 @@ function renderDetailColorPickers(product) {
             { type: 'seat', title: 'Seat color', groups: seatGroups },
             { type: 'canopy', title: 'Canopy', groups: canopyOptions.length ? [{ tier: null, options: canopyOptions }] : [] }
         ].filter(t => t.groups.length).map(t => `
-            <div class="space-y-4 border-t border-line pt-8">
+            <div ${partAttrs(t.type)}space-y-4 border-t border-line pt-8">
                 <p class="text-lg text-ink">${t.title}: <span id="detail-${t.type}-name" class="font-semibold">${shownName(detailBuild[t.type]) || 'Standard'}</span></p>
                 ${t.groups.map(group => `
                     <div class="space-y-3">
@@ -8797,7 +8912,7 @@ function renderDetailColorPickers(product) {
 
         ${seatGroups.length && family && family.seatGroups === CLUB_CAR_SEAT_GROUPS ? `
             <!-- Below the canopy, so body, seat and canopy all fit on one screen -->
-            <div id="detail-seat-photo" class="seat-photo-panel hidden" aria-live="polite">
+            <div id="detail-seat-photo" ${partAttrs('seat')}seat-photo-panel hidden" aria-live="polite">
                 <p class="text-sm text-mute">Seat photo: <span class="seat-photo-name text-ink"></span></p>
                 <div class="seat-photo-grid"></div>
             </div>
@@ -8930,6 +9045,7 @@ function renderProductDetailsPage() {
     ];
 
     setTimeout(initDetailTabs, 50);
+    setTimeout(applyOptionTab, 0);
 
     return `
         <!-- Section bar: section links and the quote action (the model's name is in the header below) -->
@@ -9047,7 +9163,7 @@ function renderProductDetailsPage() {
                                 <h3 class="type-md text-ink mb-4">Accessories <span id="detail-accessory-count" class="text-sm text-mute">(${accessoryCount})</span></h3>
                                 <div id="detail-accessories" class="space-y-8"></div>
                             </div>` : ''}
-                        <div class="flex flex-wrap gap-3">
+                        <div class="flex flex-wrap gap-3 phone-bar">
                             ${tempo
                                 ? `<button type="button" onclick="showDetailOptions()" class="btn btn-primary">Next section</button>`
                                 : `<button type="button" id="detail-color-quote" onclick="requestQuoteInColor()" class="btn btn-primary">${bodyColors.length || canopyOptions.length ? 'Get a quote for this build' : 'Get a quote'}</button>
@@ -9066,7 +9182,13 @@ function renderProductDetailsPage() {
                 <!-- Your build: at the top, across the page (2026-12-02, the user's choice; it was a column beside the choices) -->
                 <!-- (2026-12-02, the user's choice) the panel full width and kept in view under the menu while the choices scroll;
                      the choices in the page's usual column -->
-                <div class="lg:col-span-12 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                <!-- Phones only: the cart pinned at the top, with its lift and wheels, while the choices scroll (2026-12-07) -->
+                <div class="options-photo">
+                    <div class="options-photo-frame" onpointermove="moveBuildZoom(event)" onpointerdown="moveBuildZoom(event)"><div id="options-photo"></div></div>
+                    <button type="button" class="color-lens-toggle" onclick="toggleBuildZoom(this)" aria-pressed="false" aria-label="Magnify the photo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></button>
+                    ${product.allBuilds ? '' : '<p class="phone-photo-note">Color preview · final finish may vary</p>'}
+                </div>
+                <div class="lg:col-span-12 flex flex-wrap items-baseline gap-x-6 gap-y-1 options-head">
                     <!-- (2026-12-03, the user's choice) the earlier steps are put away while this one is open; Back brings them back -->
                     ${product.allBuilds ? '' : `<button type="button" onclick="closeDetailOptions()" class="options-back" aria-label="Back to colors"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</button>`}
                     <h2 class="colors-fit-title text-ink !mb-0">Equipment and upgrades.</h2>
@@ -9075,12 +9197,18 @@ function renderProductDetailsPage() {
                 <!-- (2026-12-02, the user's choice) Your build back as a column beside the choices, kept in view while they scroll;
                      a panel taller than the screen scrolls with the page until its buttons show (placeBuildPanel) -->
                 <div class="lg:col-span-4 lg:self-stretch build-panel-column"><div id="detail-build-panel" class="build-panel build-panel-sticky" aria-label="Your build" aria-live="polite">${renderBuildPanel(product)}</div></div>
-                <div class="lg:col-span-8">
+                <div class="lg:col-span-8 options-choices">
+                    <div id="option-tabs" class="option-tabs" role="group" aria-label="Equipment sections"></div>
                     <div id="detail-options">${renderTempoOptions(product)}</div>
                     <!-- The "More accessories" list was taken out (2026-11-26, the user's choice): the builder's
                          Accessories section is the one place to choose them -->
                 </div>
                 <div class="lg:col-span-12 build-foot-bar">${renderBuildFoot(product)}</div>
+                <div class="phone-bar options-bar">
+                    <button type="button" onclick="optionsBarBack()" class="btn btn-outline options-bar-back${product.allBuilds ? ' options-bar-back-review' : ''}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</button>
+                    <button type="button" onclick="reviewBuild(true)" class="btn btn-primary options-bar-review">Review build</button>
+                    <button type="button" onclick="requestQuoteInColor()" class="btn btn-primary options-bar-quote">Get a quote</button>
+                </div>
             </div>
         </section>
         ` : ''}
