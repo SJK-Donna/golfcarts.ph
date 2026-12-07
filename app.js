@@ -6899,7 +6899,7 @@ function showDetailOptions() {
 // PHONE VIEW of Equipment and upgrades (2026-12-07, the user's mockup): the choices under tabs, and Your build on a
 // review screen of its own. Every choice carries its tab (data-opt-tab); only the phone styles hide the other tabs'
 const isPhoneView = () => !!(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
-const OPTION_TABS = [['body', 'Body & Colors'], ['wheels', 'Wheels & Lift'], ['upgrades', 'Upgrades'], ['accessories', 'Accessories'], ['weather', 'Weather']];
+const OPTION_TABS = [['body', 'Body'], ['wheels', 'Wheels & Lift'], ['upgrades', 'Upgrades'], ['accessories', 'Accessories'], ['weather', 'Weather']];
 let optionTab = null, optionTabSlug = null; // (each model starts on its first tab)
 const optionTabOf = g => ['wheels', 'lift'].includes(g.id) || g.parent === 'lift' ? 'wheels'
     : g.id === 'enclosure' ? 'weather'
