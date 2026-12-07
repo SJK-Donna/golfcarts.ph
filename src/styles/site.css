@@ -660,7 +660,8 @@
     .home-stage-feats { display: flex; flex-wrap: nowrap; gap: 0.75rem; }
     .home-stage-feats li { flex-shrink: 0; }
     .home-stage-feats-box:has(.home-stage-feats:empty) { display: none; }
-    .home-stage-feats-arrow, .home-stage-feats li span { display: none; }
+    .home-stage-feats li span { display: none; }
+    .home-stage-feat { display: block; border-radius: 999px; cursor: zoom-in; }
     /* Narrower desktops: the bottom row has no room beside the specs, so the circles sit just above it, a little smaller */
     @media (min-width: 1024px) and (max-width: 1399px) {
         .home-stage-ui > .home-stage-feats-box { bottom: 128px; }
@@ -740,6 +741,27 @@
     .home-compare-label { font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
     .home-compare-swatches { display: flex; flex-wrap: wrap; gap: 0.25rem; }
     .home-compare-swatch { width: 1rem; height: 1rem; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--swatch-ring); }
+    /* Phones: a row's name above it, the three builds side by side under it, nothing to scroll sideways (2026-12-07, the
+       user's mockup) */
+    @media (max-width: 767px) {
+        #home-compare-title { font-size: 1.375rem; line-height: 1.15; }
+        .home-compare { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.625rem; }
+        .home-compare-corner { display: none; }
+        .home-compare-head { align-items: flex-start; gap: 0.25rem; padding-bottom: 0.375rem; box-shadow: 0.625rem 0 0 var(--paper); }
+        .home-compare-head > div { min-width: 0; }
+        .home-compare-head img { width: 2.25rem; height: 2rem; }
+        .home-compare-head .type-md { font-size: 0.875rem; line-height: 1.1; }
+        .home-compare-head .text-xs { font-size: 0.625rem; line-height: 1.2; margin-top: 0.125rem; }
+        .home-compare-cell { align-items: flex-start; gap: 0.375rem; min-height: 0; padding: 0.375rem 0 0.5rem; border-bottom: 0; font-size: 0.6875rem; line-height: 1.25; }
+        .home-compare-rowlabel { grid-column: 1 / -1; padding: 0.375rem 0 0.1875rem; border-bottom: 1px solid var(--line); font-weight: 700; color: var(--ink); }
+        .home-compare-cell > p { min-width: 0; overflow-wrap: anywhere; }
+        .home-compare-cell:not(.is-open) > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+        .home-compare-photo { width: 2rem; height: 1.875rem; }
+        .home-compare-colors { gap: 0.25rem; }
+        .home-compare-label { font-size: 0.5625rem; letter-spacing: 0.02em; }
+        .home-compare-swatches { gap: 0.1875rem; }
+        .home-compare-swatch { width: 0.75rem; height: 0.75rem; }
+    }
     .home-stage-swatches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.625rem; max-width: 17rem; padding: 4px; }
     .home-stage-swatches[hidden] { display: none; }
     .home-stage-swatch {
@@ -754,7 +776,7 @@
     .home-stage-swatch:hover { outline-color: var(--swatch-ring); }
     .home-stage-swatch[aria-checked='true'] { outline-color: var(--ink); }
 
-    .home-stage-facts { grid-column: 1; grid-row: 2; align-self: end; display: flex; gap: 2rem; }
+    .home-stage-facts { grid-column: 1; grid-row: 2; align-self: end; justify-self: start; display: flex; gap: 2rem; } /* (start: only as wide as its words, so it doesn't cover the accessory circles) */
     .home-stage-facts dt { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
     .home-stage-facts dd { margin-top: 0.25rem; font-family: var(--font-display); font-size: 1.625rem; }
 
@@ -803,19 +825,20 @@
         .home-stage-cart { position: relative; left: auto; top: auto; translate: none; grid-column: 1; grid-row: 2; width: min(100%, 600px); margin: 6.75rem auto 0; }
         .home-stage-shown { align-items: center; }
         .home-stage-swatches { justify-content: center; max-width: none; }
-        /* The features three at a time, each with its name under it, and arrows either side for the rest */
-        .home-stage-ui > .home-stage-feats-box { position: relative; left: auto; bottom: auto; translate: none; width: auto; grid-column: 1; grid-row: 3; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem; align-items: start; column-gap: 0.25rem; margin-top: 0.5rem; }
+        /* The features all at once in one line, each with its name under it: they shrink to fit (2026-12-07, the user's choice) */
+        .home-stage-ui > .home-stage-feats-box { position: relative; left: auto; bottom: auto; translate: none; width: auto; grid-column: 1; grid-row: 3; display: block; margin-top: 0.5rem; }
         .home-stage-feats-box::after { content: none; }
-        .home-stage-feats-box::before { content: 'Included Accessories'; grid-column: 1 / -1; margin-bottom: 0.75rem; text-align: center; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-2); }
-        .home-stage-feats { gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
-        .home-stage-feats::-webkit-scrollbar { display: none; }
-        .home-stage-feats li { flex: 0 0 calc(100% / 3); scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 4px 0.25rem 18px; text-align: center; }
-        .home-stage-feats li span { display: block; max-width: 7.5rem; font-size: 0.75rem; line-height: 1.3; color: var(--ink-2); }
+        .home-stage-feats-box::before { content: 'Included Accessories'; display: block; margin-bottom: 0.5rem; text-align: center; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-2); }
+        .home-stage-feats, .home-stage-feats-box .home-stage-feats { justify-content: center; gap: 0; }
+        .home-stage-feats li { flex: 0 1 5.5rem; min-width: 0; }
+        .home-stage-feats li.is-new::after { right: calc(50% - 1.875rem); }
+        .home-stage-feat { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; width: 100%; padding: 4px 1px 0; border-radius: 0; text-align: center; }
+        .home-stage-feats img, .home-stage-feats-box .home-stage-feats img { width: min(3.25rem, 84%); height: auto; aspect-ratio: 1; }
+        .home-stage-feats li span { display: block; max-width: 100%; font-size: clamp(0.5rem, 2.4vw, 0.6875rem); line-height: 1.25; color: var(--ink-2); }
+        .home-stage-feats:not(:has(li:nth-child(6))) li span { font-size: 0.6875rem; } /* (a few have room for bigger names) */
         .home-stage-feats img:hover { transform: none; }
-        .home-stage-feats-arrow { display: flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; margin-top: calc(4px + 1.125rem); border-radius: 50%; color: var(--ink); background: var(--paper); border: 1px solid rgba(21, 23, 20, 0.18); transition: opacity 0.2s var(--ease); }
-        .home-stage-feats-arrow:disabled { opacity: 0.3; }
-        .home-stage-feats-arrow[hidden] { display: flex; visibility: hidden; }
         /* The builds under the features, all three in one row */
+        @media (max-width: 639px) { .home-stage-feats li.is-new::after { top: 0; right: calc(50% - 1.375rem); width: 0.875rem; height: 0.875rem; font-size: 0.625rem; line-height: 0.875rem; } }
         .home-stage-models { grid-column: 1; grid-row: 4; justify-self: stretch; align-items: stretch; margin-top: 1.25rem; gap: 0.5rem; }
         .home-stage-copy { grid-column: 1; grid-row: 1; max-width: none; }
         .home-stage-card { flex: 1 1 0; min-width: 0; width: auto; }
@@ -2054,6 +2077,8 @@
         #detail-options .opt-card-zoom { inset: 0 auto 0 0; width: 2.875rem; height: auto; aspect-ratio: auto; clip-path: none; border-radius: 1.625rem 0 0 1.625rem; }
         .opt-card-zoom svg { display: none; }
         #detail-options .opt-card-zoom:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+        /* (1rem: an iPhone zooms the page in on a smaller field) */
+        .tire-select { display: block; width: 100%; min-height: 2.75rem; margin-top: 0.375rem; padding: 0 2.5rem 0 0.875rem; appearance: none; border: 1px solid var(--line); border-radius: var(--radius); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23749E35' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 0.75rem center / 1.125rem no-repeat var(--paper); color: var(--ink); font-size: 1rem; font-weight: 600; }
         .wheel-tire-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; margin-bottom: 0.75rem; }
         /* Your build, on its own after Review build */
         .options-fit:not(.is-review) :is(.build-panel-column, .build-foot-bar), .is-review :is(.options-head, .options-choices) { display: none; }
@@ -4243,19 +4268,117 @@
     .adm-signin-card .field input { border-radius: 6px; }
     .adm-signin-card .btn { border-radius: 6px; }
 
-    /* Narrow screens: the sidebar becomes a bar across the top, its sections a scrolling row */
+    /* Narrow screens (2026-12-07, the user: less scrolling): the sidebar becomes a slim bar that stays at the top, its
+       sections behind a Menu button; the pipeline fits the width; table rows become cards; nothing scrolls sideways */
+    .adm-menu, .content-pick { display: none; }
+    .adm-menu-panel { display: contents; }
     @media (max-width: 1023px) {
-        .adm { grid-template-columns: minmax(0, 1fr); }
-        .adm-side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding: 0.75rem 1rem; border-right: 0; border-bottom: 1px solid var(--line); }
-        .adm-nav { order: 3; flex: 1 0 100%; flex-direction: row; overflow-x: auto; gap: 0.25rem; }
+        .adm { display: block; }
+        .adm-side { z-index: 20; height: auto; flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 1rem; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+        .adm-brand { padding: 0; }
+        .adm-menu { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; padding: 0 0.75rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--adm-panel); font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+        .adm-menu-panel { position: absolute; inset: 100% 0 auto; display: none; max-height: calc(100dvh - 3.5rem); padding: 0.75rem 1rem 1rem; overflow-y: auto; background: var(--adm-side); border-bottom: 1px solid var(--line); box-shadow: 0 16px 30px -18px rgba(21, 23, 20, 0.5); }
+        .adm-side.is-open .adm-menu-panel { display: block; }
+        .adm-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
         .adm-nav-group { display: none; }
-        .adm-nav button { width: auto; white-space: nowrap; }
-        .adm-nav button[aria-current='page'] { box-shadow: inset 0 -2px 0 var(--green); }
-        .adm-me { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; padding: 0; border-top: 0; }
+        .adm-nav button { min-height: 2.75rem; border: 1px solid var(--line); background: var(--adm-canvas); }
+        .adm-me { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; margin-top: 0.75rem; padding: 0.5rem 0 0; }
         .adm-me-role { display: none; }
-        .adm-me-links { flex-direction: row; margin-top: 0; gap: 0.75rem; }
-        .adm-main { padding: 1.25rem 1rem 3rem; }
-        .adm-pipeline { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(9.5rem, 1fr); overflow-x: auto; }
+        .adm-me-links { flex-direction: row; align-items: center; margin-top: 0; gap: 1rem; }
+        .adm-me-links a, .adm-me-links button { display: inline-flex; align-items: center; min-height: 2.5rem; }
+        .adm-main { padding: 1rem 1rem 3rem; }
+        .adm-head { gap: 0.75rem; margin-bottom: 1rem; }
+
+        .adm-pipeline { margin-bottom: 1rem; }
+        .adm-pipeline li + li::before { display: none; }
+        .adm-pipeline button { gap: 0.25rem; padding: 0.625rem 0.375rem; align-items: center; text-align: center; }
+        .adm-pipeline-n { font-size: 1.25rem; }
+        .adm-pipeline-label, .adm-pipeline-note { font-size: 0.6875rem; line-height: 1.25; }
+
+        /* A row is a card: each cell under its column's name (labelAdminTables in account.js), empty ones left out */
+        .adm .admin-table-wrap, .adm .admin-table-wrap:has(> .bundle-table) { max-height: none; overflow: visible; border: 0; background: none; }
+        .adm .admin-table:not(.admin-table-fit), .adm .admin-table:not(.admin-table-fit) tbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
+        .adm .admin-table:not(.admin-table-fit) thead, .adm .admin-table:not(.admin-table-fit) .bundle-columns { display: none; }
+        .adm .admin-table:not(.admin-table-fit) tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.375rem 0.5rem; padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--adm-panel); }
+        .adm .admin-table:not(.admin-table-fit) td { grid-column: span 3; min-width: 0; max-width: none; padding: 0; border: 0; background: none; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+        .adm .admin-table:not(.admin-table-fit) td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0; font-size: 0.6875rem; font-weight: 600; color: var(--mute); }
+        .adm .admin-table:not(.admin-table-fit) :is(td[data-label="Reference"], td[data-label="Date"], td[data-label="Customer"], td[data-label="SKU"], td[data-label="Photo"], td[data-label="Name"], td[data-label="Email"], td[data-label="Mobile"], td[data-label="Description"], td[data-label="Received"], td[data-label="Request"], td[data-label="When"], td[data-label="Who"], td[data-label="What"], td[data-label="Details"], td[data-label="Parts it brings"], td[data-label="Zoho"])::before { display: none; }
+        .adm .admin-table:not(.admin-table-fit) :is(td[data-label="Reference"], td[data-label="SKU"], td[data-label="Name"], td[data-label="Request"], td[data-label="Who"]) { font-weight: 600; color: var(--ink); }
+        .adm .admin-table:not(.admin-table-fit) td[data-label="Date"] { text-align: right; }
+        .adm .admin-table:not(.admin-table-fit) td:has(> details[open]) + td[data-label="Date"] { text-align: left; }
+        .adm .admin-table:not(.admin-table-fit) td :is(p, dl) { font-weight: 400; }
+        .adm .admin-table:not(.admin-table-fit) :is(.quotation-status, .stock-badge) { white-space: normal; overflow-wrap: normal; border-radius: 10px; }
+        /* Short values: three to a line */
+        .adm .admin-table:not(.admin-table-fit) :is(td[data-label="Qty"], td[data-label="Cost"], td[data-label="Total"], td[data-label="USD"], td[data-label="Used in"], td[data-label="Upgrade"], td[data-label="Stock"], td[data-label="Cost (₱)"], td[data-label="Price (₱)"], td[data-label="Amount (₱)"], td[data-label="Status"], td[data-label="Updated"], td[data-label="Included"]) { grid-column: span 2; }
+        .adm .admin-table:not(.admin-table-fit) :is(td[data-label="Quotation"], td[data-label="Included"] + td) { grid-column: span 4; }
+        .adm .admin-table:not(.admin-table-fit) :is(td[data-label="News"], td[data-label="Builds"], td[data-label="Quotes"]) { grid-column: span 1; }
+        .adm .admin-table:not(.admin-table-fit) :is(td[data-label="Mobile"], td[data-label="Member"]) { grid-column: 1 / -1; }
+        .adm .admin-table:not(.admin-table-fit) td[data-label="Photo"]:not(:has(button, label)) { grid-column: span 1; }
+        .adm .admin-table:not(.admin-table-fit) td[data-label="Photo"]:not(:has(button, label)) + td { grid-column: span 5; align-self: center; }
+        /* A quote request: Delete beside its model, then the status and the quotation */
+        .adm .admin-table:not(.admin-table-fit) tr:has([onclick^="deleteQuote("]) :is(td[data-label="Model"], td[data-label="Source"], td:last-child) { grid-column: span 2; }
+        .adm .admin-table:not(.admin-table-fit) tr:has([onclick^="deleteQuote("]) td:last-child { text-align: right; }
+        .adm .admin-table:not(.admin-table-fit) tr:has([onclick^="deleteQuote("]) :is(td[data-label="Member"], td[data-label="Status"], td[data-label="Quotation"]) { order: 1; }
+        .adm .admin-table:not(.admin-table-fit) td.is-blank { display: none; }
+        .adm .admin-table:not(.admin-table-fit) tbody tr:hover > td { background: none; }
+        .adm .admin-table:not(.admin-table-fit) :is(td[colspan], th[colspan], td:has(> details[open]), td[data-label="Customer"], td[data-label="Email"], td[data-label="Description"], td[data-label="Parts it brings"], td[data-label="What"], td[data-label="Details"]) { grid-column: 1 / -1; }
+        .adm .admin-table:not(.admin-table-fit) td:not([data-label]):not([colspan]) { align-self: end; }
+        .adm .admin-table:not(.admin-table-fit) tr:has([onclick^="openQuotation("]):not(:has([onclick^="deleteQuote("])) td:last-child { grid-column: span 2; text-align: right; }
+        .adm .admin-table:not(.admin-table-fit) .bundle-group { display: block; padding: 0.5rem 0 0; border: 0; background: none; }
+        .adm .bundle-table .bundle-group th { display: block; padding: 0; border: 0; background: none; }
+        .adm .admin-table .golfer-rows, .adm .activity-changes dd { min-width: 0; }
+        .adm .admin-table select { max-width: 100%; padding-inline: 0.25rem; }
+        .adm-body a[href^="mailto:"] { overflow-wrap: anywhere; }
+        .admin-promo-cart { width: 100%; max-width: 12rem; }
+        .adm .basis-table tr.is-default { border-color: var(--green); }
+        .adm .basis-part > span { flex-basis: 60%; }
+        .adm .cost-local { margin-left: 0; }
+        .adm .quotation-num { width: 100%; max-width: 8rem; text-align: left; }
+        .adm .quotation-totals .quotation-num { text-align: right; }
+        .adm .admin-table-fit { border: 1px solid var(--line); background: var(--adm-panel); table-layout: fixed; }
+        .adm .admin-table-fit th, .adm .admin-table-fit td { padding: 0.5rem 0.375rem; font-size: 0.6875rem; white-space: normal; overflow-wrap: break-word; }
+        .adm .admin-table-fit th { font-size: 0.625rem; }
+        .adm .admin-table-fit :is(th, td):first-child { width: 28%; }
+
+        /* The section tabs share the width */
+        .adm .bundle-parts { flex-wrap: wrap; gap: 0.375rem; padding-bottom: 0.75rem; }
+        .adm .bundle-parts button { padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--adm-panel); }
+        .adm .bundle-parts button[aria-pressed='true'] { border-color: var(--green); background: var(--adm-panel); }
+
+        /* Quotations: the list first, the pricing settings under it */
+        .adm-body:has(> .adm-pricing) { display: flex; flex-direction: column; }
+        .adm-pricing { order: 1; margin: 1.5rem 0 0; }
+        .adm-pricing + h2 { display: none; }
+        .quotation-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+        .quotation-settings > :first-child { grid-column: 1 / -1; }
+        .adm .btn { max-width: 100%; height: auto; padding-block: 0.375rem; white-space: normal; overflow-wrap: anywhere; }
+
+        /* Search boxes keep their button beside them; the filters go two to a line */
+        .adm-toolbar { gap: 0.625rem; }
+        .adm-toolbar .field { flex: 1 1 calc(50% - 0.625rem); width: auto; }
+        .adm-toolbar .adm-grow { flex: 1 1 10rem; max-width: none; }
+
+        /* Products and Site content: smaller cards; one form at a time, the preview under it */
+        .adm .admin-card { padding: 0.75rem 0.875rem; }
+        .adm .space-y-4 > details.admin-card { margin-top: 0.5rem; }
+        .adm .admin-card > summary { font-size: 0.875rem; }
+        .adm .admin-card > summary .admin-badge { margin-left: 0.25rem; padding: 0 0.375rem; font-size: 0.6875rem; }
+        .content-pick { display: grid; }
+        .content-forms > form:not(.is-shown) { display: none; }
+        .content-forms > form { grid-template-columns: minmax(0, 1fr); margin: 0; }
+        .admin-banners, .admin-banner { grid-template-columns: minmax(0, 1fr); }
+        .admin-preview { order: 0; }
+        .admin-banner { gap: 0.5rem; padding-bottom: 1rem; }
+        .admin-banner > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
+        .admin-banner > .grid > .field { grid-column: auto; align-content: end; }
+        .admin-banner > .grid > .field label { font-size: 0.6875rem; line-height: 1.25; }
+        .admin-banner > .grid > .field p { display: none; }
+    }
+    @media (min-width: 640px) and (max-width: 1023px) {
+        .adm .admin-table:not(.admin-table-fit) tr { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+        .adm .admin-table:not(.admin-table-fit) :is(td[data-label="Customer"], td[data-label="Email"], td[data-label="Description"]) { grid-column: span 6; }
+        .adm-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .adm .admin-table-fit th, .adm .admin-table-fit td { font-size: 0.8125rem; }
     }
 
     /* Quotations (account.js) */

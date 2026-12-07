@@ -2330,7 +2330,36 @@ function showAdminTab(tab) {
     adminTab = tab;
     quotationOpen = null;
     renderApp();
+    if (innerWidth < 1024) scrollTo({ top: 0, behavior: 'instant' }); // opened from the menu, which stays in reach down the page
 }
+
+// Phones and tablets (2026-12-07): the sections and account links open from the Menu button
+function toggleAdminMenu(open) {
+    const button = document.querySelector('.adm-menu');
+    if (!button) return;
+    const show = open === undefined ? button.getAttribute('aria-expanded') !== 'true' : open;
+    button.setAttribute('aria-expanded', String(show));
+    document.querySelector('.adm-side').classList.toggle('is-open', show);
+}
+document.addEventListener('click', e => { if (!e.target.closest('.adm-side')) toggleAdminMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleAdminMenu(false); });
+
+// Phones and tablets: a table row is drawn as a card (site.css), so each cell carries its column's name. Runs on every
+// redraw, the search results included
+function labelAdminTables(viewport) {
+    viewport.querySelectorAll('.admin-table:not(.admin-table-fit)').forEach(table => {
+        const names = [...table.querySelectorAll('thead th, .bundle-columns th')].map(th => (th.querySelector('.sr-only') ? '' : th.textContent.trim()));
+        table.querySelectorAll('tbody tr').forEach(tr => {
+            if (tr.cells[0] && tr.cells[0].colSpan > 1) return;
+            [...tr.cells].forEach((td, i) => {
+                if (names[i]) td.dataset.label = names[i];
+                td.classList.toggle('is-blank', /^—?$/.test(td.textContent.trim()) && !td.querySelector('input, select, img, .line-photo'));
+            });
+        });
+    });
+}
+const adminViewport = document.getElementById('app-viewport');
+new MutationObserver(() => { if (currentPage === 'admin') labelAdminTables(adminViewport); }).observe(adminViewport, { childList: true, subtree: true });
 
 // Each section's heading: its title, a one-line summary from the data, and its actions
 function adminHeading(data) {
@@ -2421,6 +2450,7 @@ function renderAdminPage() {
         quotations: (data.quotations || []).filter(q => approvesQuotation(q) || (can('quotations.prepare') && q.status === 'returned')).length,
         zoho: (data.zohoLeads || []).filter(zohoNeedsSending).length
     } : {};
+    const waiting = Object.values(counts).reduce((sum, n) => sum + n, 0);
     const [title, summary, actions] = adminHeading(ready ? data : null);
     const editing = adminTab === 'quotations' && quotationOpen;
     return `
@@ -2430,6 +2460,11 @@ function renderAdminPage() {
                     <a href="./" data-route="home" aria-label="Golfcarts.ph website"><img src="image/GCPH_logo.png" alt="Golfcarts.ph" width="120" height="27" class="h-7 w-auto"></a>
                     <span>Admin</span>
                 </div>
+                <button type="button" class="adm-menu" onclick="toggleAdminMenu()" aria-expanded="false" aria-controls="adm-menu-panel">
+                    ${waiting ? `<span class="adm-count" aria-label="${waiting} need attention">${waiting}</span>` : ''}Menu
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg>
+                </button>
+                <div class="adm-menu-panel" id="adm-menu-panel">
                 <nav class="adm-nav" aria-label="Admin sections">
                     ${sections.map(([group, items]) => `
                         ${group ? `<p class="adm-nav-group">${group}</p>` : ''}
@@ -2445,6 +2480,7 @@ function renderAdminPage() {
                         <a href="./" data-route="home">View website</a>
                         <button type="button" onclick="signOutAdmin()">Sign out</button>
                     </div>
+                </div>
                 </div>
             </aside>
             <div class="adm-main">
@@ -3686,10 +3722,21 @@ function showPreviewSection(section) {
     pushContentPreview();
 }
 
+// Phones and tablets (2026-12-07): Site content shows one of its forms at a time, chosen from a list
+let contentPart = 0;
+function showContentPart(i) {
+    contentPart = i;
+    document.querySelectorAll('.content-forms > form').forEach((f, k) => f.classList.toggle('is-shown', k === i));
+}
+
 function renderAdminContent() {
     const edit = siteEdits.event, d = eventFields();
+    const parts = [...(HOLIDAY_HIDDEN ? [] : ['Holiday theme']), 'Homepage carousel', 'Red Series', 'Resorts page photos', 'Utility cart cards', 'Homepage event'];
+    setTimeout(() => showContentPart(contentPart), 0);
     return `
         <div class="content-workspace">
+        <div class="field content-pick"><label for="content-part">What to edit</label>
+            <select id="content-part" onchange="showContentPart(Number(this.value))">${parts.map((name, i) => `<option value="${i}"${i === contentPart ? ' selected' : ''}>${name}</option>`).join('')}</select></div>
         <div class="content-forms">
         ${HOLIDAY_HIDDEN ? '' : renderHolidayEditor()}
         ${renderBannerEditor()}
@@ -5274,7 +5321,7 @@ function renderAdminQuotations(data) {
     // The pipeline's filter: Draft includes the returned ones
     const list = data.quotations.filter(qt => !quotationFilter || qt.status === quotationFilter || (quotationFilter === 'draft' && qt.status === 'returned'));
     return `
-        <form data-no-prefill onsubmit="savePricingSettings(event)" class="admin-card grid sm:grid-cols-4 gap-5 items-end max-w-4xl mb-10">
+        <form data-no-prefill onsubmit="savePricingSettings(event)" class="adm-pricing admin-card grid sm:grid-cols-4 gap-5 items-end max-w-4xl mb-10">
             <div class="sm:col-span-4">
                 <h2 class="type-md text-ink">Pricing</h2>
                 <p class="text-sm text-mute mt-1">A line's price is USD cost × exchange rate × (1 + freight) × (1 + margin), rounded to the nearest ₱100. Accounting sets the rate and freight; new quotations take them and keep them. The salesman chooses each quotation's margin.${p.updated_by ? ` Last changed by ${escapeHtml(adminName(p.updated_by))}.` : ''}</p>
@@ -5349,7 +5396,7 @@ function renderQuotationEditor(data) {
         </div>
         ${qt.review_note && (qt.status === 'returned' || qt.status === 'draft') ? `<p class="quotation-note mt-6"><b>Returned by ${escapeHtml(adminName(qt.reviewed_by))}:</b> ${escapeHtml(qt.review_note)}</p>` : ''}
 
-        <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-5 mt-8">
+        <div class="quotation-settings grid sm:grid-cols-2 lg:grid-cols-5 gap-5 mt-8">
             <div class="field lg:col-span-2"><label for="qe-group">Bundle</label>
                 <select id="qe-group" onchange="setQuotationGroup(this.value)"${editable ? '' : ' disabled'}>
                     <option value="">None</option>${groups.map(g => `<option${g === qt.build_group ? ' selected' : ''}>${escapeHtml(g)}</option>`).join('')}
@@ -6661,7 +6708,7 @@ function renderAdminUsers({ staff }) {
         </form>
         <div class="mt-12 max-w-3xl">
             <h2 class="type-md text-ink">What each role can do</h2>
-            <div class="admin-table-wrap mt-4"><table class="admin-table">
+            <div class="admin-table-wrap mt-4"><table class="admin-table admin-table-fit">
                 <thead><tr><th>Access</th>${Object.values(ADMIN_ROLES).map(r => `<th>${r.label}</th>`).join('')}</tr></thead>
                 <tbody>${ADMIN_PERMISSION_LABELS.map(([p, label]) => `<tr><td>${label}</td>${Object.values(ADMIN_ROLES).map(r => `<td>${r.can.includes(p) ? 'Yes' : '—'}</td>`).join('')}</tr>`).join('')}</tbody>
             </table></div>
