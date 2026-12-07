@@ -183,21 +183,35 @@
         display: inline-flex;
         align-items: center;
         gap: 0.3rem;
-        padding: 0.5rem 0.5rem;
-        font-size: 0.875rem;
+        position: relative;
+        padding: 0.625rem var(--nav-pad);
+        --nav-pad: 0.625rem;
+        font-size: 1rem;
         font-weight: 500;
-        color: var(--ink-2);
-        white-space: nowrap;
-        transition: color 0.25s var(--ease);
-    }
-    .header-nav-link:hover,
-    .header-menu:hover > .header-nav-link,
-    .header-menu:focus-within > .header-nav-link {
         color: var(--ink);
-        text-decoration: underline;
-        text-decoration-thickness: 1px;
-        text-underline-offset: 0.45em;
+        white-space: nowrap;
     }
+    /* The line under the open page and the one pointed at (2026-12-07, the user's mockup): green, with a small golf
+       mound a little right of its middle */
+    .header-nav-link::after {
+        content: '';
+        position: absolute;
+        left: var(--nav-pad);
+        right: var(--nav-pad);
+        bottom: 0;
+        height: 8px;
+        background: var(--green);
+        --mound: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 6'%3E%3Cpath d='M0 6C3 5 5.5 2 8.5.6 10 0 11 .3 11.6 1.6L14 6z'/%3E%3C/svg%3E");
+        -webkit-mask: linear-gradient(#000, #000) bottom / 100% 3px no-repeat, var(--mound) 54% 0 / 14px 6px no-repeat;
+        mask: linear-gradient(#000, #000) bottom / 100% 3px no-repeat, var(--mound) 54% 0 / 14px 6px no-repeat;
+        opacity: 0;
+        transition: opacity 0.25s var(--ease);
+        pointer-events: none;
+    }
+    .header-nav-link:hover::after,
+    .header-menu:hover > .header-nav-link::after,
+    .header-menu:focus-within > .header-nav-link::after,
+    .header-nav-link[aria-current='page']::after { opacity: 1; }
     .header-icon {
         display: inline-flex;
         align-items: center;
@@ -213,9 +227,8 @@
         background: var(--stone);
     }
     /* Narrower laptops: a little less space between menu items so the header stays on one line */
-    @media (max-width: 1439px) {
-        .header-nav-link { padding-left: 0.3rem; padding-right: 0.3rem; }
-    }
+    @media (max-width: 1599px) { .header-nav-link { --nav-pad: 0.5rem; font-size: 0.9375rem; } }
+    @media (max-width: 1439px) { .header-nav-link { --nav-pad: 0.375rem; font-size: 0.875rem; } }
     .nav-chevron {
         transition: transform 0.25s var(--ease);
     }
@@ -301,9 +314,19 @@
         gap: 1.5rem;
         height: 4rem;
         padding: 0 1.25rem;
+        /* Dark in both themes, its dropdowns too */
+        --paper: var(--band);
+        --ink: var(--on-band);
+        --ink-2: #DCDDD6;
+        --mute: var(--on-band-mute);
+        --stone: rgba(246, 246, 242, 0.12);
+        --line: rgba(246, 246, 242, 0.2);
+        color: var(--ink);
         background: var(--paper);
         border-bottom: 1px solid var(--line);
     }
+    .header-sjk { display: block; margin: 0 0.25rem; padding-left: 0.875rem; border-left: 1px solid var(--line); }
+    .header-sjk .logo-sjk { filter: brightness(0) invert(1); opacity: 0.9; }
     @media (min-width: 640px) {
         .site-header { padding: 0 2rem; }
     }
@@ -311,12 +334,14 @@
         .site-header { padding: 0 3rem; }
     }
     /* Laptop widths where the full menu just fits: less space around it so the header stays on one line */
-    @media (min-width: 1360px) and (max-width: 1599px) {
+    @media (min-width: 1280px) and (max-width: 1599px) {
         .site-header { gap: 1rem; }
+        /* (Be a Member, or a member's name, as the icon alone; "Admin" is short and stays where it fits) */
+        .header-golfer:not([title='Admin']) .golfer-link-label { display: none; }
     }
-    /* Full menu on the narrowest laptops: less side padding so the Be a Golfer icon fits */
-    @media (min-width: 1360px) and (max-width: 1439px) {
+    @media (min-width: 1280px) and (max-width: 1439px) {
         .site-header { padding: 0 1.5rem; }
+        .header-golfer .golfer-link-label { display: none; }
     }
     .mobile-nav-link,
     .mobile-segment > summary {
@@ -382,13 +407,6 @@
         color: var(--band);
     }
 
-    .header-nav-link[aria-current='page'] {
-        color: var(--ink);
-        text-decoration: underline;
-        text-decoration-color: var(--green);
-        text-decoration-thickness: 2px;
-        text-underline-offset: 0.45em;
-    }
     .disclosure-sign,
     .home-faq-sign {
         position: relative;
@@ -2115,6 +2133,11 @@
     .lift-cta-title { font-family: var(--font-display); font-size: 1.375rem; line-height: 1.2; color: var(--ink); }
     .lift-cta-text { margin-top: 0.25rem; font-size: 0.875rem; color: var(--ink-2); }
     .lift-cta.is-on { background: var(--paper); }
+    /* Lifted (2026-12-07, the user's choice): the lift seen from the front, across the box; a tap opens it larger */
+    .lift-cta.is-on { grid-template-columns: minmax(0, 1fr) auto; }
+    .lift-cta-photo { grid-column: 1 / -1; display: block; width: 100%; max-width: 30rem; overflow: hidden; border-radius: 6px; background: #FFFFFF; cursor: zoom-in; }
+    .lift-cta .lift-cta-photo img { display: block; width: 100%; height: auto; aspect-ratio: 900 / 425; object-fit: contain; }
+    .lift-cta-photo:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     @media (max-width: 639px) {
         /* one row (2026-12-07, the user's mockup; the button was a row of its own) */
         .lift-cta { gap: 0.625rem; margin-top: 1rem; padding: 0.625rem 0.75rem; }
