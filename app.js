@@ -6918,7 +6918,6 @@ function applyOptionTab() {
     const left = bar.scrollLeft;
     bar.innerHTML = tabs.map(([id, name]) => `<button type="button" class="option-tab" data-tab="${id}" aria-pressed="${id === optionTab}" onclick="showOptionTab('${id}')">${label(id, name)}</button>`).join('');
     bar.scrollLeft = left;
-    document.getElementById('options').dataset.tab = optionTab;
     tagged.forEach(el => el.classList.toggle('opt-tab-off', el.dataset.optTab !== optionTab));
     // and the frames around them that have nothing left to show
     box.querySelectorAll('.opt-section, .opt-subpanel, .opt-subsection, .opt-cells').forEach(el => {
@@ -7598,16 +7597,12 @@ function refreshTempoOptions() {
     const product = currentDetailProduct();
     if (box && product && isTempoVersion(product)) {
         const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.optKey : null;
-        // (on a phone the cards are rows that swipe: each stays where it was)
-        const rows = () => [...box.querySelectorAll('.opt-group[aria-label]')].map(g => [g.getAttribute('aria-label'), g.querySelector('.opt-grid')]).filter(([, r]) => r);
-        const swiped = new Map(rows().map(([name, r]) => [name, r.scrollLeft]));
         box.innerHTML = renderTempoOptions(product);
         applyOptionTab();
         if (focused) {
             const again = box.querySelector(`[data-opt-key="${focused}"]`);
             if (again) again.focus({ preventScroll: isPhoneView() });
         }
-        rows().forEach(([name, r]) => { if (swiped.get(name)) r.scrollLeft = swiped.get(name); });
     }
     if (product && isTempoVersion(product)) {
         const on = tempoPackageOn(product, detailLevelIndex(product));
@@ -7825,7 +7820,7 @@ function showOptionPhoto(button) {
             <div class="p-5 flex items-center justify-between gap-4">
                 <h2 id="option-photo-title" class="text-ink font-medium">${attrText(name)}</h2>
                 <div class="opt-photo-actions">
-                    ${button.dataset.choose ? '<button type="button" onclick="chooseOptionPhoto()" class="btn btn-primary">Choose this wheel</button>' : ''}
+                    ${button.dataset.choose ? `<button type="button" onclick="chooseOptionPhoto()" class="btn btn-primary">${button.dataset.choose}</button>` : ''}
                     <button type="button" onclick="closeOptionPhoto()" class="btn btn-outline">Close</button>
                 </div>
             </div>
@@ -7841,10 +7836,10 @@ function closeOptionPhoto() {
     if (modal.returnFocus && document.contains(modal.returnFocus)) modal.returnFocus.focus();
 }
 
-// A wheel card's photo opens large (2026-12-07, the user's choice): a button over the photo, beside the card's own, so
-// looking at a wheel doesn't choose it
-function wheelZoom(photo, name, active) {
-    return `<button type="button" class="opt-card-zoom" onclick="showOptionPhoto(this)" data-photo="${attrText(photo)}" data-name="${attrText(name)}"${active ? '' : ' data-choose="1"'} aria-label="See a large photo of ${attrText(name)}" title="See a large photo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></button>`;
+// A wheel card's photo opens large (2026-12-07, the user's choice), and on a phone every card's: a button over the photo,
+// beside the card's own, so looking doesn't choose it. `choose`: the popup's button that does, '' for none
+function cardZoom(photo, name, choose) {
+    return `<button type="button" class="opt-card-zoom" onclick="showOptionPhoto(this)" data-photo="${attrText(photo)}" data-name="${attrText(name)}"${choose ? ` data-choose="${choose}"` : ''} aria-label="See a large photo of ${attrText(name)}" title="See a large photo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></button>`;
 }
 function chooseOptionPhoto() {
     const card = document.getElementById('option-photo-modal').returnFocus.previousElementSibling;
@@ -7866,7 +7861,8 @@ const OPTION_NOTES = {
 
 function optionCard({ key, label, photo, active, onclick, kind, note = '', extra = '', inline = false }) {
     const [name, detail] = splitOptionName(shownName(label));
-    const eye = inline ? (photo ? wheelZoom(photo, shownName(label), active) : '') : optionEye(photo, name);
+    const choose = active || /disabled/.test(extra) ? '' : inline ? 'Choose this wheel' : kind === 'check' ? 'Add to build' : 'Choose this';
+    const eye = inline || isPhoneView() ? (photo ? cardZoom(photo, shownName(label), choose) : '') : optionEye(photo, name);
     const card = `
         <button type="button" onclick="${onclick}" data-opt-key="${key}" aria-pressed="${active}" class="opt-card ${active ? 'opt-card-active' : ''}" ${extra}>
             ${optionMedia(photo, inline)}
@@ -8159,12 +8155,12 @@ function renderWheelPicker(g, o) {
         const cards12 = onTire12.map(x => optionCard({ key: `wheels:12:${x.p.rim}`, label: `12" ${x.p.rim} rims, ${shownName(x.p.tire)} tires`, photo: wheelPhoto(x.n),
             active: x.n === o.wheels, onclick: `pickTempoOption('wheels', ${g.options.indexOf(x.n)})`, kind: 'radio', inline: true }));
         const tireSegs12 = optionSegments(tires12.map(t => ({ key: `wheels:tire:${t}`, label: shownName(t), active: t === tire12, onclick: `pickWheelTire12('${t}')` })));
-        // On a phone, all of them in one row to swipe, then the 12" ones' tire (2026-12-07, the user's mockup)
+        // On a phone, the 12" ones' tire, then all of them together (2026-12-07, the user's choice)
         if (isPhoneView()) return `
         <div class="opt-group" role="group" aria-label="${g.title}">
             <div class="opt-group-head"><p class="opt-group-title">${g.title}</p><p class="opt-group-hint">Choose one</p></div>
+            ${tires12.length > 1 ? `<div class="wheel-tire-row"><p class="opt-group-title">Tire for 12"</p>${tireSegs12}</div>` : ''}
             <div class="opt-grid">${card(g.standard, g.labels[g.standard] || g.standard)}${ten.map(n => card(n, g.labels[n] || n)).join('')}${cards12.join('')}</div>
-            ${tires12.length > 1 ? `<p class="opt-group-title mt-4">Tire for 12"</p>${tireSegs12}` : ''}
         </div>`;
         const section = (title, body) => `<p class="opt-grid-label opt-upgrade-head"><span>${title}</span></p>${body}`;
         return `
@@ -9201,7 +9197,6 @@ function renderProductDetailsPage() {
                 <!-- Phones only: the cart pinned at the top, with its lift and wheels, while the choices scroll (2026-12-07) -->
                 <div class="options-photo">
                     <div class="options-photo-frame" onpointermove="moveBuildZoom(event)" onpointerdown="moveBuildZoom(event)"><div id="options-photo"></div></div>
-                    <span class="options-photo-hint">Tap thumbnail to preview</span>
                     <button type="button" class="color-lens-toggle" onclick="toggleBuildZoom(this)" aria-pressed="false" aria-label="Magnify the photo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></button>
                     ${product.allBuilds ? '' : '<p class="phone-photo-note">Color preview · final finish may vary</p>'}
                 </div>

@@ -1981,8 +1981,8 @@
     /* An included item with alternatives, closed (renderIncludedClosed) */
     .opt-included-note { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem; padding: 0.875rem 1rem; border: 1px solid var(--line); background: var(--stone); }
     /* Phones: the colour step and Equipment and upgrades as the user's mockups (2026-12-07). The photo stays pinned, the
-       parts and the choices are behind tabs, the cards swipe sideways, and the buttons hold at the foot of the screen */
-    .color-tabs, .option-tabs, .options-photo, .options-photo-hint, .options-bar, .phone-photo-note { display: none; }
+       parts and the choices are behind tabs, and the buttons hold at the foot of the screen */
+    .color-tabs, .option-tabs, .options-photo, .options-bar, .phone-photo-note { display: none; }
     @media (max-width: 767px) {
         .phone-bar { --gutter: 1.25rem; position: sticky; bottom: -1px; z-index: 6; display: flex; flex-wrap: nowrap; gap: 0.75rem; margin-inline: calc(var(--gutter) * -1); padding: 0.75rem var(--gutter) calc(0.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); }
         .phone-bar .btn { flex: 1 1 0; min-width: 0; min-height: 2.875rem; }
@@ -2036,34 +2036,21 @@
         /* the tab is the heading */
         #detail-options .opt-section-title { display: none; }
         #detail-options .opt-subpanel { margin-top: 0; padding: 0; border-left: 0; background: none; }
-        #detail-options .opt-grid { display: flex; margin-inline: -1.25rem; padding: 2px 1.25rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 1.25rem; scrollbar-width: none; }
-        #detail-options .opt-grid::-webkit-scrollbar { display: none; }
-        #detail-options .opt-grid > * { flex: 0 0 42%; scroll-snap-align: start; }
-        #detail-options .opt-grid > .opt-grid-label { flex-basis: auto; }
-        /* Wheels: two to a row, a round photo (it opens large) and the name (2026-12-07, the user's second mockup) */
-        #detail-options .opt-grid:has(.opt-card-zoom) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-inline: 0; padding: 0; overflow: visible; }
-        .opt-grid:has(.opt-card-zoom) .opt-card { flex-direction: row; align-items: center; min-height: 3.25rem; border-radius: 1.625rem; }
-        .opt-grid:has(.opt-card-zoom) .opt-card-media { flex: none; width: 2.5rem; height: 2.5rem; margin-left: 0.3125rem; padding: 0; aspect-ratio: auto; border-radius: 50%; overflow: hidden; }
-        .opt-grid:has(.opt-card-zoom) .opt-card-media img { inset: 0.1875rem; width: calc(100% - 0.375rem); height: calc(100% - 0.375rem); }
-        .opt-grid:has(.opt-card-zoom) .opt-card-body { min-width: 0; padding: 0.375rem 0.625rem 0.375rem 0.5rem; }
-        .opt-grid:has(.opt-card-zoom) .opt-card-name { font-size: 0.8125rem; line-height: 1.25; overflow-wrap: anywhere; }
-        .opt-grid:has(.opt-card-zoom) :is(.opt-card-check, .opt-card-detail) { display: none; } /* (the outline marks the chosen one; its tire is under the wheels) */
-        .opt-grid:has(.opt-card-zoom) .opt-card-active .opt-card-name { color: var(--green-text); }
+        /* The choices: two to a row, a round photo (it opens large) and the name, nothing to swipe (2026-12-07, the user's choice) */
+        #detail-options :is(.opt-grid, .opt-cells) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+        #detail-options .opt-cells { gap: 1rem 0.5rem; padding-top: 1rem; }
+        #detail-options .opt-card { flex-direction: row; align-items: center; min-height: 3.25rem; border-radius: 1.625rem; }
+        #detail-options .opt-card .opt-card-media { flex: none; width: 2.5rem; height: 2.5rem; margin-left: 0.3125rem; padding: 0; aspect-ratio: auto; border-radius: 50%; overflow: hidden; }
+        #detail-options .opt-card .opt-card-media img { inset: 0.1875rem; width: calc(100% - 0.375rem); height: calc(100% - 0.375rem); }
+        #detail-options .opt-card .opt-card-body { min-width: 0; padding: 0.375rem 0.625rem 0.375rem 0.5rem; }
+        #detail-options .opt-card .opt-card-name { font-size: 0.8125rem; line-height: 1.25; overflow-wrap: anywhere; }
+        #detail-options .opt-card :is(.opt-card-detail, .opt-card-note) { font-size: 0.6875rem; line-height: 1.3; }
+        #detail-options .opt-card .opt-card-check, #detail-options .opt-card[data-opt-key^="wheels:"] .opt-card-detail { display: none; } /* (the outline marks a chosen one; the wheels' tire is above them) */
+        #detail-options .opt-card-active .opt-card-name { color: var(--green-text); }
         #detail-options .opt-card-zoom { inset: 0 auto 0 0; width: 2.875rem; height: auto; aspect-ratio: auto; clip-path: none; border-radius: 1.625rem 0 0 1.625rem; }
         .opt-card-zoom svg { display: none; }
         #detail-options .opt-card-zoom:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
-        .options-photo-hint { display: none; position: absolute; right: 0.5rem; bottom: 2.875rem; width: 5.25rem; padding: 0.25rem 0.375rem; border-radius: 0.75rem; text-align: center; background: rgb(255 255 255 / 0.88); color: #2B2E28; font-size: 0.6875rem; line-height: 1.3; pointer-events: none; }
-        .options-fit[data-tab="wheels"]:not(.is-review) .options-photo-hint { display: block; }
-        /* The lift as a switch: the same button, drawn as one; the whole strip can be tapped */
-        #detail-options .lift-cta { position: relative; grid-template-columns: minmax(0, 1fr) auto; margin: 0.75rem 0 0.25rem; padding: 0.625rem 0.75rem; }
-        #detail-options .lift-cta img { display: none; }
-        .lift-cta-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.625rem; }
-        .lift-cta-body p { margin: 0; }
-        .lift-cta-body::after { content: 'Off'; margin-left: auto; font-size: 0.8125rem; color: var(--ink-2); }
-        .lift-cta.is-on .lift-cta-body::after { content: 'On'; }
-        #detail-options .lift-cta .btn { position: static; width: 2.75rem; min-width: 0; min-height: 0; height: 1.5rem; padding: 0; border: 0; border-radius: 999px; box-shadow: none; transform: none; overflow: hidden; font-size: 0; background: radial-gradient(circle at 0.75rem 50%, #FFFFFF 0.5625rem, transparent 0.6rem) #8B8F84; }
-        #detail-options .lift-cta.is-on .btn { background: radial-gradient(circle at 2rem 50%, #FFFFFF 0.5625rem, transparent 0.6rem) var(--green); }
-        #detail-options .lift-cta .btn::after { content: ''; position: absolute; inset: 0; }
+        .wheel-tire-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; margin-bottom: 0.75rem; }
         /* Your build, on its own after Review build */
         .options-fit:not(.is-review) :is(.build-panel-column, .build-foot-bar), .is-review :is(.options-head, .options-choices) { display: none; }
         .options-fit .build-panel-photo:not(#options-photo *) { display: none; }
@@ -2076,11 +2063,9 @@
     }
     @media (min-width: 640px) and (max-width: 767px) {
         .phone-bar { --gutter: 2rem; }
-        .options-photo, .option-tabs, #detail-options .opt-grid { margin-inline: -2rem; padding-inline: 2rem; }
-        #detail-options .opt-grid { scroll-padding-inline: 2rem; }
-        #detail-options .opt-grid > * { flex-basis: 28%; }
+        .options-photo, .option-tabs { margin-inline: -2rem; padding-inline: 2rem; }
     }
-    /* A wheel's photo opens large (app.js wheelZoom): the button covers the card's photo, short of its radio mark */
+    /* A wheel's photo opens large (app.js cardZoom): the button covers the card's photo, short of its radio mark */
     .opt-card-zoom { position: absolute; z-index: 4; inset: 0 0 auto; aspect-ratio: 2 / 1; clip-path: inset(0 2.75rem 0 0); display: flex; align-items: flex-start; padding: 0.5rem; cursor: zoom-in; color: #151714; }
     .opt-card-zoom svg { box-sizing: content-box; padding: 0.3125rem; border-radius: 999px; background: #FFFFFF; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12); }
     .opt-card-zoom:focus-visible { outline: none; }
