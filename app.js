@@ -4437,7 +4437,8 @@ function renderHomeCompare(product, buildSet) {
         return `${c[0] ? `<span class="home-compare-photo"><img src="${c[0]}" alt="" loading="lazy"></span>` : ''}<p>${c[1]}</p>`;
     };
     return `
-        <div class="home-compare-scroll"><div class="home-compare min-w-[640px]">
+        <!-- On a phone a long text is cut at three lines; a tap on it shows the rest (2026-12-07, the user's mockup) -->
+        <div class="home-compare-scroll"><div class="home-compare md:min-w-[640px]" onclick="const c = event.target.closest('.home-compare-cell'); if (c) c.classList.toggle('is-open')">
             <div class="home-compare-head home-compare-corner"></div>
             ${buildSet.builds.map(b => `<div class="home-compare-head">
                 <img src="${product.buildPhotos[b.id]}" alt="" loading="lazy">
@@ -4463,12 +4464,12 @@ function openHomeStageCompare() {
         document.body.appendChild(modal);
     }
     modal.innerHTML = `
-        <div role="dialog" aria-modal="true" aria-labelledby="home-compare-title" class="relative w-full max-w-5xl mx-auto sm:my-auto bg-paper border border-line h-full sm:h-[calc(100vh-1.5rem)] flex flex-col px-6 py-5 lg:px-8">
+        <div role="dialog" aria-modal="true" aria-labelledby="home-compare-title" class="relative w-full max-w-5xl mx-auto sm:my-auto bg-paper border border-line h-full sm:h-[calc(100vh-1.5rem)] flex flex-col px-4 md:px-6 py-5 lg:px-8">
             <button type="button" onclick="closeHomeStageCompare()" class="absolute top-3 right-3 w-10 h-10 flex items-center justify-center text-ink" aria-label="Close">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
             <p class="text-xs text-mute">${lifestyle ? `Lifestyle ${product.layout}` : product.name} · Club Car Tempo</p>
-            <h2 id="home-compare-title" class="type-md text-ink mt-1 mb-3">Compare ${buildSet.builds.map(buildLabelHtml).join(', ')}.</h2>
+            <h2 id="home-compare-title" class="type-md text-ink mt-1 mb-3 pr-8">Compare ${buildSet.builds.map(buildLabelHtml).join(', ')}.</h2>
             ${lifestyle ? `<div class="home-compare-scroll">${renderBuildCompareTable(tempoBuildSet('lifestyle'))}</div>` : renderHomeCompare(product, buildSet)}
             <div class="flex flex-wrap gap-3 mt-4">
                 <a href="${routeHref('product-details', product.slug)}" data-route="product-details" data-slug="${product.slug}" onclick="closeHomeStageCompare()" class="btn btn-primary">Build your ${product.name}</a>
@@ -4538,9 +4539,15 @@ const homeStageFeats = (level, prev) => {
     let added = 0;
     return (HOME_STAGE_FEATURES[level.id] || []).map(key => {
         const f = HOME_STAGE_FEATURE[key], isNew = prev && !prev.includes(key);
-        return `<li${isNew ? ` class="is-new" style="--k:${added++}"` : ''}><img src="${f.image}" alt="${f.alt}" title="${f.alt}" width="320" height="320" loading="lazy"><span aria-hidden="true">${f.name}</span></li>`;
+        return `<li${isNew ? ` class="is-new" style="--k:${added++}"` : ''}><button type="button" class="home-stage-feat" onclick="showStageFeat(this)"><img src="${f.image}" alt="${f.alt}" title="${f.alt}" width="320" height="320" loading="lazy"><span aria-hidden="true">${f.name}</span></button></li>`;
     }).join('');
 };
+// A circle opens its photo large (2026-12-07, the user's choice): the photo and name as shown, with marketing's edits
+function showStageFeat(button) {
+    button.dataset.photo = button.querySelector('img').getAttribute('src');
+    button.dataset.name = button.querySelector('span').textContent;
+    showOptionPhoto(button);
+}
 // The caption's note: how many this build adds to the one before (blank when none)
 const homeStageFeatsMore = (level, prev) => {
     const n = prev ? (HOME_STAGE_FEATURES[level.id] || []).filter(k => !prev.includes(k)).length : 0;
@@ -4600,11 +4607,9 @@ function renderHomeStage() {
                     </div>
                 </div>
 
-                <!-- On tablets and phones, three at a time with arrows (2026-11-26) -->
+                <!-- On tablets and phones all of them show, small (2026-12-07, the user's choice; three at a time with arrows before) -->
                 <div class="home-stage-feats-box">
-                    <button type="button" class="home-stage-feats-arrow" data-dir="-1" aria-label="Previous accessories"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
                     <ul class="home-stage-feats" aria-label="Features of this build" data-txt-scope="${level.id}">${homeStageFeats(level)}</ul>
-                    <button type="button" class="home-stage-feats-arrow" data-dir="1" aria-label="Next accessories"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
                 </div>
 
                 <div class="home-stage-models">
@@ -4679,15 +4684,7 @@ function initHomeStage() {
     let switching = false, stopped = false, running = false, onScreen = false, colorToken = 0;
     const swatches = find('.home-stage-swatches');
     swatches.hidden = !livePreviewAvailable;
-    // The features' arrows: off at either end, and hidden when all of them fit
-    const feats = find('.home-stage-feats'), featArrows = section.querySelectorAll('.home-stage-feats-arrow');
-    const updateArrows = () => {
-        const max = feats.scrollWidth - feats.clientWidth;
-        featArrows.forEach(b => { b.hidden = max <= 1; b.disabled = +b.dataset.dir < 0 ? feats.scrollLeft <= 1 : feats.scrollLeft >= max - 1; });
-    };
-    feats.addEventListener('scroll', updateArrows, { passive: true });
-    window.addEventListener('resize', updateArrows);
-    updateArrows();
+    const feats = find('.home-stage-feats');
 
     const setBackdrop = stops => ['--stage-inner', '--stage-mid', '--stage-outer'].forEach((v, k) => section.style.setProperty(v, stops[k]));
 
@@ -4708,8 +4705,6 @@ function initHomeStage() {
         find('#home-stage-body').parentElement.hidden = !build.body;
         feats.innerHTML = homeStageFeats(build.level, prevFeats);
         feats.parentElement.dataset.more = homeStageFeatsMore(build.level, prevFeats);
-        feats.scrollLeft = 0;
-        updateArrows();
         section.querySelectorAll('.home-stage-card').forEach((c, k) => c.setAttribute('aria-pressed', String(k === i)));
         setBackdrop(build.backdrop);
         photo.src = build.photo;
@@ -4773,8 +4768,6 @@ function initHomeStage() {
         if (card && !switching && +card.dataset.build !== homeStageIndex) switchBuild(+card.dataset.build);
         const swatch = e.target.closest('.home-stage-swatch');
         if (swatch && !switching) pickColor(swatch.dataset.color);
-        const arrow = e.target.closest('.home-stage-feats-arrow');
-        if (arrow) feats.scrollBy({ left: +arrow.dataset.dir * (feats.firstElementChild ? feats.firstElementChild.offsetWidth : feats.clientWidth), behavior: reduceMotion ? 'auto' : 'smooth' });
     };
     section.addEventListener('click', onClick);
 
@@ -4825,7 +4818,6 @@ function initHomeStage() {
             stopped = true;
             running = false;
             section.removeEventListener('click', onClick);
-            window.removeEventListener('resize', updateArrows);
             if (observer) observer.disconnect();
             if (onVisibility) document.removeEventListener('visibilitychange', onVisibility);
         }
@@ -7829,7 +7821,7 @@ function showOptionPhoto(button) {
     modal.returnFocus = button;
     const name = button.dataset.name;
     modal.innerHTML = `
-        <div role="dialog" aria-modal="true" aria-labelledby="option-photo-title" class="w-full ${button.dataset.wide ? 'max-w-5xl story-photo-modal' : button.matches('.opt-card-zoom') ? 'max-w-2xl wheel-photo-modal' : 'max-w-lg'} bg-paper border border-line">
+        <div role="dialog" aria-modal="true" aria-labelledby="option-photo-title" class="w-full ${button.dataset.wide ? 'max-w-5xl story-photo-modal' : button.matches('.home-stage-feat') ? 'max-w-sm story-photo-modal' : button.matches('.opt-card-zoom') ? 'max-w-2xl wheel-photo-modal' : 'max-w-lg'} bg-paper border border-line">
             <div class="opt-photo-frame"><img src="${attrText(button.dataset.photo)}" alt="${attrText(name)}"></div>
             <div class="p-5 flex items-center justify-between gap-4">
                 <h2 id="option-photo-title" class="text-ink font-medium">${attrText(name)}</h2>
@@ -8249,12 +8241,17 @@ function renderWheelGroups(g, o, list) {
     const onTire = inSize.filter(x => x.p.tire === cur.p.tire);
     const cards = onTire.map(x => optionCard({ key: `wheels:${x.p.size}:${x.p.rim}`, label: `${x.p.size}" ${x.p.rim} rims, ${x.p.tire} tires`, photo: wheelPhoto(x.n),
         active: x.n === o.wheels, onclick: pick(x.n), kind: 'radio', inline: true }));
+    // On a phone the tires are a dropdown: their buttons broke onto two lines (2026-12-07, the user's choice)
+    const onTireOf = t => keepRim(inSize.filter(x => x.p.tire === t)).n;
+    const tirePicker = isPhoneView() && tires.length > 1
+        ? `<select class="tire-select" data-opt-key="wheels:tire" aria-label="Tire" onchange="pickTempoOption('wheels', +this.value)">${tires.map(t => `<option value="${g.options.indexOf(onTireOf(t))}"${t === cur.p.tire ? ' selected' : ''}>${shownName(t)}</option>`).join('')}</select>`
+        : optionSegments(tires.map(t => ({ key: `wheels:tire:${t}`, label: shownName(t), active: t === cur.p.tire, onclick: pick(onTireOf(t)) })));
     return `
         <div class="opt-group" role="group" aria-label="${g.title}">
             <div class="opt-group-head"><p class="opt-group-title">${g.title}</p><p class="opt-group-hint">Lifted wheels</p></div>
             <p class="opt-group-title">Wheel size</p>${optionSegments(sizes.map(s => ({ key: `wheels:size:${s}`, label: `${s}"`, active: s === cur.p.size,
                 onclick: pick((all.filter(x => x.p.size === s && x.p.tire === cur.p.tire && x.p.rim === cur.p.rim)[0] || keepRim(all.filter(x => x.p.size === s))).n) })))}
-            <p class="opt-group-title mt-4">Tires & Rims</p>${optionSegments(tires.map(t => ({ key: `wheels:tire:${t}`, label: shownName(t), active: t === cur.p.tire, onclick: pick(keepRim(inSize.filter(x => x.p.tire === t)).n) })))}
+            <p class="opt-group-title mt-4">Tires & Rims</p>${tirePicker}
             <div class="mt-3">${limitWheelCards(`lift:${cur.p.size}:${cur.p.tire}`, cards, onTire.findIndex(x => x.n === o.wheels))}</div>
         </div>`;
 }
@@ -8517,17 +8514,17 @@ function setAlphaBody(on) {
     toggleTempoOption('alpha');
 }
 
-// The battery under Customize package, as text (2026-11-26, the user's choice): the included lead-acid, or the
-// lithium upgrade
+// The battery: the included lead-acid, or the lithium upgrade, as photo cards (2026-12-07, the user's choice; text
+// buttons from 2026-11-26)
 function renderBatteryChoice(product, i, g, o) {
     const base = (getTempoOptionGroups(product, i).find(x => x.id === 'battery') || {}).value || 'Lead-acid';
-    const items = [[false, shownName(base)], [true, 'Lithium']].map(([on, label]) => ({
-        key: `batteryUpgrade:${on}`, label, active: !!o.batteryUpgrade === on, onclick: `setBatteryUpgrade(${on})`
+    const cards = [[false, shownName(base), optionPhoto(base)], [true, 'Lithium', optionPhoto('batteryUpgrade')]].map(([on, label, photo]) => optionCard({
+        key: `batteryUpgrade:${on}`, label, photo, active: !!o.batteryUpgrade === on, onclick: `setBatteryUpgrade(${on})`, kind: 'radio'
     }));
     return `
         <div class="opt-group opt-group-nested" role="group" aria-label="Battery">
             <div class="opt-group-head"><p class="opt-group-title">Battery</p></div>
-            ${optionSegments(items)}
+            <div class="opt-grid">${cards.join('')}</div>
         </div>`;
 }
 
