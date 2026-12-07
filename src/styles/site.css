@@ -275,8 +275,8 @@
     }
     .segment-dropdown-item:hover,
     .segment-dropdown-item:focus-visible {
-        background-color: var(--stone);
-        color: var(--ink);
+        background-color: #749E35; /* the selected green, with white text (2026-12-07, the user's choice) */
+        color: #FFFFFF;
     }
     @media (max-width: 767px) {
         .segment-dropdown { display: none; }
@@ -2232,7 +2232,7 @@
         .build-tiers > .build-card { grid-area: 1 / 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: #FFFFFF; box-shadow: none; }
         [data-theme='dark'] .build-tiers > .build-card { background: var(--stone); }
         .build-tiers > .build-card:not(.build-card-active) { visibility: hidden; }
-        .build-tiers > .build-card::before, .build-tiers > .build-card::after, .build-tiers .build-card-check { display: none; }
+        .build-tiers > .build-card::before, .build-tiers > .build-card::after { display: none; }
         .build-tiers .build-card-photo { aspect-ratio: 16 / 10; }
         .build-tiers .build-card .type-md { font-size: 1.75rem; }
         .build-tiers .build-card .home-list { font-size: 0.875rem; }
@@ -2262,16 +2262,6 @@
         .build-card:hover .build-card-photo img {
             transform: none;
         }
-    }
-    .build-card-check {
-        width: 1.25rem;
-        height: 1.25rem;
-        border: 1px solid var(--line);
-        border-radius: 9999px;
-        flex-shrink: 0;
-    }
-    .build-card-active .build-card-check {
-        border: 6px solid var(--green);
     }
     .build-package {
         border: 1px solid var(--line);
@@ -3657,17 +3647,17 @@
     /* The floating Build your cart (index.html, app.js tapBuildFloat): only the cart until it's tapped, then it rolls left as
        the pill opens. Under the header, the menu and the popups. Not on a model's page (the builder is there, and its
        buttons hold at the foot of a phone) or in the admin */
-    .build-float { position: fixed; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; padding: 0.5rem; border: 2px solid transparent; border-radius: 999px; color: #242C2E; transition: background-color 0.4s, border-color 0.4s, box-shadow 0.4s, padding 0.6s var(--ease); }
+    .build-float { position: fixed; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; padding: 0.375rem; border: 2px solid transparent; border-radius: 999px; color: #242C2E; transition: background-color 0.4s, border-color 0.4s, box-shadow 0.4s, padding 0.6s var(--ease); }
     /* (a thin light edge, so the dark cart shows on dark pages and photos) */
-    .build-float img { width: 3.75rem; height: auto; filter: drop-shadow(0 0 1px #FFFFFF) drop-shadow(0 0 1px #FFFFFF) drop-shadow(0 2px 3px rgb(0 0 0 / 0.25)); }
+    .build-float img { width: 3rem; height: auto; filter: drop-shadow(0 0 1px #FFFFFF) drop-shadow(0 0 1px #FFFFFF) drop-shadow(0 2px 3px rgb(0 0 0 / 0.25)); }
     .build-float-text { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns 0.6s var(--ease), opacity 0.4s; }
-    .build-float-text > span { min-width: 0; overflow: hidden; white-space: nowrap; font-size: 1rem; font-weight: 700; line-height: 2.5rem; }
-    .build-float-text > span::before { content: ''; display: inline-block; width: 1px; height: 2.25rem; margin: 0 0.875rem; background: #A9AEA4; vertical-align: middle; }
-    .build-float[aria-expanded="true"] { padding: 0.5rem 1.375rem 0.5rem 1rem; background: #F1F6F0; border-color: #5F7A3A; box-shadow: 0 6px 18px rgb(0 0 0 / 0.22); }
+    .build-float-text > span { min-width: 0; overflow: hidden; white-space: nowrap; font-size: 0.875rem; font-weight: 700; line-height: 2rem; }
+    .build-float-text > span::before { content: ''; display: inline-block; width: 1px; height: 1.625rem; margin: 0 0.625rem; background: #A9AEA4; vertical-align: middle; }
+    .build-float[aria-expanded="true"] { padding: 0.375rem 1rem 0.375rem 0.75rem; background: #F1F6F0; border-color: #5F7A3A; box-shadow: 0 6px 18px rgb(0 0 0 / 0.22); }
     .build-float[aria-expanded="true"] .build-float-text { grid-template-columns: 1fr; opacity: 1; }
     .build-float[aria-expanded="true"] img { animation: build-float-roll 0.6s var(--ease); }
     @keyframes build-float-roll { 25% { transform: translateY(-2px) rotate(-3deg); } 60% { transform: translateY(0) rotate(1.5deg); } }
-    @media (min-width: 1024px) { .build-float { right: 1.5rem; bottom: 1.5rem; } .build-float img { width: 4.5rem; } }
+    @media (min-width: 1024px) { .build-float { right: 1.5rem; bottom: 1.5rem; } .build-float img { width: 3.5rem; } }
     @media (prefers-reduced-motion: reduce) { .build-float, .build-float-text { transition: none; } .build-float[aria-expanded="true"] img { animation: none; } }
     body:has(.detail-section) .build-float, body.admin-mode .build-float { display: none; }
     @media print { .build-float { display: none; } }

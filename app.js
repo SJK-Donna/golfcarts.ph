@@ -3099,18 +3099,30 @@ function openFinder(use) {
 }
 
 // The floating cart (2026-12-07, the user's design): the first tap rolls it open, the next opens the finder; a tap
-// anywhere else, or Escape, rolls it back
+// anywhere else, or Escape, rolls it back. It also opens while the page scrolls and closes once it stops (kept open
+// under a mouse pointer, so it can be clicked)
 function setBuildFloat(open) {
     const btn = document.getElementById('build-float');
     if (btn) btn.setAttribute('aria-expanded', String(open));
 }
 function tapBuildFloat() {
+    clearTimeout(buildFloatTimer);
     const open = document.getElementById('build-float').getAttribute('aria-expanded') === 'true';
     setBuildFloat(!open);
     if (open) openFinder();
 }
 document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#build-float'))) setBuildFloat(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setBuildFloat(false); });
+let buildFloatTimer = 0;
+function closeBuildFloatSoon() {
+    clearTimeout(buildFloatTimer);
+    buildFloatTimer = setTimeout(() => {
+        const btn = document.getElementById('build-float');
+        if (btn && window.matchMedia('(hover: hover)').matches && btn.matches(':hover')) closeBuildFloatSoon();
+        else setBuildFloat(false);
+    }, 800);
+}
+window.addEventListener('scroll', () => { setBuildFloat(true); closeBuildFloatSoon(); }, { passive: true });
 
 function closeFinder() {
     const box = document.getElementById('finder');
@@ -3315,6 +3327,10 @@ function renderMainNav() {
     }).join('');
 }
 
+// The phone menu's lists under Resorts & Hospitality and Certified Pre-owned: hidden for now, each name opens its page
+// (2026-12-07, the user's choice). true brings them back
+const MOBILE_SEGMENT_LISTS = false;
+
 function renderSegmentMenus() {
     renderMainNav();
     const mobile = document.getElementById('mobile-segment-menus');
@@ -3332,6 +3348,7 @@ function renderSegmentMenus() {
             </details>`;
             if (!seg) return `<a href="${item.href}" ${item.page ? `data-route="${item.page}"` : `onclick="event.preventDefault(); toggleMobileMenu(); ${item.action}"`} class="mobile-nav-link">${item.label}</a>`;
             if (seg.id === 'private') return `<button type="button" onclick="openFinder()" class="mobile-nav-link w-full text-left" aria-haspopup="dialog">${seg.label}</button>`;
+            if (!MOBILE_SEGMENT_LISTS) return `<a href="${routeHref('segment', seg.id)}" data-route="segment" data-slug="${seg.id}" class="mobile-nav-link">${seg.label}</a>`;
             return `
             <details class="mobile-segment">
                 <summary><span>${seg.label}</span><span class="disclosure-sign" aria-hidden="true"></span></summary>
@@ -7421,6 +7438,9 @@ function clearTempoOption(id) {
 
 // Multi-choice groups (by option index) and on / off groups (no index)
 function toggleTempoOption(id, index) {
+    // The lift moves the wheels from above its box to under it: the box stays where it was pressed (2026-12-07)
+    const liftBox = id === 'lift' && document.querySelector('.lift-cta');
+    const liftTop = liftBox ? liftBox.getBoundingClientRect().top : 0;
     const product = currentDetailProduct();
     const i = detailLevelIndex(product);
     const group = findTempoGroup(product, i, id);
@@ -7442,6 +7462,8 @@ function toggleTempoOption(id, index) {
     }
     fixTempoSubChoices(product, i, o);
     refreshTempoOptions();
+    const moved = liftBox && document.querySelector('.lift-cta');
+    if (moved) scrollBy({ top: moved.getBoundingClientRect().top - liftTop, behavior: 'instant' });
 }
 
 // The upgrades a build card's checkbox adds (the ones its note lists), by level: Equipment groups switched on
@@ -8682,17 +8704,16 @@ function renderBuildCard(product, b, k, focus) {
     // Tempo Scratch / Pro: the note's upgrades are a checkbox, kept outside the card's select button
     const pkg = false; // the upgrade package checkbox was taken out (2026-11-26, the user's choice)
     const pkgOn = pkg && b.id === detailBuild.level && tempoPackageOn(product, k);
+    // A click anywhere on a Tempo's card confirms that build (2026-12-07, the user's choice); its buttons' clicks land here too
+    const choose = `${isTempoVersion(product) ? 'confirmBuildLevel' : 'selectBuildLevel'}('${b.id}')`;
     return `
-                    <div data-build="${b.id}" class="build-card edge-light ${b.id === detailBuild.level ? 'build-card-active' : ''} ${focus ? 'build-card-focus' : ''} flex flex-col">
-                    <button type="button" role="radio" aria-checked="${b.id === detailBuild.level}" onclick="selectBuildLevel('${b.id}')" class="text-left p-5 lg:p-6 ${pkg ? 'pb-4 lg:pb-4' : ''} flex flex-col gap-4 flex-1 ${focus ? 'md:grid md:grid-cols-2 md:gap-x-8 md:content-start' : ''}">
+                    <div data-build="${b.id}" onclick="${choose}" class="build-card edge-light cursor-pointer ${b.id === detailBuild.level ? 'build-card-active' : ''} ${focus ? 'build-card-focus' : ''} flex flex-col">
+                    <button type="button" role="radio" aria-checked="${b.id === detailBuild.level}" class="text-left p-5 lg:p-6 ${pkg ? 'pb-4 lg:pb-4' : ''} flex flex-col gap-4 flex-1 ${focus ? 'md:grid md:grid-cols-2 md:gap-x-8 md:content-start' : ''}">
                         ${(product.buildPhotos && product.buildPhotos[b.id]) || product.image ? `
                             <span class="build-card-photo ${focus ? 'md:row-span-4' : ''}"><img src="${(product.buildPhotos && product.buildPhotos[b.id]) || product.image}" alt="${product.name} ${buildLabel(b)} build" loading="lazy" decoding="async"></span>` : ''}
-                        <span class="flex items-start justify-between gap-4">
-                            <span>
-                                <span class="block type-md text-ink">${buildLabelHtml(b)}</span>
-                                <span class="block text-sm text-mute mt-1">${b.tagline}</span>
-                            </span>
-                            <span class="build-card-check" aria-hidden="true"></span>
+                        <span>
+                            <span class="block type-md text-ink">${buildLabelHtml(b)}</span>
+                            <span class="block text-sm text-mute mt-1">${b.tagline}</span>
                         </span>
                         <ul class="home-list build-card-list text-sm">
                             ${b.includes.map(x => `<li>${x}</li>`).join('')}${buildCardExtras(product, b, k)}
@@ -8706,7 +8727,7 @@ function renderBuildCard(product, b, k, focus) {
                             <span>${b.note}</span>
                         </label>` : ''}
                     ${isTempoVersion(product) ? `<div class="build-card-confirm px-5 lg:px-6 pb-5 lg:pb-6">
-                        <button type="button" onclick="confirmBuildLevel('${b.id}')" class="btn ${b.id === detailBuild.level ? 'btn-primary' : 'btn-outline'} w-full">${b.id === detailBuild.level && detailBuild.confirmed ? 'Confirmed: choose colors' : `<span>Confirm ${buildLabelHtml(b)} Build</span>`}</button>
+                        <button type="button" class="btn ${b.id === detailBuild.level ? 'btn-primary' : 'btn-outline'} w-full">${b.id === detailBuild.level && detailBuild.confirmed ? 'Confirmed: choose colors' : `<span>Confirm ${buildLabelHtml(b)} Build</span>`}</button>
                     </div>` : ''}
                     </div>`;
 }
@@ -8786,7 +8807,7 @@ function renderBuildSection(product, buildSet) {
             ${isTempoVersion(product) ? `
                 <!-- Tempo builds: the running summary is the side panel beside Equipment and upgrades -->
                 <div class="mt-10 flex flex-wrap items-center justify-between gap-4">
-                    <p class="text-sm text-ink-2 measure">Confirm a build to lock it in and go on to its colors, then equipment and upgrades. Your build stays beside you as you go.</p>
+                    <p class="text-sm text-ink-2 measure">Choose a build to lock it in and go on to its colors, then equipment and upgrades. Your build stays beside you as you go.</p>
                 </div>
             ` : `
                 <div class="mt-16 bg-band text-on-band p-6 sm:p-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
