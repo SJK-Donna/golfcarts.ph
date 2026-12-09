@@ -38,7 +38,8 @@ const CAMERAS = {
     'golfer-2-2': {
         photos: ['golfer-2-2-scratch'], // (the Golf build isn't offered a lift)
         scale: [1.027, 1.15], at: [182, 210], far: [88, -17], lift: 45,
-        guard: [[843, 700], [1135, 750], 0.8], step: [[445, 868], [740, 875]],
+        // (the guard re-placed 2026-12-09: the headlight's lower outer corner and the badge's right end, measured on the photo)
+        guard: [[900, 708], [1176, 737], 0.95], step: [[445, 868], [740, 875]],
         cut: x => x < 300 ? 760 : x < 440 ? 900 : x < 740 ? 870 : x < 960 ? 900 : x < 1000 ? 915 : x < 1203 ? 950 : 900, // the front apron whole
         // The far front hole stays below the apron's right edge and the bumper's lower edge (re-traced 2026-12-03)
         holes: [[850, 972, 120, 146, 1], [378, 862, 74, 120, 1], [1252, 925, 120, 148, 1, [[1132, 950], [1192, 950], [1200, 944], [1203, 930], [1203, 840], [1210, 834], [1220, 825], [1245, 810], [1260, 797], [1270, 790], [1292, 762]]]]

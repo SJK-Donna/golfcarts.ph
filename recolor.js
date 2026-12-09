@@ -110,9 +110,14 @@ const SEAT_TONES = [...STRIPED_SEATS, 'golfer-2-pro', 'golfer-2-2-pro-right'];
         seatTones: SEAT_TONES.includes(photo) ? `image/Products/builds/masks/${photo}-tones.png` : null, stripedSeat: STRIPED_SEATS.includes(photo)
     };
 });
-// The Scratch 2+2 photo is the Golfer 2+2 cart shot from the same camera, so a one-color seat is the Golfer photo's
-// real standard seat, repainted (`plainSeatFrom`), instead of the Tsunami seat with its stripes smoothed away
-COLOR_PREVIEW['golfer-tempo-2-2:scratch'].plainSeatFrom = 'golfer-tempo-2-2:golf';
+// A one-color seat on the Scratch 2+2 is a real standard seat, repainted (`plainSeatFrom`), instead of the Tsunami seat
+// with its stripes smoothed away. Since 2026-12-09 (the user's photos) the Scratch 2+2 photo is the green cart with the
+// Club Car LED headlights, and its plain seat the same cart with beige seats, from the same camera (its seat outline is
+// the Golfer 2+2 photo's, which lines up with it)
+COLOR_PREVIEW['golfer-tempo-2-2:scratch-plain'] = {
+    base: 'image/Products/builds/golfer-2-2-scratch-plain.jpg', mask: 'image/Products/builds/masks/golfer-2-2-golfer.png', shade: true
+};
+COLOR_PREVIEW['golfer-tempo-2-2:scratch'].plainSeatFrom = 'golfer-tempo-2-2:scratch-plain';
 // Golfer 2+2 Pro (2026-11-28): the new Platinum photo with Camello seats; a patterned seat (Tsunami, Black & Gray) is
 // painted on the same cart's photo with striped premium seats (`patternSeatFrom`), tone by tone, so it shows its stripes
 COLOR_PREVIEW['golfer-tempo-2-2:pro-striped'] = {
