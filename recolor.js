@@ -146,6 +146,10 @@ COLOR_PREVIEW['lifestyle-tempo-2-2:signature'] = { ...COLOR_PREVIEW['golfer-temp
 // the photo's broad light and fine detail over to a light colour (`formGain`, as the black seats; 1.5 went blotchy)
 ['golfer-tempo-2-2:golf', 'golfer-tempo-2-2:scratch', 'lifestyle-tempo-2-2:signature', 'lifestyle-tempo-2-2:essential']
     .forEach(key => { COLOR_PREVIEW[key].bodyFormGain = 1.1; });
+// The Scratch 2+2's new photo (2026-12-09) has a glossy hood full of sky: matched to the body's typical light, all that
+// was brighter clipped to flat white (the user: White and Cashmere "awful"). A light colour is matched to the body's
+// lit side instead (`bodyFormTop`, as a roof is), so the hood and side panel keep their shape
+['golfer-tempo-2-2:scratch', 'lifestyle-tempo-2-2:signature'].forEach(key => { COLOR_PREVIEW[key].bodyFormTop = 0.45; });
 // The Golfer 2 photos are shot from different angles, so the Scratch photo has no plain seat to borrow. A one-color
 // seat shows instead on the Lifestyle 2 Essential photo (`plainSeatPhoto`): the same cart from the same side, with a
 // plain seat. `look` is that photo's own colors (Essential's in app.js), which are left as photographed.
@@ -429,7 +433,7 @@ function shadeRegion(out, base, region, target, gradient, top) {
             // `formGain` (a matte part, such as black vinyl seats: its light and shade are its shape, not reflections) carries
             // more of both over, so a black seat painted white isn't a flat cut-out
             const gain = region.formGain || (top ? 0.7 : 0.55), fine = region.formGain ? 0.3 : 0.1;
-            const lum = Math.max(top ? Math.cbrt(tY) * 0.75 : 0, Math.min(1, Math.cbrt(tY) + (Math.cbrt(B) - Math.cbrt(top ? form.top : form.ref)) * gain + (Math.cbrt(Y) - Math.cbrt(B)) * fine)) ** 3;
+            const lum = Math.max(top ? Math.cbrt(tY) * 0.75 : 0, Math.min(1, Math.cbrt(tY) + (Math.cbrt(B) - (top ? Math.cbrt(form.top) : Math.cbrt(form.ref) + (Math.cbrt(form.top) - Math.cbrt(form.ref)) * (region.formTop || 0))) * gain + (Math.cbrt(Y) - Math.cbrt(B)) * fine)) ** 3;
             const shine = Math.max(0, Y - Math.max(B, refY) * 1.5) * 0.35;
             rgb = rgb.map((v, c) => v + (t[c] * lum / Math.max(tY, 1e-4) + shine - v) * light);
         }
@@ -891,6 +895,7 @@ async function loadMaskRegions(slug, cfg, base) {
     }
     if (cfg.seatFormGain && regions.seat) regions.seat.formGain = cfg.seatFormGain;
     if (cfg.bodyFormGain && regions.body) regions.body.formGain = cfg.bodyFormGain;
+    if (cfg.bodyFormTop && regions.body) regions.body.formTop = cfg.bodyFormTop;
     const seat = regions.seat;
     if (seat && cfg.seatTones) {
         // Each seat pixel's share of bolster, panel and stripe (the map's red, green and blue)
