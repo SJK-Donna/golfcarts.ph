@@ -3627,7 +3627,7 @@ function renderApp() {
         bindProductsFilterEvents();
     } else if (currentPage === 'product-details') {
         viewport.innerHTML = renderProductDetailsPage();
-        initDetailDepth();
+        // (2026-12-09, the user's choice) the cart photo holds still: the depth tilt is off. initDetailDepth(); turns it back on
         updateConfirmGate();
         // Name a Tempo's page after the build it opens on
         const opened = currentDetailProduct();
@@ -8051,7 +8051,8 @@ function liftRimLayer(lift) {
     const o = detailBuild.options || {};
     const face = o.wheels && rimFace(o.wheels), rim = face && face.key.replace(/^\d+-/, '');
     const tire = (WHEEL_TIRE_KEYS.find(([re]) => re.test(String(o.wheels).replace(/^.+? with /, ''))) || [])[1];
-    const pick = [`${rim}-${tire}`, rim].find(k => rim && LIFT_RIM_RENDERS.has(k));
+    // (a street tire on a 12" rim is drawn whole instead: the renders are on the off-road tires)
+    const pick = !(face && face.whole) && [`${rim}-${tire}`, rim].find(k => rim && LIFT_RIM_RENDERS.has(k));
     return pick ? lift.chassis.replace(/-chassis\..*$/, `-rim-${pick}.png`) : null;
 }
 const LIFT_RIMS = {
@@ -8071,6 +8072,15 @@ function liftWheelSpot(lift) {
     return rims && { fill: 0.55, ...rims };
 }
 
+// Lifted, a round close-up of the cart's front (where the brush guard goes) in the top corner of Your build's photo
+// (2026-12-09, the user's choice). LIFT_FRONTS: the middle of each camera's front (its guard layer's middle, as
+// scripts/build-lift.mjs places it), in px of the 1600 x 1200 photo
+const LIFT_FRONTS = {
+    'golfer-2-2': [1095, 792], 'golfer-2-2-pro': [1183, 830], 'golfer-2-pro': [1074, 801], 'golfer-2-scratch': [1152, 849],
+    'golfer-4-pro': [1226, 810], 'golfer-4-scratch': [1232, 811], 'images-4': [1208, 816], 'lifestyle-2': [972, 836],
+    'lifestyle-4-2': [1208, 816], 'lifestyle-4': [1207, 811]
+};
+
 function buildPanelLift(product) {
     const cfg = (detailBuild.options || {}).lift && COLOR_PREVIEW[detailPreviewKey(product)];
     return cfg ? LIFT_SPOTS[cfg.base.split('/').pop().split('.')[0]] || null : null;
@@ -8086,11 +8096,17 @@ function buildPanelPhoto(product, photo) {
     if (!lift) return `<div class="build-panel-photo"><img src="${attrText(photo)}" alt="${alt}" onload="placeBuildPanel()">${buildPanelWheels(product)}</div>`;
     const addOns = (detailBuild.options || {}).liftAddOns || [];
     // (half the lift up for the cart, half down for the chassis, so the canopy stays in the frame)
-    return `<div class="build-panel-photo build-panel-lifted" style="--lift:${(lift.lift / 24).toFixed(3)}%">
-        <img src="${attrText(photo)}" alt="${alt}, lifted" onload="placeBuildPanel()" style="-webkit-mask-image:url('${lift.cut}'); mask-image:url('${lift.cut}')">
+    const layers = (img) => `
+        <img src="${attrText(photo)}" ${img} style="-webkit-mask-image:url('${lift.cut}'); mask-image:url('${lift.cut}')">
         <img class="build-panel-chassis" src="${lift.chassis}" alt="">${liftRimLayer(lift) ? `<img class="build-panel-chassis build-panel-rims" src="${liftRimLayer(lift)}" alt="">` : buildPanelWheels(product)}
         ${addOns.includes('GC Brush Guard') ? `<img class="build-panel-add-on" src="${lift.guard}" alt="">` : ''}
-        ${addOns.includes('Nerf Bar') ? `<img class="build-panel-add-on" src="${lift.step}" alt="">` : ''}
+        ${addOns.includes('Nerf Bar') ? `<img class="build-panel-add-on" src="${lift.step}" alt="">` : ''}`;
+    const style = `--lift:${(lift.lift / 24).toFixed(3)}%`;
+    // the close-up: the same layers, the front (less the cart's raise: the guard is drawn with the cart) in its middle
+    const front = LIFT_FRONTS[lift.guard.split('/').pop().replace(/-guard\..*$/, '')];
+    const lens = front ? `<div class="build-panel-lens" aria-hidden="true" style="--fx:${(front[0] / 1600).toFixed(4)}; --fy:${(front[1] / 1200 - lift.lift / 2400).toFixed(4)}">
+        <div class="build-panel-photo build-panel-lifted" style="${style}">${layers('alt=""')}</div></div>` : '';
+    return `<div class="build-panel-photo build-panel-lifted" style="${style}">${layers(`alt="${alt}, lifted" onload="placeBuildPanel()"`)}${lens}
     </div>`;
 }
 
@@ -8121,7 +8137,12 @@ function rimFace(name) {
         : /gridlock/.test(rim) ? { at: [413, 368, 190, 262], w: 677, h: 725 }
         : rim === 'triton' ? { at: [554, 478, 216, 338], w: 835, h: 965 }
         : { at: [410, 370, 159, 260], w: 626, h: 724 };
-    return { key: `${p.size}-${rim}`, src, ...shot, fill };
+    // A 12" rim on a street tire (215/35-12, Kruizer 205/40-R12) is drawn whole, tire and all, from its 215/35 photo
+    // (2026-12-09, the user's report: the tire never changed, only the rim). `whole`: the tire's face in that photo
+    // [cx, cy, rx, ry]; its tread shows to the left of it. The Kruizer is shown on the 215/35 photo's tire (both
+    // low-profile street tires; the user's Kruizer photos are framed each their own way)
+    const whole = p.size === 12 && !isOffroad12(p.tire) ? { whole: [407, 362, 191, 335] } : {};
+    return { key: `${p.size}-${rim}`, src, ...shot, fill, ...whole };
 }
 let buildPanelWheelsDrawn = 0;
 function buildPanelWheels(product) {
@@ -8135,6 +8156,21 @@ function buildPanelWheels(product) {
     const [fx, fy, frx, fry] = face.at;
     const k = face.fill / spot.fill;
     const id = `build-panel-w${++buildPanelWheelsDrawn}`; // ids of its own, each time it is drawn
+    // A whole wheel (`face.whole`): the photo's wheel, cut from its white backdrop, over each near wheel, its tire's face
+    // on the old tire's (the old rim's lip over the photo's fill of the tire), mirrored
+    if (face.whole) {
+        const [wx, wy, wrx, wry] = face.whole;
+        return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">
+        <filter id="${id}-dark" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-.333 -.333 -.333 0 1 -.333 -.333 -.333 0 1 -.333 -.333 -.333 0 1 0 0 0 1 0"/>
+            <feComponentTransfer><feFuncR type="discrete" tableValues="0 1 1 1 1 1 1 1"/><feFuncG type="discrete" tableValues="0 1 1 1 1 1 1 1"/><feFuncB type="discrete" tableValues="0 1 1 1 1 1 1 1"/></feComponentTransfer></filter>
+        <mask id="${id}-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="${face.w}" height="${face.h}">
+            <image href="${face.src}" width="${face.w}" height="${face.h}" filter="url(#${id}-dark)"/>
+        </mask>${spot.wheels.map(([cx, cy, rx, ry]) => `
+        <g transform="translate(${cx} ${cy}) scale(${(-rx / spot.fill / wrx).toFixed(4)} ${(ry / spot.fill / wry).toFixed(4)}) translate(${-wx} ${-wy})">
+            <image href="${face.src}" width="${face.w}" height="${face.h}" mask="url(#${id}-cut)"/>
+        </g>`).join('')}
+    </svg>`;
+    }
     // All of it stays on the photo's wheel: inside the old rim, or on a pixel of the photo that isn't the white backdrop
     // (a rear wheel is seen nearly edge-on, and a few pixels off there showed rim on the backdrop). The tire-coloured patch
     // reaches past the old rim's lip, with a soft edge, for a new rim smaller than it
@@ -8631,7 +8667,6 @@ function renderLiftUpgrade(groups, subs, o) {
                 ${on ? `<p class="text-sm text-ink mt-1">3.5" Lift Kit</p>` : ''}
             </div>
             <button type="button" onclick="toggleTempoOption('lift')" class="btn ${on ? 'btn-outline' : 'btn-primary'}" aria-pressed="${on}">${on ? 'Remove the lift' : 'Upgrade to lift'}</button>
-            ${photo && on ? `<button type="button" class="lift-cta-photo" onclick="showOptionPhoto(this)" data-wide="1" data-photo="${attrText(photo)}" data-name="3.5&quot; lift kit, front view" aria-label="See a large photo of the lift kit from the front"><img src="${photo}" alt="The lift kit between the front wheels of a lifted cart, seen from the front" decoding="async"></button>` : ''}
         </div>`;
 }
 
