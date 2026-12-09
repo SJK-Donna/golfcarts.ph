@@ -2120,6 +2120,8 @@ const MAIN_NAV = [
     { segment: 'resort' },
     { segment: 'remanufactured' },
     { label: 'Service and Parts', href: 'service/', page: 'service', menu: 'service' },
+    // Its own menu and page (2026-12-09, the user's choice): it was a path under Service
+    { label: 'Parts & Accessories', href: 'parts/', page: 'parts' },
     { label: "Stories & FAQ's", href: 'blog/', page: 'blogs' }
 ];
 
@@ -2598,6 +2600,7 @@ function routeToPath(page, slug = null) {
         case 'solutions': return 'fleet/';
         case 'custom-carts': return 'custom-carts/';
         case 'service': return 'service/';
+        case 'parts': return 'parts/';
         case 'blogs': return 'blog/';
         case 'blog-details': return `blog/${slug}/`;
         case 'about': return 'about/';
@@ -2620,7 +2623,7 @@ function pathToRoute(pathname, search = '') {
     const base = siteBasePath();
     const rel = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.replace(/^\//, '');
     const [first, second] = rel.split('/').filter(Boolean);
-    const simple = { carts: 'products', fleet: 'solutions', 'custom-carts': 'custom-carts', service: 'service', blog: 'blogs', about: 'about', contact: 'contact', golfer: 'golfer', 'your-cart': 'cart', admin: 'admin' };
+    const simple = { carts: 'products', fleet: 'solutions', 'custom-carts': 'custom-carts', service: 'service', parts: 'parts', blog: 'blogs', about: 'about', contact: 'contact', golfer: 'golfer', 'your-cart': 'cart', admin: 'admin' };
     if (first === 'models' && PRODUCTS_DATA.some(p => p.slug === second)) return { page: 'product-details', slug: second };
     if (first === 'use' && NAV_SEGMENTS.some(s => s.id === second)) return { page: 'segment', slug: second };
     if (first === 'blog' && second && BLOGS_DATA.some(b => b.slug === second)) return { page: 'blog-details', slug: second };
@@ -2658,6 +2661,7 @@ function getPageMeta(page, slug = null) {
         products: { title: `All carts | ${site}`, description: 'Every Golfcarts.ph cart: golf, lifestyle, resort and utility models, with colors, seats and accessories.' },
         solutions: { title: `Fleet solutions | ${site}`, description: 'Fleet proposals for golf courses, resorts, estates and industrial sites: guest transport, utility and fit-to-task carts.' },
         'custom-carts': { title: `Custom carts | ${site}`, description: 'Club Car carts we have rebuilt and made our customers\' own: colors, seats, roofs, lift kits and wheels, built to order.' },
+        parts: { title: `Parts & Accessories | ${site}`, description: 'Club Car parts, tires and rims, and accessories for your golf cart. Add what you need to an order and our sales team sends you a quote.' },
         service: { title: `Service and Parts | ${site}`, description: 'Book a service, order parts and get maintenance and charging advice from the Golfcarts.ph team.' },
         blogs: { title: `Stories and Guides | ${site}`, description: 'Company stories, buying guides and maintenance tips for low-speed electric vehicles.' },
         about: { title: `About | ${site}`, description: 'Golfcarts.ph, run by SJK Guahan Inc., sells, customizes and services low-speed electric vehicles for private roads.' },
@@ -3645,6 +3649,8 @@ function renderApp() {
         initBranchMap();
     } else if (currentPage === 'golfer') {
         viewport.innerHTML = renderGolferPage();
+    } else if (currentPage === 'parts') {
+        viewport.innerHTML = renderPartsPage();
     } else if (currentPage === 'cart') {
         viewport.innerHTML = renderCartPage();
     } else if (currentPage === 'admin') {
@@ -9990,7 +9996,6 @@ function serviceCartSummary(c) {
 
 function renderServiceCards() {
     if (servicePath === 'upgrade') return renderUpgradeCards();
-    if (servicePath === 'parts') return renderPartsGrid();
     const cart = serviceCart();
     // (the Repair path: its own services; fleet care has its section further down, 2026-12-01)
     const groups = (servicePath === 'repair' ? SERVICE_GROUPS.filter(g => g.id === 'fix')
@@ -10365,14 +10370,13 @@ async function handleServiceRequestSubmit(e) {
 // fleet care has its own section further down. The parts cart has no prices yet (payment comes later):
 // it's sent to sales as a request, and kept in this browser until then
 // ==========================================
-let servicePath = null;               // 'upgrade' | 'repair' | 'parts' | 'more' (a fleet or trade service picked)
+let servicePath = null;               // 'upgrade' | 'repair' | 'more' (a fleet or trade service picked)
 let servicePickPending = null;
 const serviceUpgradesChosen = new Set();
 
 const SERVICE_PATHS = [
     { id: 'upgrade', title: 'Upgrades', text: 'Lift kits, 14" wheels, lithium batteries, lights, audio, seats and more, fitted to your cart.', image: 'image/Options/lift-gc-35.jpg' },
-    { id: 'repair', title: 'Repair and maintenance', text: 'Home service, breakdowns, preventive maintenance and full restorations.', image: 'image/Service/battery-test.jpg' },
-    { id: 'parts', title: 'Parts & Accessories', text: 'Tires and rims, windshields, mirrors, lights and accessories: add them to your cart.', image: 'image/Options/wheel-14-aerion-gloss-kraken.jpg' }
+    { id: 'repair', title: 'Repair and maintenance', text: 'Home service, breakdowns, preventive maintenance and full restorations.', image: 'image/Service/battery-test.jpg' }
 ];
 
 // From the header's Service & Support menu: the Service page, with that path chosen (2026-12-02)
@@ -10409,12 +10413,9 @@ function confirmServicePath() {
 function applyServicePath() {
     // The hero is the homepage's: hidden once a path is chosen (2026-12-02, the user's choice)
     document.querySelectorAll('[data-svc-home]').forEach(el => { el.hidden = !!servicePath; });
-    document.querySelectorAll('[data-svc-hide]').forEach(el => { el.hidden = el.dataset.svcHide === servicePath; });
     document.querySelectorAll('[data-svc-paths]').forEach(el => { el.hidden = !String(el.dataset.svcPaths).split(' ').includes(servicePath); });
     const title = document.getElementById('service-list-title');
-    if (title) title.textContent = servicePath === 'upgrade' ? 'Which upgrades?' : servicePath === 'parts' ? 'Parts & Accessories' : 'What does it need?';
-    const step = document.getElementById('service-list-step');
-    if (step) step.hidden = servicePath === 'parts';
+    if (title) title.textContent = servicePath === 'upgrade' ? 'Which upgrades?' : 'What does it need?';
     const search = document.getElementById('svc-search-field');
     if (search) search.hidden = servicePath !== 'repair';
     const current = SERVICE_PATHS.find(p => p.id === servicePath);
@@ -10625,18 +10626,19 @@ let partsShopOpen = '';
 let partsZoho = null; // data/parts.json, loaded once: [{ id, name, sku, part, category, sub, image, other (1: not made by Club Car) }]
 let partsPhotos = null; // SKU -> photo in image/Parts (data/parts-photos.json, written by the build)
 function loadPartsZoho() {
-    if (partsZoho !== null) return;
+    if (partsZoho !== null || typeof fetch !== 'function') return; // (no fetch: the build's pre-render)
     partsZoho = [];
     partsPhotos = new Map();
     fetch('data/parts-photos.json').then(r => (r.ok ? r.json() : {})).then(map => {
         partsPhotos = new Map(Object.entries(map || {}));
         if (!cartForm && !cartCheckout) drawCart(); // a part saved without its photo
         const list = document.getElementById('parts-shop-list');
-        if (partsPhotos.size && list && servicePath === 'parts') list.innerHTML = renderPartsShopCards();
+        if (partsPhotos.size && list && currentPage === 'parts') list.innerHTML = renderPartsShopCards();
     }).catch(() => {});
     fetch('data/parts.json').then(r => (r.ok ? r.json() : [])).then(list => {
         partsZoho = Array.isArray(list) ? list : [];
-        if (partsZoho.length && servicePath === 'parts') { const cards = document.getElementById('svc-cards'); if (cards) cards.innerHTML = renderServiceCards(); }
+        const shop = document.getElementById('parts-page-shop');
+        if (partsZoho.length && shop && currentPage === 'parts') shop.innerHTML = renderPartsGrid();
     }).catch(() => {});
 }
 function partsShopItems() {
@@ -10689,7 +10691,8 @@ function renderPartsDetail(i) {
                 <div class="flex flex-col gap-4">
                     <p class="text-sm text-mute">${attrText(i.group)}${i.sub ? ` · ${attrText(i.sub)}` : ''}</p>
                     <h2 class="type-lg text-ink">${attrText(shownName(i.name))}</h2>
-                    ${i.note ? `<p class="text-ink-2">${i.note}</p>` : ''}
+                    ${i.note ? `<p class="text-ink-2">${i.note}</p>` : partsDescription(i) ? `<p class="text-ink-2">${attrText(partsDescription(i))}</p>` : ''}
+                    ${partsZoho && partsZoho.length ? '<p class="text-sm text-ink-2">To be sure it fits, tell us your cart\'s model and serial number when you send your order.</p>' : ''}
                     <dl class="parts-detail-specs">
                         ${i.sku ? `<div><dt>SKU</dt><dd>${attrText(i.sku)}</dd></div>` : ''}
                         ${part ? `<div><dt>Part number</dt><dd>${attrText(part)}</dd></div>` : ''}
@@ -10720,11 +10723,213 @@ function renderPartsShopCards() {
             <button type="button" onclick="openPartsDetail(this.dataset.id)" data-id="${attrText(i.id)}" aria-label="${attrText(shownName(i.name))}: details" class="h-32 flex items-center justify-center ${i.image ? 'bg-white' : 'bg-stone'}">${i.image ? `<img src="${attrText(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'text-xs text-mute text-center px-2', textContent: ${attrText(JSON.stringify(i.group))} }))">` : `<span class="text-xs text-mute text-center px-2">${attrText(i.group)}</span>`}</button>
             <p class="text-xs text-mute">${attrText(i.group)}${i.sub ? ` · ${attrText(i.sub)}` : ''}</p>
             <button type="button" onclick="openPartsDetail(this.dataset.id)" data-id="${attrText(i.id)}" class="parts-card-name text-left text-sm font-semibold text-ink leading-snug">${attrText(shownName(i.name))}</button>
-            ${i.note ? `<p class="text-xs text-mute">${i.note}</p>` : ''}
+            ${i.note ? `<p class="text-xs text-mute">${i.note}</p>` : partsDescription(i) ? `<p class="parts-card-desc text-xs text-ink-2">${attrText(partsDescription(i))}</p>` : ''}
             <p class="text-xs text-mute">${[i.sku, i.part && !/^n\/?a$/i.test(i.part) && `Part ${i.part}`].filter(Boolean).map(attrText).join(' · ')}</p>
             ${partsBuyRow(i)}
         </li>`;
     }).join('')}</ul>${items.length > 240 ? `<p class="text-sm text-mute mt-4">Showing 240 of ${items.length}. Search or pick a category to narrow it down.</p>` : ''}`;
+}
+
+// Parts & Accessories, its own page (2026-12-09)
+function renderPartsPage() {
+    return `
+        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 pt-16 lg:pt-24 pb-20" aria-labelledby="parts-title">
+            <div class="max-w-2xl space-y-4 mb-8">
+                <h1 id="parts-title" class="type-xl text-ink">Parts & Accessories</h1>
+                <p class="measure">Club Car parts, tires and rims, and accessories for your cart. Add what you need to an order and send it to us: our sales team confirms the price and that it fits.</p>
+            </div>
+            <div id="parts-page-shop">${renderPartsGrid()}</div>
+        </section>`;
+}
+
+// What a part is (2026-12-09): Zoho has no descriptions, so one per subcategory (or category), with the side and
+// model when the name gives them. Kept general on purpose: what fits which cart is confirmed by sales. Parts
+// filed under Other or Minibus, or in a category of their own, have one each (by SKU)
+const PARTS_DESC_SKU = {
+    'SJK-2002': 'The parking brake lever and its mechanism, which holds the bus still when parked.',
+    'SJK-1996': 'Brake pads for the front wheels.',
+    'SJK-1124': 'A breather: the vent that lets air in and out as the part warms and cools, keeping dirt and water out.',
+    'SJK-1123': 'A rubber bumper for the drive unit.',
+    'SJK-0476': 'A rubber stop pad for the pedal of a Precedent.',
+    'SJK-1946': 'The trim bezel around the forward and reverse switch on a gas cart.',
+    'SJK-2084': 'A bracket that supports the bottom of the golf bag holder on a lifted Carryall 700.',
+    'SJK-1912': 'The pedal sensor kit for a cart with an AC motor: it tells the controller how far the pedal is pressed.',
+    'SJK-2004': 'The switch group: the cluster of switches by the driver.',
+    'SJK-1822': 'The vacuum booster that adds power to the brakes, so the pedal needs less effort.',
+    'SJK-1823': 'The 260 amp AC motor controller: the electronics that turn battery power into speed.',
+    'SJK-1826': 'The DC/DC converter that turns the main battery voltage into 12 volts for the lights and accessories.',
+    'SJK-1830': 'The charge indicator that shows how full the battery is.',
+    'SJK-1829': 'The main solenoid, which switches the battery current to the drive system.',
+    'SJK-2001': 'The on-board charger (OBC): the charger built into the vehicle, so it charges from a wall socket.',
+    'SJK-0195': 'A kit to replace the front wheel hub.',
+    'SJK-0244': 'A spark plug for the engine of a gas cart.',
+    'SJK-0200': 'A spark plug for the EX40 engine of a gas cart.',
+    'SJK-1224': 'A support for the display unit.',
+    'SJK-2003': 'The track bar (Panhard rod) that keeps the axle centered under the body.',
+    'SJK-1647': 'The vacuum pump for the power brakes.',
+    'SJK-0506': 'A welded drain strut, driver side.',
+    'SJK-0714': 'A J-clip that takes an M8 x 1.25 screw in a panel.',
+    'SJK-2083': 'A tube spacer for the hydraulic cylinder.',
+    'SJK-0343': 'A multi tester (multimeter) for checking voltage, current and resistance.',
+    'SJK-0039': 'A support for the engine of a gas cart.',
+    'SJK-1866': 'The air intake hose for the engine of a gas Precedent.',
+    'SJK-1155': 'Instructions kit for the GCOR and MCOR speed controllers.',
+    'SJK-0198': 'A lip seal that keeps oil in and dirt out around a turning shaft.',
+    'SJK-0011': 'A wave washer: a springy washer that keeps a part snug.',
+    'SJK-0770': 'A brake assembly.',
+    'SJK-0786': 'A hat bracket for a strut.',
+    'SJK-0345': 'A bracket for mounting a cooler.',
+    'SJK-0706': 'A 1/4-20 x 1.5 hex flange bolt with a thread-locking patch, so it stays tight.',
+    'SJK-1001': 'The bolts and fittings for a rear seat.',
+    'SJK-1179': 'A rod, 0.5 inch across and 26.26 inches long.',
+    'SJK-1277': 'A 50 mm ball for a trailer hitch.',
+    'SJK-1150': 'An electric actuator that lifts the cargo bed at the push of a switch.',
+    'SJK-0711': 'An M8 x 1.25 x 95 wafer head bolt.',
+    'SJK-0856': 'The cap for the brow above the headlights.',
+    'SJK-1429': 'The brow that holds two headlights.',
+    'SJK-1148': 'A long bushing.',
+    'SJK-0859': 'A clip that holds body trim in place.',
+    'SJK-1182': 'A plate that electrical components are mounted on.',
+    'SJK-0096': 'A floor mat.',
+    'SJK-0092': 'A light housing, left side.',
+    'SJK-0101': 'A light housing, right side.',
+    'SJK-0520': 'An LED oil warning light for the dash.',
+    'SJK-0106': 'A light, right side.',
+    'SJK-0855': 'A bracket for mounting accessories on a Precedent.',
+    'SJK-1226': 'The front brake cable.',
+    'SJK-2007': 'The vacuum pump for the power brakes.',
+    'SJK-1228': 'The rear camera, to see behind the bus when reversing.',
+    'SJK-1225': 'The emergency stop switch, which cuts the power at once.',
+    'SJK-1227': 'The LCD dashboard display in front of the driver.',
+    'SJK-1441': 'A long shoulder bolt.',
+    'SJK-1440': 'A short shoulder bolt.',
+    'SJK-0712': 'Trim for a socket.',
+    'SJK-0650': 'A welded strut.',
+    'SJK-1421': 'The seat assembly (S.A.M.), with all its parts.',
+    'SJK-0509': 'A hinge for the seat bottom.',
+    'SJK-1404': 'A panel for the seat assembly (S.A.M.) of a Precedent.',
+    'SJK-1268': 'A welded brush guard that protects the front of the cart.',
+    'SJK-1998': 'The middle steering shaft.',
+    'SJK-2008': 'The steering gear box.',
+    'SJK-1113': 'A welded seat back for the Carryall.',
+    'SJK-1916': 'A steering tie rod, which keeps the front wheels pointing straight.',
+    'SJK-2016': 'An accelerator bracket with its bearing.',
+    'SJK-2006': 'A front shock absorber, left side.',
+    'SJK-2005': 'A front shock absorber, right side.',
+    'SJK-1995': 'Brake pads for the rear wheels.',
+    'SJK-1821': 'A rubber bushing for the suspension.',
+    'SJK-1121': 'An eccentric bolt, used to adjust the wheel alignment.',
+    'SJK-1284': 'A bracket for the cargo bed hinge.',
+    'SJK-1999': 'The lower rubber bushing for a lifting lug.',
+    'SJK-2000': 'The upper rubber bushing for a lifting lug.',
+    'SJK-0335': 'A chrome lug nut that holds a wheel on.',
+    'SJK-1824': 'The accelerator pedal.',
+    'SJK-0773': 'A mechanical brake cluster, driver side.',
+    'SJK-1825': 'The key switch.',
+    'SJK-1997': 'The regen forward and reverse case.',
+    'SJK-1390': 'The steering column with electric power steering (EPS).',
+    'SJK-2017': 'A cast drive bar.',
+    'SJK-1165': 'A rubber bumper for a return spring.',
+    'SJK-0245': 'The carburetor, which mixes fuel and air for the engine of a gas cart.',
+    'SJK-1434': 'A dust cover.',
+    'SJK-1285': 'A lug stud: a wheel nut screws onto it.',
+    'SJK-1827': 'The 72 volt, 10 kW AC drive motor.',
+    'SJK-0986': 'A 9.75 inch equalizer rod, which shares the brake pull evenly between the wheels.',
+    'SJK-2089': 'A counter shaft guide.',
+    'SJK-0993': 'The tow switch: turn it on before towing the cart so the motor is not damaged.'
+};
+const PARTS_DESC = {
+    'Accelerator & Brake|Brake parts': 'Brake clusters, shoes and parking brake parts: what stops the cart and holds it still when parked.',
+    'Accelerator & Brake|Cables': 'Accelerator and brake cables join the pedals to the drive and the brakes. A stretched or frayed cable makes the pedal feel loose or the brakes pull.',
+    'Accelerator & Brake|Pedals & sensors': 'Pedals, pedal springs and the sensors that tell the cart how fast you want to go.',
+    'Accelerator & Brake|Pins & seals': 'Clevis pins, locking pins and seals that hold the pedal and brake linkages together.',
+    'Accelerator & Brake|Switches & wiring': 'Brake switches, forward and reverse handles, harnesses and controllers for the pedal and drive circuit.',
+    'Accelerator & Brake': 'A part for the pedals and brakes.',
+    'Electric Power Parts|Battery parts': 'Battery hold-downs, trays, watering caps and pumps that keep the battery pack secure and topped up.',
+    'Electric Power Parts|Charging': 'Charger ports, cords, harnesses and charge indicators: the parts between the plug and the battery.',
+    'Electric Power Parts|Controllers & voltage': 'Motor controllers, voltage converters and resistors: the electronics that turn battery power into speed and run the 12-volt lights and accessories.',
+    'Electric Power Parts|Motor parts': 'Motor brushes, terminals and belts.',
+    'Electric Power Parts|Solenoids & relays': 'Solenoids and relays switch the battery current to the motor when you press the pedal. A cart that clicks but won\'t move often needs a new solenoid.',
+    'Electric Power Parts|Switches, horns & fuses': 'Forward and reverse switches, horns, reverse buzzers and fuses.',
+    'Electric Power Parts|Wiring & harnesses': 'Battery cables, wire harnesses and clips that carry power around the cart.',
+    'Electric Power Parts': 'A part for the electric drive and battery system.',
+    'Exterior|Bag holders': 'Bag hoops, buckles and straps that hold golf bags on the back of the cart.',
+    'Exterior|Bumpers & fenders': 'Bumpers, fenders and trim that protect the body.',
+    'Exterior|Floor': 'Floor mats, mat retainers and footdecks: the floor where your feet rest.',
+    'Exterior|Tailgate & hitch': 'Tailgates, tethers and trailer hitches for utility carts.',
+    'Exterior|Frame & panels': 'Body structure, frame and panel parts.',
+    'Exterior': 'A part for the body and exterior.',
+    'Gas Power Parts|Filters': 'Air, oil and fuel filters for gas carts. Changed at each service, they keep the engine clean.',
+    'Gas Power Parts|Fuel system': 'Fuel pumps, tanks, gauges and injector parts for gas carts.',
+    'Gas Power Parts|Ignition': 'Ignition coils, igniters and RPM limiters for gas carts.',
+    'Gas Power Parts': 'A part for the engine of a gas cart.',
+    'Hardware/Maintenance|Bolts': 'A bolt used on the cart. The size is in the name: match it to the one you are replacing.',
+    'Hardware/Maintenance|Nuts': 'A nut used on the cart. The size is in the name: match it to the one you are replacing.',
+    'Hardware/Maintenance|Screws': 'A screw used on the cart. The size is in the name: match it to the one you are replacing.',
+    'Hardware/Maintenance|Washers': 'A washer used on the cart. The size is in the name.',
+    'Hardware/Maintenance|Rivets, plugs & clips': 'Rivets, plastic fasteners, plugs and clips that hold trim and wiring in place.',
+    'Hardware/Maintenance|Bushings, sleeves & spacers': 'Bushings, bearings, sleeves, spacers and shims that take the wear between moving parts.',
+    'Hardware/Maintenance|Tools & battery care': 'Tools, testers and battery care products for looking after a cart.',
+    'Hardware/Maintenance': 'Hardware for the cart.',
+    'Interior Parts|Dashboard & keys': 'Dash panels, key switches, caps and indicators: the parts in front of the driver.',
+    'Interior Parts|Frame & underbody': 'Frame, underbody supports and spacers under the body.',
+    'Interior Parts': 'A part for the body and interior.',
+    'Lighting Parts|Bulbs': 'A replacement bulb. The bulb type is in the name.',
+    'Lighting Parts|Headlights': 'Headlights and headlight bezels.',
+    'Lighting Parts|Tail & signal lights': 'Tail, brake and turn signal lights.',
+    'Lighting Parts|Switches': 'A switch for the lights.',
+    'Lighting Parts': 'A part for the lights.',
+    'Other parts|Brakes': 'Brake shoes, equalizers and limiters.',
+    'Other parts|Suspension': 'Shock absorbers, king pins and suspension parts.',
+    'Other parts|Electrical': 'Motors, brushes, circuit breakers and switches.',
+    'Seating Parts|Hip restraints': 'Hip restraints: the side rails that keep passengers in their seats.',
+    'Seating Parts|Canopy supports': 'Supports that hold the canopy (roof) over the seats.',
+    'Seating Parts|Rear seat': 'Brackets, struts and covers for a rear seat.',
+    'Seating Parts': 'A part for the seats.',
+    'Steering Parts|Columns & shafts': 'Steering columns, shafts and yokes between the steering wheel and the steering gear.',
+    'Steering Parts|Rack & joints': 'Rack and pinion, ball joints and boots: what turns the front wheels.',
+    'Steering Parts|Steering wheels': 'A steering wheel.',
+    'Steering Parts': 'A part for the steering.',
+    'Suspension Parts|Bushings & sleeves': 'Bushings and sleeves in the suspension. Worn ones make the cart rattle and wander.',
+    'Suspension Parts|Brakes': 'Brake clusters for the wheels.',
+    'Suspension Parts|Leaf springs': 'Leaf springs, shackles and U-bolts that carry the weight of the cart.',
+    'Suspension Parts|Shocks & bumpers': 'Shock absorbers, their mounts and jounce bumpers, for a smooth ride.',
+    'Suspension Parts|Spindles, king pins & hubs': 'Spindles, king pins and hubs: what the front wheels turn on.',
+    'Suspension Parts|Tie rods & steering': 'Tie rods, ball joints and bellows that keep the front wheels pointing straight.',
+    'Suspension Parts': 'A part for the suspension.',
+    'Tires & Wheels|Tires': 'A tire, without a wheel. The size is in the name: 23x10-14, for example, is 23 inches tall and 10 wide, for a 14-inch wheel.',
+    'Tires & Wheels|Tires with wheels': 'A tire already on its wheel, ready to bolt on. Bigger wheels and tires may need a lift kit: ask us.',
+    'Tires & Wheels|Wheels': 'A wheel (rim). The size and finish are in the name; some come with a tire.',
+    'Tires & Wheels|Wheel covers': 'Covers for steel wheels.',
+    'Tires & Wheels': 'A part for the wheels.',
+    'Transmission & Drive train|Speed control & pedals': 'Speed controllers (MCOR, GCOR) and pedal kits that set how fast the cart goes.',
+    'Transmission & Drive train|Belts & clutch': 'Drive belts, starter belts and clutches for gas carts.',
+    'Transmission & Drive train|Bearings & axle': 'Bearings and axle parts in the drive train.',
+    'Transmission & Drive train|Motor parts': 'Motor armatures, brushes and starters.',
+    'Transmission & Drive train': 'A part for the drive train.',
+    'Windshields & Tops|Windshields': 'Windshields, and the clips, channels and grommets that hold them.',
+    'Windshields & Tops|Canopies': 'A canopy: the roof over the seats.',
+    'Windshields & Tops|Canopy supports': 'Struts and supports that hold up the canopy.',
+    'Windshields & Tops|Strut covers': 'Covers for the canopy struts.',
+    'Windshields & Tops|Baskets': 'Overhead baskets for storage under the canopy.',
+    'Windshields & Tops': 'A part for the windshield or roof.',
+    'Field Testing Parts': 'A tool for testing the electrics of a cart.'
+};
+const PARTS_FITS = [
+    [/\bLH\b|\bleft\b/i, 'Left side.'], [/\bRH\b|\bright\b/i, 'Right side.'],
+    [/\bdrvr?\b|\bdriver\b/i, 'Driver side.'], [/\bpas\b|, pass$/i, 'Passenger side.'],
+    [/lifted/i, 'For a lifted cart.'],
+    [/\bprec(edent)?\b/i, 'For the Club Car Precedent.'], [/\bca ?700\b|carry ?all|\bCA\b/, 'For the Carryall.'],
+    [/\bV[68]\b|villager/i, 'For the Villager.'], [/minibus|\bmnbs\b/i, 'For the Minibus.']
+];
+function partsDescription(i) {
+    if (!String(i.id).startsWith('zoho:')) return '';
+    const own = PARTS_DESC_SKU[i.sku];
+    const base = own || PARTS_DESC[i.group + '|' + i.sub] || PARTS_DESC[i.group] || '';
+    // an own description already says the side and model
+    const fits = own ? [] : PARTS_FITS.filter(([words]) => words.test(i.name)).map(([, text]) => text);
+    if (i.sub === 'Minibus') fits.push('For the Minibus.');
+    return [base, ...new Set(fits)].join(' ').trim();
 }
 
 function renderPartsGrid() {
@@ -10733,7 +10938,6 @@ function renderPartsGrid() {
     const cats = [...new Set(all.map(i => i.group))].sort();
     const count = cat => (cat ? all.filter(i => i.group === cat).length : all.length);
     return `
-        <p class="text-sm text-ink-2 mb-4">Prices are confirmed by our sales team: add what you need to your cart and send it to us.</p>
         <div class="parts-shop">
             <nav class="parts-shop-side" aria-label="Part categories">
                 <p class="parts-shop-side-title">Categories</p>
@@ -10859,8 +11063,8 @@ function drawCart() {
 function savePartsCart() {
     try { localStorage.setItem(PARTS_CART_KEY, JSON.stringify(partsCart)); } catch (e) { /* private mode: kept for this page only */ }
     renderPartsCartButton();
-    const cards = document.getElementById('svc-cards');
-    if (servicePath === 'parts') { const list = document.getElementById('parts-shop-list'); if (list) list.innerHTML = renderPartsShopCards(); else if (cards) cards.innerHTML = renderServiceCards(); }
+    const list = document.getElementById('parts-shop-list');
+    if (list && currentPage === 'parts') list.innerHTML = renderPartsShopCards();
     drawCart();
 }
 
@@ -11154,7 +11358,7 @@ function renderCartPage() {
 function renderMoreServices() {
     const groups = SERVICE_GROUPS.filter(g => g.id === 'fleet');
     return `
-        <section id="service-more" data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12" aria-labelledby="service-more-title">
+        <section id="service-more" class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12" aria-labelledby="service-more-title">
             <h2 id="service-more-title" class="type-lg text-ink mb-2">Fleet care.</h2>
             <p class="measure text-ink-2 mb-4">For resorts, hotels, golf courses and companies: scheduled maintenance, overhauls and custom builds for the whole fleet.</p>
             ${groups.map(g => `
@@ -11193,8 +11397,8 @@ function renderServicePage() {
                     <p class="text-sm text-mute">Service and Parts</p>
                     <h1 id="service-title" class="type-xl text-ink">We keep you rolling.</h1>
                     <p class="measure mx-auto">Repairs, upgrades and fleet care from our service team, for Club Car and other brands, at your home, on your site or at our branches.</p>
-                    <!-- Parts and Accessories lives under Service and Support (website review) -->
-                    <a href="service/" onclick="event.preventDefault(); openServicePath('parts')" class="link inline-block">Shop parts and accessories</a>
+                    <!-- Parts and Accessories has its own page (2026-12-09) -->
+                    <a href="parts/" data-route="parts" class="link inline-block">Shop parts and accessories</a>
                 </div>
             </div>
         </section>
@@ -11242,7 +11446,7 @@ function renderServicePage() {
                             <legend class="font-semibold text-ink mb-3">Bought from us?</legend>
                             <div class="flex flex-wrap gap-2">${['Yes', 'No'].map(p => `<label class="detail-trim svc-chip"><input type="radio" name="ours" value="${p}" class="sr-only">${p}</label>`).join('')}</div>
                         </fieldset>
-                        <fieldset class="sm:col-span-2" data-svc-paths="upgrade parts" ${['upgrade', 'parts'].includes(servicePath) ? '' : 'hidden'}>
+                        <fieldset class="sm:col-span-2" data-svc-paths="upgrade" ${servicePath === 'upgrade' ? '' : 'hidden'}>
                             <legend class="font-semibold text-ink mb-3">Is it lifted?</legend>
                             <div class="flex flex-wrap gap-2">${['Yes', 'No'].map(p => `<label class="detail-trim svc-chip"><input type="radio" name="lifted" value="${p}" class="sr-only">${p}</label>`).join('')}</div>
                         </fieldset>
@@ -11253,7 +11457,7 @@ function renderServicePage() {
             </div>
         </section>
 
-        <section id="service-list" data-svc-paths="upgrade repair parts" ${['upgrade', 'repair', 'parts'].includes(servicePath) ? '' : 'hidden'} class="home-section bg-stone" aria-labelledby="service-list-title">
+        <section id="service-list" data-svc-paths="upgrade repair" ${['upgrade', 'repair'].includes(servicePath) ? '' : 'hidden'} class="home-section bg-stone" aria-labelledby="service-list-title">
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 <p id="service-list-step" class="text-sm text-mute">Step 2</p>
                 <div class="flex flex-wrap items-end justify-between gap-6 mb-8">
@@ -11328,7 +11532,7 @@ function renderServicePage() {
 
         <!-- (2026-12-04, the user's choice) where the fleet section was: straight after the paths, before fleet care -->
         <!-- The white Tempo rises in, turns a little as the page scrolls; hover or tap a ping for what we do there -->
-        <section class="home-section svc-parts" data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} aria-labelledby="svc-parts-title">
+        <section class="home-section svc-parts" aria-labelledby="svc-parts-title">
             <div class="max-w-site mx-auto px-5 sm:px-8 lg:px-12">
                 <div class="max-w-2xl space-y-4">
                     <p class="text-sm text-mute">Every part, looked after</p>
@@ -11361,7 +11565,7 @@ function renderServicePage() {
 
         ${renderMoreServices()}
 
-        <section data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid lg:grid-cols-12 gap-10 lg:gap-12">
+        <section class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid lg:grid-cols-12 gap-10 lg:gap-12">
             <div class="lg:col-span-4 space-y-4">
                 <h2 class="type-lg text-ink">Seven-point preventive maintenance.</h2>
                 <p class="measure">Every scheduled service covers the same seven checks, to keep carts and fleets on the road for longer.</p>
@@ -11377,7 +11581,7 @@ function renderServicePage() {
             </ol>
         </section>
 
-        <section id="warranty" data-svc-hide="parts"${servicePath === 'parts' ? ' hidden' : ''} class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 scroll-mt-20" aria-labelledby="warranty-title">
+        <section id="warranty" class="home-section max-w-site mx-auto px-5 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 scroll-mt-20" aria-labelledby="warranty-title">
             <div class="lg:col-span-4 space-y-4">
                 <h2 id="warranty-title" class="type-lg text-ink">Warranty coverage for Tempo.</h2>
                 <p class="measure">${WARRANTY_NOTE}</p>

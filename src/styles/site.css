@@ -226,9 +226,11 @@
     .header-icon[aria-current='page'] {
         background: var(--stone);
     }
-    /* Narrower laptops: a little less space between menu items so the header stays on one line */
-    @media (max-width: 1599px) { .header-nav-link { --nav-pad: 0.5rem; font-size: 0.9375rem; } }
-    @media (max-width: 1439px) { .header-nav-link { --nav-pad: 0.375rem; font-size: 0.875rem; } }
+    /* Narrower laptops: a little less space between menu items so the header stays on one line (a step tighter
+       since Parts & Accessories joined the menu, 2026-12-09) */
+    @media (max-width: 1799px) { .header-nav-link { --nav-pad: 0.5rem; font-size: 0.9375rem; } }
+    @media (max-width: 1599px) { .header-nav-link { --nav-pad: 0.375rem; font-size: 0.875rem; } }
+    @media (max-width: 1439px) { .header-nav-link { --nav-pad: 0.3rem; font-size: 0.8125rem; } }
     .nav-chevron {
         transition: transform 0.25s var(--ease);
     }
@@ -4579,6 +4581,7 @@
 /* The parts shop (2026-12-02): the categories in a side menu, kept in view on desktop; a scrolling row on phones */
 /* minmax(0, 1fr): the one column on a phone stays the screen's width; without it the category row's width (one
    line of buttons) stretched the column, and the page went 3000px wide (2026-12-05) */
+.parts-card-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .parts-shop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 .parts-shop-side-title { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); margin-bottom: 0.5rem; }
 .parts-shop-side ul { display: flex; gap: 0.375rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 0.25rem; }
