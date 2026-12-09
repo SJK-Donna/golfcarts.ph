@@ -2110,16 +2110,15 @@ const NAV_SEGMENTS = [
 ];
 
 // Header navigation order from the website review (30 Oct 2026): private carts first, then fleet, custom
-// builds, resort, rebuilt carts, aftersales and stories. Parts and Accessories sits under Service and Support.
+// builds, resort, rebuilt carts, aftersales, parts and stories. Home is the logo (2026-12-09).
 const MAIN_NAV = [
-    { label: 'Home', href: './', page: 'home' },
     { segment: 'private' },
     { label: 'Fleet Solutions', href: 'fleet/', page: 'solutions' },
     // Custom Carts hidden for now (2026-12-01, the user's choice)
     // { label: 'Custom Carts', href: 'custom-carts/', page: 'custom-carts' },
     { segment: 'resort' },
     { segment: 'remanufactured' },
-    { label: 'Service and Parts', href: 'service/', page: 'service', menu: 'service' },
+    { label: 'Service', href: 'service/', page: 'service', menu: 'service' }, // was Service and Parts (2026-12-09, the user's choice)
     // Its own menu and page (2026-12-09, the user's choice): it was a path under Service
     { label: 'Parts & Accessories', href: 'parts/', page: 'parts' },
     { label: "Stories & FAQ's", href: 'blog/', page: 'blogs' }

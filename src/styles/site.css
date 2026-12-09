@@ -226,11 +226,9 @@
     .header-icon[aria-current='page'] {
         background: var(--stone);
     }
-    /* Narrower laptops: a little less space between menu items so the header stays on one line (a step tighter
-       since Parts & Accessories joined the menu, 2026-12-09) */
-    @media (max-width: 1799px) { .header-nav-link { --nav-pad: 0.5rem; font-size: 0.9375rem; } }
-    @media (max-width: 1599px) { .header-nav-link { --nav-pad: 0.375rem; font-size: 0.875rem; } }
-    @media (max-width: 1439px) { .header-nav-link { --nav-pad: 0.3rem; font-size: 0.8125rem; } }
+    /* Narrower laptops: a little less space between menu items so the header stays on one line */
+    @media (max-width: 1599px) { .header-nav-link { --nav-pad: 0.5rem; font-size: 0.9375rem; } }
+    @media (max-width: 1439px) { .header-nav-link { --nav-pad: 0.375rem; font-size: 0.875rem; } }
     .nav-chevron {
         transition: transform 0.25s var(--ease);
     }
