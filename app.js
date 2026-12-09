@@ -2600,6 +2600,7 @@ function routeToPath(page, slug = null) {
         case 'custom-carts': return 'custom-carts/';
         case 'service': return 'service/';
         case 'parts': return 'parts/';
+        case 'shop': return 'shop/';
         case 'blogs': return 'blog/';
         case 'blog-details': return `blog/${slug}/`;
         case 'about': return 'about/';
@@ -2622,7 +2623,7 @@ function pathToRoute(pathname, search = '') {
     const base = siteBasePath();
     const rel = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.replace(/^\//, '');
     const [first, second] = rel.split('/').filter(Boolean);
-    const simple = { carts: 'products', fleet: 'solutions', 'custom-carts': 'custom-carts', service: 'service', parts: 'parts', blog: 'blogs', about: 'about', contact: 'contact', golfer: 'golfer', 'your-cart': 'cart', admin: 'admin' };
+    const simple = { carts: 'products', fleet: 'solutions', 'custom-carts': 'custom-carts', service: 'service', parts: 'parts', shop: 'shop', blog: 'blogs', about: 'about', contact: 'contact', golfer: 'golfer', 'your-cart': 'cart', admin: 'admin' };
     if (first === 'models' && PRODUCTS_DATA.some(p => p.slug === second)) return { page: 'product-details', slug: second };
     if (first === 'use' && NAV_SEGMENTS.some(s => s.id === second)) return { page: 'segment', slug: second };
     if (first === 'blog' && second && BLOGS_DATA.some(b => b.slug === second)) return { page: 'blog-details', slug: second };
@@ -2660,6 +2661,7 @@ function getPageMeta(page, slug = null) {
         products: { title: `All carts | ${site}`, description: 'Every Golfcarts.ph cart: golf, lifestyle, resort and utility models, with colors, seats and accessories.' },
         solutions: { title: `Fleet solutions | ${site}`, description: 'Fleet proposals for golf courses, resorts, estates and industrial sites: guest transport, utility and fit-to-task carts.' },
         'custom-carts': { title: `Custom carts | ${site}`, description: 'Club Car carts we have rebuilt and made our customers\' own: colors, seats, roofs, lift kits and wheels, built to order.' },
+        shop: { title: `Shop all carts | ${site}`, description: 'Every golf cart we sell, in every build: Golfer, Lifestyle and Resorts & Hospitality carts. Filter by category and seats, then build yours or ask for a quote.' },
         parts: { title: `Parts & Accessories | ${site}`, description: 'Club Car parts, tires and rims, and accessories for your golf cart. Add what you need to an order and our sales team sends you a quote.' },
         service: { title: `Service and Parts | ${site}`, description: 'Book a service, order parts and get maintenance and charging advice from the Golfcarts.ph team.' },
         blogs: { title: `Stories and Guides | ${site}`, description: 'Company stories, buying guides and maintenance tips for low-speed electric vehicles.' },
@@ -3608,6 +3610,8 @@ function renderQuoteSummary() {
 function renderApp() {
     const viewport = document.getElementById('app-viewport');
     if (!viewport) return;
+    // The page editor's unsaved carousel, Red Series, event and holiday theme, drawn on the page (account.js)
+    if (typeof peBeforeRender === 'function') peBeforeRender();
     stopLogoGrid();
     if (branchMap) { branchMap.stop(); branchMap = null; }
     if (homeBanners) { homeBanners.stop(); homeBanners = null; }
@@ -3648,6 +3652,8 @@ function renderApp() {
         initBranchMap();
     } else if (currentPage === 'golfer') {
         viewport.innerHTML = renderGolferPage();
+    } else if (currentPage === 'shop') {
+        viewport.innerHTML = renderShopPage();
     } else if (currentPage === 'parts') {
         viewport.innerHTML = renderPartsPage();
     } else if (currentPage === 'cart') {
@@ -3669,6 +3675,7 @@ function renderApp() {
     // Sections added with the page builder, then the page text edited on the page by staff, and their controls (account.js)
     if (typeof applyPageSections === 'function') applyPageSections();
     if (typeof applyPageText === 'function') applyPageText();
+    if (typeof peAfterRender === 'function') peAfterRender();
 }
 
 // --- PAGE RENDERING FUNCTIONS ---
@@ -3829,6 +3836,30 @@ const HOME_BANNER_MS = 3000;
 const HOME_BANNER_VIDEO_MS = 4300; // until the video says how long it is
 let homeBanners = null;
 
+// A banner button's link: one to Private Golf Carts opens the cart finder, as the menu does
+function bannerLink(route, slug) {
+    return `href="${attrText(routeHref(route, slug))}" ${route === 'segment' && ['private', 'golfer', 'lifestyle'].includes(slug) ? `onclick="event.preventDefault(); openFinder(${slug === 'private' ? '' : `'${slug}'`})" aria-haspopup="dialog"` : `data-route="${attrText(route)}" ${slug ? `data-slug="${attrText(slug)}"` : ''}`}`;
+}
+
+// Words on a banner's picture (2026-12-09, the user's choice), typed in the admin instead of drawn into the photo, so they
+// stay sharp: a headline (its second line gold), the two logos above it, and names placed on the picture (across and down
+// in % of it). The headline sits on the left or, centred, at the top, with a line under it in italics. All sized in cqw, hundredths of the banner's width, so a phone shows the same layout, smaller
+function renderBannerWords(b) {
+    const pc = v => Math.min(100, Math.max(0, Number(v) || 0));
+    const labels = (b.labels || []).filter(l => l && (String(l.big || '').trim() || String(l.small || '').trim()));
+    const head = b.head1 || b.head2 || b.sub || b.logos;
+    if (!head && !labels.length) return '';
+    return `<div class="banner-words">
+                            ${head ? `<div class="banner-head${b.headPlace === 'center' ? ' is-center' : ''}">
+                                ${b.logos ? '<p class="banner-logos"><img src="image/GCPH_logo_light.png" alt="Golfcarts.ph" width="720" height="386"><img src="image/Brand/club-car-logo.png" alt="Club Car" width="800" height="271"></p>' : ''}
+                                ${b.head1 ? `<p class="banner-head-1">${attrText(b.head1)}</p>` : ''}
+                                ${b.head2 ? `<p class="banner-head-2">${attrText(b.head2)}</p>` : ''}
+                                ${b.sub ? `<p class="banner-sub">${attrText(b.sub)}</p>` : ''}
+                            </div>` : ''}
+                            ${labels.map(l => `<p class="banner-label is-${['left', 'center'].includes(l.align) ? l.align : 'right'}" style="left: ${pc(l.x)}%; top: ${pc(l.y)}%">${l.big ? `<b>${attrText(l.big)}</b>` : ''}${l.small ? `<i>${attrText(l.small)}</i>` : ''}</p>`).join('')}
+                        </div>`;
+}
+
 function renderHomeBanners() {
     const total = HOME_BANNERS.length;
     return `
@@ -3840,11 +3871,12 @@ function renderHomeBanners() {
                         ${b.video
                             ? `<video src="${attrText(b.video)}" poster="${attrText(b.image)}" muted playsinline preload="${i === 0 ? 'auto' : 'metadata'}" width="2880" height="864" aria-label="${attrText(b.alt)}"></video>`
                             : `<img src="${attrText(b.image)}" alt="${attrText(b.alt)}" width="2880" height="864" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`}
+                        ${renderBannerWords(b)}
                     </div>
                 `).join('')}
                 <!-- Each banner's button, on its picture (2026-12-02, the user's choice) -->
                 <div id="home-banner-ctas" class="banner-cta-over" data-txt-keep>
-                        ${HOME_BANNERS.map((b, i) => `<a href="${attrText(routeHref(b.route, b.slug))}" ${b.route === 'segment' && ['private', 'golfer', 'lifestyle'].includes(b.slug) ? `onclick="event.preventDefault(); openFinder(${b.slug === 'private' ? '' : `'${b.slug}'`})" aria-haspopup="dialog"` : `data-route="${attrText(b.route)}" ${b.slug ? `data-slug="${attrText(b.slug)}"` : ''}`} class="btn btn-primary${BANNER_CTA_PLACES[b.ctaPlace] || ''}${String(b.cta || '').trim() ? '' : ' banner-cta-off'} ${i === 0 ? '' : 'hidden'}" data-banner-cta="${i}">${attrText(String(b.cta || '').trim() || 'Learn more')}</a>`).join('')}
+                        ${HOME_BANNERS.map((b, i) => `<div class="banner-cta-group${BANNER_CTA_PLACES[b.ctaPlace] || ''}${b.ctaPlace === 'center' && b.headPlace === 'center' ? ' is-under-words' : ''}${i === 0 ? '' : ' hidden'}" data-banner-group="${i}" data-txt-keep><a ${bannerLink(b.route, b.slug)} class="btn btn-primary${String(b.cta || '').trim() ? '' : ' banner-cta-off'}" data-banner-cta="${i}">${attrText(String(b.cta || '').trim() || 'Learn more')}</a>${String(b.cta2 || '').trim() ? `<a ${bannerLink(b.route2, b.slug2)} class="btn banner-cta-2">${attrText(b.cta2.trim())}</a>` : ''}</div>`).join('')}
                     </div>
             </div>
             <div class="banner-bar">
@@ -3864,43 +3896,6 @@ function renderHomeBanners() {
 
 // Crossfades between banners; advances every few seconds unless paused, hovered, focused, off screen,
 // or the visitor prefers reduced motion
-// The admin's live preview of Site content: the homepage in a frame (?preview=admin), drawn with the admin's unsaved
-// banners and event. Only that frame uses this; visitors never see a draft.
-const IS_ADMIN_PREVIEW = new URLSearchParams(location.search).get('preview') === 'admin' && window.parent !== window;
-let previewDraft = null;
-
-function applyPreviewDraft(draft) {
-    previewDraft = JSON.parse(JSON.stringify(draft)); // a copy in this page's own objects
-    applyPreviewNow();
-}
-
-function applyPreviewNow() {
-    if (!previewDraft || currentPage !== 'home') return;
-    const { banners, event, promo, holiday, focus } = previewDraft;
-    if (holiday) { Object.assign(HOLIDAY, holiday); applyHoliday(); }
-    if (banners) HOME_BANNERS.splice(0, HOME_BANNERS.length, ...banners);
-    if (event) Object.assign(HOME_EVENT, event);
-    if (promo) {
-        Object.assign(HOME_PROMO_SETTINGS, promo.settings);
-        promo.carts.forEach((c, i) => HOME_PROMO[i] && Object.assign(HOME_PROMO[i], c));
-    }
-    document.documentElement.classList.remove('edits-pending');
-    renderApp();
-    document.querySelectorAll('.rise').forEach(el => el.classList.add('is-visible'));
-    if (focus && focus.section === 'promo') {
-        const el = document.querySelector('[aria-labelledby="home-promo-title"]');
-        if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' });
-        if (focus.open) togglePromoCover(true, true);
-    } else if (focus && focus.section === 'event') {
-        const el = document.querySelector('[aria-labelledby="home-events-title"]');
-        // Straight there: the site's smooth scrolling would make the preview lag behind the typing
-        if (el) el.scrollIntoView({ block: 'start', behavior: 'instant' });
-    } else {
-        window.scrollTo({ top: 0, behavior: 'instant' });
-        if (homeBanners) { homeBanners.show((focus && focus.slide) || 0); homeBanners.pause(); }
-    }
-}
-
 function initHomeBanners() {
     if (homeBanners) homeBanners.stop();
     homeBanners = null;
@@ -3908,7 +3903,7 @@ function initHomeBanners() {
     if (!stage) return;
     const section = stage.closest('section');
     const slides = [...stage.querySelectorAll('.banner-slide')];
-    const ctas = [...document.querySelectorAll('[data-banner-cta]')];
+    const ctas = [...document.querySelectorAll('[data-banner-group]')];
     const dots = [...section.querySelectorAll('.banner-dot')];
     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const state = { index: 0, paused: reduceMotion, hovered: false, focused: false, onScreen: true, timer: 0 };
@@ -10730,6 +10725,121 @@ function renderPartsShopCards() {
 }
 
 // Parts & Accessories, its own page (2026-12-09)
+// --- Shop all carts (2026-12-09, the user's choice): where the banners' "Shop now" goes. Every cart in every build it
+// comes in, grouped by category (The Golfer, Lifestyle, Resorts & Hospitality), with a category dropdown and a seats
+// filter. A Golfer or Lifestyle build opens its model's page on that build; a resort cart with no page of its own
+// opens the quote form
+const SHOP_GROUPS = [
+    { id: 'golfer', label: 'The Golfer', category: 'The Golfer' },
+    { id: 'lifestyle', label: 'Lifestyle & Private Use', category: 'Lifestyle & Private Use' },
+    { id: 'resort', label: 'Resorts & Hospitality', category: 'Resort & Hospitality' }
+];
+// The resort carts with no model page, and their seats
+const SHOP_RESORT_SEATS = { 'transporter-6': 6, 'minibus-21': 21, 'minibus-23': 23, ca700: 2 };
+let shopCategory = '';
+let shopSeats = 0;
+
+const shopSeatCount = p => { const m = /(\d+)\s*Seats?/i.exec(p.seating || ''); return m ? Number(m[1]) : 0; };
+
+function shopItems() {
+    const items = [];
+    PRODUCTS_DATA.filter(p => (p.version === 'golfer' || p.version === 'lifestyle') && !p.allBuilds).forEach(p => {
+        TEMPO_LINES[p.version].levels.forEach(l => items.push({
+            group: p.version, slug: p.slug, level: l.id, name: `${l.label || l.name} ${p.layout}`, build: l.tagline,
+            seats: shopSeatCount(p), seating: homeSpecLine(p), image: (p.buildPhotos && p.buildPhotos[l.id]) || p.image
+        }));
+    });
+    const resort = NAV_SEGMENTS.find(s => s.id === 'resort');
+    const keys = resort.subcategories.filter(c => c.id !== 'fit-to-task').flatMap(c => c.groups.flatMap(g => g.items)).concat('cafe-express');
+    keys.forEach(key => {
+        const m = VEHICLE_MODELS[key];
+        const p = m && m.slug && PRODUCTS_DATA.find(x => x.slug === m.slug);
+        if (!m) return;
+        const base = { group: 'resort', slug: p ? p.slug : null, name: p ? p.name : m.name, image: (p && p.image) || m.image,
+            seats: p ? shopSeatCount(p) : SHOP_RESORT_SEATS[key] || 0 };
+        base.seating = p ? homeSpecLine(p) : `${base.seats} seats`;
+        const set = p && getProductBuildSet(p);
+        if (set && set.builds && set.builds.length > 1) set.builds.forEach(b => items.push({ ...base, level: b.id, build: b.name }));
+        else items.push({ ...base, level: null, build: p ? p.tagline : '' });
+    });
+    return items;
+}
+
+function renderShopCard(c) {
+    const photo = c.image ? `<img src="${attrText(c.image)}" alt="${attrText(c.name)}" loading="lazy" decoding="async" class="max-h-full w-auto object-contain mix-blend-multiply">` : '<span class="text-sm text-mute">Photo coming soon</span>';
+    const open = c.slug ? `href="${routeHref('product-details', c.slug)}" onclick="event.preventDefault(); openShopBuild('${c.slug}', ${c.level ? `'${c.level}'` : 'null'})"` : '';
+    const quote = c.slug ? `openQuoteModal('${c.slug}')` : `openQuoteModal('', 'Asking about: ${attrText(c.name)}')`;
+    return `<li class="shop-card flex flex-col">
+        <a ${open || `href="#" onclick="event.preventDefault(); ${quote}"`} class="group block">
+            <div class="media-zoom edge-light bg-stone aspect-[4/3] flex items-center justify-center p-4 lg:p-8">${photo}</div>
+            <div class="pt-4 pb-2">
+                <p class="type-md text-ink">${attrText(c.name)}</p>
+                ${c.build ? `<p class="text-sm text-ink-2 mt-1">${attrText(c.build)}</p>` : ''}
+                <p class="text-xs text-mute mt-1">${attrText(c.seating)}</p>
+            </div>
+        </a>
+        <button type="button" onclick="${quote}" class="btn btn-outline product-quote mt-auto">Get a quote</button>
+    </li>`;
+}
+
+function renderShopResults() {
+    const items = shopItems().filter(c => (!shopCategory || c.group === shopCategory) && (!shopSeats || c.seats === shopSeats));
+    const count = document.getElementById('shop-count');
+    if (count) count.textContent = `${items.length} ${items.length === 1 ? 'cart' : 'carts'}`;
+    if (!items.length) return '<p class="py-16 border-y border-line type-md text-ink">No cart has that many seats in this category. Try another number of seats.</p>';
+    return SHOP_GROUPS.map(g => {
+        const list = items.filter(c => c.group === g.id);
+        return list.length ? `<section class="shop-group" aria-labelledby="shop-${g.id}">
+            <h2 id="shop-${g.id}" class="type-lg text-ink mb-6">${g.label} <span class="text-mute text-base font-normal">(${list.length})</span></h2>
+            <ul class="shop-grid">${list.map(renderShopCard).join('')}</ul></section>` : '';
+    }).join('');
+}
+
+function setShopFilter(key, value) {
+    if (key === 'category') shopCategory = value;
+    else shopSeats = Number(value) || 0;
+    document.querySelectorAll('.shop-seats button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.seats) === shopSeats)));
+    const results = document.getElementById('shop-results');
+    if (results) results.innerHTML = renderShopResults();
+}
+
+function renderShopPage() {
+    const all = shopItems();
+    const seats = [...new Set(all.map(c => c.seats).filter(Boolean))].sort((a, b) => a - b);
+    const total = all.filter(c => (!shopCategory || c.group === shopCategory) && (!shopSeats || c.seats === shopSeats)).length;
+    return `
+        <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 pt-16 lg:pt-24 pb-20" aria-labelledby="shop-title">
+            <div class="max-w-2xl space-y-4">
+                <h1 id="shop-title" class="type-xl text-ink">Shop all carts.</h1>
+                <p class="measure">Every cart we sell, in every build: the Golfer, Lifestyle and Resorts & Hospitality carts. Choose one to see it and build it your way, or ask us for a quote.</p>
+            </div>
+            <div class="shop-filters mt-10 border-b border-line pb-5">
+                <div class="field shop-category"><label for="shop-category">Category</label>
+                    <select id="shop-category" onchange="setShopFilter('category', this.value)">
+                        <option value="">All categories</option>
+                        ${SHOP_GROUPS.map(g => `<option value="${g.id}"${g.id === shopCategory ? ' selected' : ''}>${g.label}</option>`).join('')}
+                    </select></div>
+                <div class="shop-seats-field"><span class="shop-label" id="shop-seats-label">Seats</span>
+                    <div class="admin-chips shop-seats" role="group" aria-labelledby="shop-seats-label">
+                        <button type="button" data-seats="0" aria-pressed="${!shopSeats}" onclick="setShopFilter('seats', 0)">Any</button>
+                        ${seats.map(n => `<button type="button" data-seats="${n}" aria-pressed="${n === shopSeats}" onclick="setShopFilter('seats', ${n})">${n}</button>`).join('')}
+                    </div></div>
+                <p class="text-sm text-mute shop-count-line"><span id="shop-count" aria-live="polite">${total} ${total === 1 ? 'cart' : 'carts'}</span></p>
+            </div>
+            <div id="shop-results" class="shop-results">${renderShopResults()}</div>
+        </section>`;
+}
+
+// A build's card opens its model's page on that build
+function openShopBuild(slug, level) {
+    navigateTo('product-details', slug);
+    if (!level) return;
+    setTimeout(() => {
+        if (detailBuild.level !== level) selectBuildLevel(level);
+        scrollToDetailSection('build');
+    }, 350);
+}
+
 function renderPartsPage() {
     return `
         <section class="max-w-site mx-auto px-5 sm:px-8 lg:px-12 pt-16 lg:pt-24 pb-20" aria-labelledby="parts-title">

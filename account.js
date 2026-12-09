@@ -716,7 +716,6 @@ async function loadSiteEdits({ rerender = true } = {}) {
             applyPageMeta(currentPage, currentSlug);
             renderApp();
         }
-        if (IS_ADMIN_PREVIEW) applyPreviewNow();
     } catch (err) {
         console.warn('Site edits not loaded:', err);
     } finally {
@@ -766,14 +765,14 @@ async function saveSiteEdit(key, value, message) {
 // banners' counter, the event's Read more, the branch map's live coordinates). The banners, the Red Series and the event (2026-11-17) are edited on the
 // page too; their admin editors (Site content) stay, and an edit made here goes out of date if the admin changes the
 // text or photo underneath. Text is set as plain text (never as HTML)
-const PAGE_TEXT_SKIP = '.parts-subs, .parts-shop, .parts-cart-panel, .color-tabs,.option-tabs, .options-bar, .options-photo, .phone-photo-note, .build-tabs, .build-phone-title, .home-stage-cards, .home-stage-swatches, .home-stage-shown > p, .home-stage-facts, .home-banners h1, .banner-bar .tabular-nums, #home-banner-status, #home-promo-title, [aria-controls="home-events-more"], .branch-map-hud, form';
+const PAGE_TEXT_SKIP = '.banner-words, .parts-subs, .parts-shop, .parts-cart-panel, .color-tabs,.option-tabs, .options-bar, .options-photo, .phone-photo-note, .build-tabs, .build-phone-title, .home-stage-cards, .home-stage-swatches, .home-stage-shown > p, .home-stage-facts, .home-banners h1, .banner-bar .tabular-nums, #home-banner-status, #home-promo-title, [aria-controls="home-events-more"], .branch-map-hud, form';
 // Photos (2026-11-17, the homepage): any photo is clicked and replaced (uploaded to site-photos/page-photos) and its
 // description changed. key: the section's name and "img<n>", n the place of the first photo with the same address (the
 // event's scrolling photos repeat, and both copies change together), plus "@<build>" in the stage's features; orig: the
 // photo's address as shipped; src: the new photo; alt: its description. A part with data-page-bg (the Red Series'
 // background) is a photo too: its "bg<n>" entry sets the CSS variable named in data-page-bg-var. Left out: the
 // stage's cart (it's recolored live) and its build cards
-const PAGE_IMG_SKIP = '.home-stage-cart, .home-stage-cards, .home-stage-swatches, form';
+const PAGE_IMG_SKIP = '.banner-words, .home-stage-cart, .home-stage-cards, .home-stage-swatches, form';
 const pageTextIsPhoto = el => el.tagName === 'IMG' || el.hasAttribute('data-page-bg');
 // Also editable (2026-11-17), numbered after a section's other texts so earlier edits keep their keys: the range
 // photo's names and seats, and a form's send button (the rest of a form stays out)
@@ -1078,16 +1077,16 @@ function pageTextUi(id, html, cls) {
     return el;
 }
 
-// Edit this page (its text), and for the page builder, Build this page (its added sections); one at a time
+// Edit page (2026-12-09): one button opens the page editor (its text, its sections and, on the homepage, its carousel,
+// Red Series and event), in place of "Edit this page" and "Build this page"
 function renderPageTextButton() {
     // Not in the page builder's phone preview, which shows the page as visitors will
-    const busy = pageTextDraft || pbDraft || PB_PREVIEW;
-    pageTextUi('page-text-start', busy ? '' : (canEditPageText() ? '<button type="button" onclick="startPageTextEditing()">Edit this page</button>' : '')
-        + (canBuildPages() ? '<button type="button" onclick="startPageBuilding()">Build this page</button>' : ''), 'page-text-start');
+    const busy = pageTextDraft || pbDraft || PB_PREVIEW || peOpen || PAGE_TEXT_OFF.includes(currentPage);
+    pageTextUi('page-text-start', busy || !(canEditPageText() || canBuildPages()) ? '' : '<button type="button" onclick="startPageEditor()">Edit page</button>', 'page-text-start');
 }
 
 function renderPageTextBar() {
-    if (!pageTextDraft) { pageTextUi('page-text-bar', ''); return; }
+    if (!pageTextDraft || peOpen) { pageTextUi('page-text-bar', ''); renderPeHead(); return; }
     const stale = stalePageTextKeys();
     const changed = JSON.stringify(pageTextDraft) !== JSON.stringify(pageTextSaved());
     pageTextUi('page-text-bar', `
@@ -1160,6 +1159,7 @@ async function savePageText(button) {
     if (ok && !changed.length) showToast('Nothing changed.');
     if (ok && clashes) showToast(`Saved. ${clashes} of your changes replaced someone else's change to the same text, saved while you were editing.`);
     if (!ok) { pageTextDraft = items; pageTextDraftKey = key; pageTextBase = base; document.body.classList.add('page-editing'); applyPageText(); }
+    return ok;
 }
 
 // While editing, a click on the page picks a text instead of following links or buttons
@@ -1167,8 +1167,10 @@ document.addEventListener('click', ev => {
     if (!pageTextDraft || ev.target.closest('.page-text-ui')) return;
     // A choice that changes the texts (the stage's build cards) still works, so each choice's texts can be edited
     if (!ev.target.closest('#app-viewport, #main-header, .site-footer') || ev.target.closest('[data-txt-pass]')) return;
+    if (pbDraft && ev.target.closest('.pb-section')) return; // the page builder's (its own click handler)
     ev.preventDefault();
     ev.stopPropagation();
+    if (peClick(ev.target)) return;
     const el = ev.target.closest('[data-txt-key]');
     if (el) selectPageText(el);
 }, true);
@@ -1397,7 +1399,7 @@ function pagePhotoBehindCarts() {
 // The panel sits beside the chosen text, inside the window
 function placePageTextTools() {
     const panel = document.getElementById('page-text-tools');
-    if (!panel || !pageTextSelected) return;
+    if (!panel || !pageTextSelected || peOpen) return;
     const r = pageTextSelected.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight;
     const fitsRight = r.right + 16 + w < window.innerWidth;
     let left = fitsRight ? r.right + 16 : r.left - 16 - w;
@@ -1766,7 +1768,7 @@ function pbChanged() {
 }
 
 function renderPbBar() {
-    if (!pbDraft) { pageTextUi('pb-bar', ''); return; }
+    if (!pbDraft || peOpen) { pageTextUi('pb-bar', ''); renderPageEditor(); return; }
     const unpublished = !pbSame(pbDraft, pbSaved().live);
     const changed = pbChanged();
     const n = pbDraft.sections.length;
@@ -1797,6 +1799,7 @@ async function savePageSections(publish, button) {
     const value = publish ? (empty ? null : { live: page }) : { live: saved.live, draft: page };
     const ok = await saveSiteEdit(key, value, publish ? 'Published: visitors now see this page as built.' : 'Draft saved. Visitors still see the published page.');
     if (!ok) button.disabled = false;
+    return ok;
 }
 
 // The draft at phone size: the page in a 390px frame, handed the draft through sessionStorage
@@ -1899,6 +1902,7 @@ function pbDrop(ev, anchorIndex, index) {
     ev.preventDefault();
     const id = pbDragging;
     pbDragEnd();
+    if (id && id[0] === '+') { pbAdding = { anchor: pbAnchorNames[anchorIndex] || '@end', index }; pbAdd(id.slice(1)); return; }
     const from = pbDraft.sections.findIndex(b => b.id === id);
     if (from < 0) return;
     const [b] = pbDraft.sections.splice(from, 1);
@@ -2193,15 +2197,15 @@ function pbOpenPages() {
 
 // Leaving the page being built: asks first when there are unsaved changes
 function pbLeave() {
-    if (pbDraft && pbChanged() && !confirm('Leave this page? Your changes since the last save will be lost.')) return false;
-    endPageBuilding();
+    if ((peOpen ? peDirty() : pbDraft && pbChanged()) && !confirm('Leave this page? Your changes since the last save will be lost.')) return false;
+    if (peOpen) endPageEditor(); else endPageBuilding();
     return true;
 }
 
 function pbGoToPage(slug) {
     if (!pbLeave()) return;
     navigateTo('custom', slug);
-    startPageBuilding();
+    startPageEditor();
 }
 
 async function pbCreatePage(button) {
@@ -2215,7 +2219,7 @@ async function pbCreatePage(button) {
     const ok = await saveSiteEdit(`custom-page:${slug}`, { title, intro: '', menu: false, menuLabel: '' }, `Page created at p/${slug}/. Add sections, then Publish.`);
     if (!ok) { button.disabled = false; return; }
     navigateTo('custom', slug);
-    startPageBuilding();
+    startPageEditor();
     pbOpenPages();
 }
 
@@ -2253,6 +2257,317 @@ document.addEventListener('click', ev => {
         return;
     }
     if (ev.target.closest('a, button')) { ev.preventDefault(); ev.stopPropagation(); }
+}, true);
+
+// --- The page editor (2026-12-09, like HubSpot's): "Edit page" opens the page with a panel on its left. Contents lists
+// the page's sections in order (moved, hidden, and the added ones edited or deleted), Add puts a new section on the page
+// (clicked: at the end; dragged: onto a green line), and a click on any text or photo changes it. On the homepage the
+// carousel, the Red Series, the event and the holiday theme are edited here too (no longer in Site content), shown on
+// the page as they're typed. One Publish saves it all. (var: renderApp may run before this part of the file has)
+var peOpen = false;
+var peKey = null;      // the page being edited
+var peTab = 'contents';
+var pePart = null;     // the homepage part open in the panel
+var peBase = null;     // the homepage parts as they were when editing began (JSON), to know what changed
+var peKeepForm = false; // a redraw while typing: the open form stays as it is
+var peBodyHtml = '';
+
+const PE_PARTS = {
+    banners: { label: 'Carousel', sel: '.home-banners', fields: () => bannerSlides(), form: () => renderBannerEditor(), save: e => saveBanners(e) },
+    promo: { label: 'Red Series', sel: 'section.home-promo', fields: () => promoFields(), form: () => renderPromoEditor(), save: e => savePromoEdit(e) },
+    event: { label: 'Event', sel: 'section[aria-labelledby="home-events-title"]', fields: () => eventFields(), form: () => renderEventEditor(), save: e => saveEventEdit(e) },
+    holiday: { label: 'Holiday theme', note: 'whole site', fields: () => holidayFields(), form: () => renderHolidayEditor(), save: e => saveHolidayEdit(e) }
+};
+const peParts = () => (currentPage === 'home' && canEditPageText() ? Object.keys(PE_PARTS).filter(k => k !== 'holiday' || !HOLIDAY_HIDDEN) : []);
+const pePartJson = k => JSON.stringify(PE_PARTS[k].fields());
+
+function startPageEditor() {
+    if (peOpen || PAGE_TEXT_OFF.includes(currentPage) || !(canEditPageText() || canBuildPages())) return;
+    if (pbDraft) endPageBuilding();
+    if (pageTextDraft) endPageTextEditing();
+    peOpen = true;
+    peKey = pageSectionsKey();
+    peTab = 'contents';
+    pePart = null;
+    peBodyHtml = '';
+    // The homepage parts start as published
+    bannerDraft = eventDraft = promoDraft = holidayDraft = null;
+    applyAdminEdits();
+    peParts().forEach(k => PE_PARTS[k].form()); // a form fills in what its draft leaves out, so opening one isn't a change
+    peBase = Object.fromEntries(peParts().map(k => [k, pePartJson(k)]));
+    document.body.classList.add('pe-open');
+    pageTextUi('page-editor', '<div id="pe-head" class="pe-head"></div><div id="pe-body" class="pe-body"></div>', 'page-editor');
+    const panel = document.getElementById('page-editor');
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-label', 'Page editor');
+    if (canBuildPages()) startPageBuilding();
+    if (canEditPageText()) startPageTextEditing();
+    renderPageEditor();
+    if (homeBanners) homeBanners.pause();
+}
+
+// Ends editing (the unsaved changes are dropped); the caller draws the page again
+function endPageEditor() {
+    if (!peOpen) return;
+    peOpen = false;
+    peKey = null;
+    pePart = null;
+    peBase = null;
+    clearTimeout(previewTimer);
+    if (pbDraft) endPageBuilding();
+    if (pageTextDraft) endPageTextEditing();
+    bannerDraft = eventDraft = promoDraft = holidayDraft = null;
+    applyAdminEdits();
+    document.body.classList.remove('pe-open');
+    pageTextUi('page-editor', '');
+    renderPageTextButton();
+}
+
+function closePageEditor() {
+    if (peDirty() && !confirm('Discard your changes to this page? Nothing you changed since you opened the editor is kept.')) return;
+    endPageEditor();
+    renderApp();
+}
+
+// What changed: the homepage parts, the sections (against what visitors see) and the texts
+const pePartsChanged = () => (peBase ? Object.keys(peBase).filter(k => pePartJson(k) !== peBase[k]) : []);
+const peSectionsChanged = () => !!pbDraft && !pbSame(pbDraft, pbSaved().live);
+function peTextChanged() {
+    if (!pageTextDraft) return [];
+    const base = pageTextBase || {};
+    return [...new Set([...Object.keys(pageTextDraft), ...Object.keys(base)])].filter(k => JSON.stringify(pageTextDraft[k]) !== JSON.stringify(base[k]));
+}
+const peChanges = () => pePartsChanged().length + (peSectionsChanged() ? 1 : 0) + peTextChanged().length;
+const peDirty = () => peOpen && peChanges() > 0;
+
+// Publish: the parts first (each checks it's complete), then the sections, then the texts; the editor closes once all
+// are saved, and stays open on the first that isn't
+async function publishPageEditor(button) {
+    button.disabled = true;
+    const form = { preventDefault() {} };
+    for (const k of pePartsChanged()) {
+        if (!(await PE_PARTS[k].save(form))) { peOpenPart(k); return; }
+        if (peBase) peBase[k] = pePartJson(k);
+    }
+    if (peSectionsChanged() && !(await savePageSections(true, { disabled: false }))) { renderPageEditor(); return; }
+    if (!peTextChanged().length) {
+        endPageEditor();
+        renderApp();
+        showToast('Published. Visitors see the page as you left it.');
+        return;
+    }
+    // The texts' save ends text editing itself (and, if it fails, goes back to it, with its own bar)
+    const draft = pageTextDraft, key = pageTextDraftKey, base = pageTextBase;
+    pageTextDraft = null;
+    endPageEditor();
+    pageTextDraft = draft; pageTextDraftKey = key; pageTextBase = base;
+    if (await savePageText({ disabled: false })) showToast('Published. Visitors see the page as you left it.');
+}
+
+const pePageName = () => (currentPage === 'home' ? 'Homepage' : pageTextNorm(document.title.split('|')[0]) || 'This page');
+
+function renderPeHead() {
+    const head = peOpen && document.getElementById('pe-head');
+    if (!head) return;
+    const n = peChanges();
+    const stale = pageTextDraft ? stalePageTextKeys().length : 0;
+    head.innerHTML = `
+        <div class="pe-title"><span>Editing</span><b>${escapeHtml(pePageName())}</b></div>
+        <div class="pe-actions">
+            <button type="button" onclick="closePageEditor()" class="page-text-quiet">${n ? 'Discard' : 'Close'}</button>
+            <button type="button" onclick="publishPageEditor(this)" class="page-text-save"${n ? '' : ' disabled'}>Publish</button>
+        </div>
+        <p class="pe-status">${n ? `${n} unpublished change${n === 1 ? '' : 's'}` : 'No changes yet'}${stale ? ` · <button type="button" onclick="removeStalePageText(); renderPeHead()">${stale} out of date: remove</button>` : ''}</p>`;
+}
+
+// A section's name in the list: the homepage parts by name, the rest by their heading
+const PE_NAMES = [['.home-banners', 'Carousel'], ['section.home-promo', 'Red Series'], ['section[aria-labelledby="home-events-title"]', 'Event']];
+function peSectionName(el) {
+    if (!el) return 'Section';
+    const named = PE_NAMES.find(([sel]) => el.matches(sel));
+    if (named) return named[1];
+    const h = el.querySelector('h1, h2, h3');
+    const t = h ? pageTextNorm(h.textContent) : '';
+    return t ? (t.length > 40 ? `${t.slice(0, 38)}…` : t) : 'Section';
+}
+const pePartOf = el => (el ? peParts().find(k => PE_PARTS[k].sel && el.matches(PE_PARTS[k].sel)) : null);
+
+function renderPageEditor() {
+    if (!peOpen || !document.getElementById('pe-body')) return;
+    renderPeHead();
+    if (pePart && peKeepForm) return;
+    const body = document.getElementById('pe-body');
+    let html;
+    if (pePart) {
+        const p = PE_PARTS[pePart];
+        html = `<div class="pe-part-head"><button type="button" onclick="peBack()">← All sections</button><b>${p.label}</b></div>
+            <div class="pe-form">${p.form()}</div>`;
+    } else {
+        const tab = (id, label) => `<button type="button" role="tab" aria-selected="${peTab === id}" onclick="peShowTab('${id}')">${label}</button>`;
+        const tabs = pbDraft ? `<div class="pe-tabs" role="tablist">${tab('contents', 'Contents')}${tab('add', 'Add')}</div>` : '';
+        html = tabs + (peTab === 'add' && pbDraft ? peAddHtml() : peContentsHtml());
+    }
+    if (html === peBodyHtml) return;
+    // Drawn again with the field being typed in, its caret and the panel's scroll kept
+    const active = document.activeElement, id = active && body.contains(active) ? active.id : '';
+    let caret = null;
+    try { if (id && typeof active.selectionStart === 'number') caret = [active.selectionStart, active.selectionEnd]; } catch (err) { /* no caret */ }
+    const top = body.scrollTop;
+    const open = body.dataset.part === String(pePart) ? [...body.querySelectorAll('details')].map(d => d.open) : []; // a part of a form opened stays open
+    body.dataset.part = String(pePart);
+    body.innerHTML = html;
+    peBodyHtml = html;
+    if (pePart) body.querySelectorAll('details').forEach((d, i) => { if (open[i]) d.open = true; });
+    body.scrollTop = top;
+    const again = id && document.getElementById(id);
+    if (again) {
+        again.focus({ preventScroll: true });
+        try { if (caret) again.setSelectionRange(caret[0], caret[1]); } catch (err) { /* no caret */ }
+    }
+}
+
+function peContentsHtml() {
+    const hint = `<p class="pe-hint">${canEditPageText() ? `Click any text${currentPage === 'home' ? ', photo or the carousel' : ' or photo'} on the page to change it. ` : ''}${pbDraft ? 'Move, hide or add sections here.' : ''}</p>`;
+    const row = (name, tools, cls = '', go = '') => `<li class="pe-row${cls}"><button type="button" class="pe-name" onclick="${go}">${name}</button><span class="pe-tools">${tools}</span></li>`;
+    const btn = (label, onclick, attrs = '') => `<button type="button" onclick="${onclick}"${attrs}>${label}</button>`;
+    const parts = peParts();
+    let rows = '';
+    if (pbDraft) {
+        const added = b => {
+            const id = escapeHtml(b.id), t = PB_TYPES[b.type] || { label: 'Section' };
+            return row(`<i>Added</i> ${escapeHtml(b.data && b.data.heading ? pageTextNorm(b.data.heading).slice(0, 34) : t.label)}`,
+                btn('Edit', `pbSelect('${id}'); peGoTo('[data-pb-id=&quot;${id}&quot;]')`) + btn('↑', `pbMove('${id}', -1)`, ' aria-label="Move up"') + btn('↓', `pbMove('${id}', 1)`, ' aria-label="Move down"')
+                + btn(b.hidden ? 'Show' : 'Hide', `pbToggleHidden('${id}')`) + btn('✕', `pbDelete('${id}')`, ' aria-label="Delete"'),
+                ` is-added${b.hidden ? ' is-hidden' : ''}`, `peGoTo('[data-pb-id=&quot;${id}&quot;]')`);
+        };
+        const known = new Set(['@top', ...pbOwnNames]);
+        rows += pbDraft.sections.filter(b => b.after === '@top').map(added).join('');
+        pbOwnNames.forEach((name, i) => {
+            const el = document.querySelector(`[data-pb-name="${CSS.escape(name)}"]`);
+            const part = pePartOf(el), hidden = pbDraft.hidden.includes(name), sel = `[data-pb-name=&quot;${escapeHtml(name)}&quot;]`;
+            rows += row(escapeHtml(peSectionName(el)), (part ? btn('Edit', `peOpenPart('${part}')`) : '')
+                + btn('↑', `pbOwnMove(${i}, -1)`, ` aria-label="Move up"${i ? '' : ' disabled'}`) + btn('↓', `pbOwnMove(${i}, 1)`, ` aria-label="Move down"${i < pbOwnNames.length - 1 ? '' : ' disabled'}`)
+                + btn(hidden ? 'Show' : 'Hide', `pbOwnHide(${i})`), hidden ? ' is-hidden' : '', `peGoTo('${sel}')`);
+            rows += pbDraft.sections.filter(b => b.after === name).map(added).join('');
+        });
+        rows += pbDraft.sections.filter(b => !known.has(b.after)).map(added).join('');
+    } else {
+        rows += parts.filter(k => PE_PARTS[k].sel).map(k => row(PE_PARTS[k].label, btn('Edit', `peOpenPart('${k}')`), '', `peGoTo('${PE_PARTS[k].sel.replace(/"/g, '&quot;')}')`)).join('');
+    }
+    if (parts.includes('holiday')) rows += row(`Holiday theme <i>whole site</i>`, btn('Edit', "peOpenPart('holiday')"), ' is-site', "peOpenPart('holiday')");
+    const more = pbDraft ? `<div class="pe-more">${btn('Phone preview', 'pbPhonePreview()')}${btn('History', 'pbOpenHistory()')}${btn('Pages', 'pbOpenPages()')}</div>` : '';
+    return `${hint}<ol class="pe-list">${rows}</ol>${more}`;
+}
+
+function peAddHtml() {
+    return `<p class="pe-hint">Drag a section onto a green line on the page, or click it to add it at the end of the page.</p>
+        <div class="pe-add">${Object.entries(PB_TYPES).map(([type, t]) => `<button type="button" draggable="true" ondragstart="peDragNew(event, '${type}')" ondragend="pbDragEnd()" onclick="peAdd('${type}')"><b>${t.label}</b><span>${t.hint}</span></button>`).join('')}</div>`;
+}
+
+function peShowTab(id) {
+    peTab = id;
+    renderPageEditor();
+    document.getElementById('pe-body').scrollTop = 0;
+}
+
+function peAdd(type) {
+    if (!pbDraft) return;
+    pbAdding = { anchor: '@end', index: pbDraft.sections.length };
+    pbAdd(type);
+}
+
+function peDragNew(ev, type) {
+    pbDragging = `+${type}`;
+    ev.dataTransfer.effectAllowed = 'copy';
+    ev.dataTransfer.setData('text/plain', type);
+    document.body.classList.add('pb-dragging');
+    document.querySelectorAll('.pb-insert button').forEach(b => { b.textContent = 'Drop here'; });
+}
+
+function peGoTo(selector) {
+    const el = document.querySelector(selector);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function peOpenPart(k) {
+    if (!PE_PARTS[k]) return;
+    closePageTextTools();
+    if (pbSelected) pbSelect(null);
+    pePart = k;
+    previewFocus = k === 'banners' ? { section: 'banners', slide: previewFocus.slide || 0 } : { section: k };
+    renderPageEditor();
+    document.getElementById('pe-body').scrollTop = 0;
+    if (PE_PARTS[k].sel) peGoTo(PE_PARTS[k].sel);
+    if (k === 'banners' && homeBanners) homeBanners.show(previewFocus.slide || 0);
+}
+
+function peBack() {
+    pePart = null;
+    renderPageEditor();
+}
+
+// A click on the homepage's carousel (not on its buttons' text) opens its settings at the banner shown; on the
+// Red Series or the event, a click beside their texts and photos opens theirs
+function peClick(target) {
+    if (!peOpen || !peParts().length) return false;
+    const keyed = target.closest('[data-txt-key]');
+    if (target.closest('.home-banners')) {
+        if (keyed && keyed.tagName !== 'IMG' && !keyed.closest('.banner-slide')) return false;
+        const slides = [...document.querySelectorAll('#home-banners .banner-slide')];
+        const shown = slides.findIndex(s => s.classList.contains('is-active'));
+        previewFocus = { section: 'banners', slide: Math.max(0, shown) };
+        peOpenPart('banners');
+        return true;
+    }
+    if (keyed) return false;
+    const part = peParts().find(k => k !== 'banners' && PE_PARTS[k].sel && target.closest(PE_PARTS[k].sel));
+    if (!part) return false;
+    peOpenPart(part);
+    return true;
+}
+
+// Typing in a part's form: the page is drawn again with it, where it was on the screen
+function peRedraw() {
+    if (!peOpen) return;
+    const y = window.scrollY;
+    peKeepForm = true;
+    try { renderApp(); } finally { peKeepForm = false; }
+    window.scrollTo({ top: y, behavior: 'instant' });
+}
+
+// Before each draw of the page (renderApp): the homepage parts as edited so far
+function peBeforeRender() {
+    if (!peOpen || !peBase || currentPage !== 'home') return;
+    if (peBase.banners) HOME_BANNERS.splice(0, HOME_BANNERS.length, ...clone(bannerSlides()));
+    if (peBase.event) Object.assign(HOME_EVENT, clone(eventFields()));
+    if (peBase.promo) {
+        const p = promoFields();
+        Object.assign(HOME_PROMO_SETTINGS, clone(p.settings));
+        p.carts.forEach((c, i) => HOME_PROMO[i] && Object.assign(HOME_PROMO[i], clone(c)));
+    }
+    if (peBase.holiday) {
+        const h = holidayFields();
+        if (JSON.stringify({ ...HOLIDAY, ...h }) !== JSON.stringify(HOLIDAY)) { Object.assign(HOLIDAY, clone(h)); applyHoliday(); }
+    }
+}
+
+// After each draw: the panel again, the carousel held on the banner being edited
+function peAfterRender() {
+    if (!peOpen) return;
+    if (peKey !== pageSectionsKey()) { endPageEditor(); return; } // another page (the browser's Back): unsaved, it ends
+    renderPageEditor();
+    document.querySelectorAll('.rise').forEach(el => el.classList.add('is-visible'));
+    if (!homeBanners) return;
+    if (pePart === 'banners') homeBanners.show(previewFocus.slide || 0);
+    homeBanners.pause();
+    if (pePart === 'promo' && previewFocus.open && typeof togglePromoCover === 'function') togglePromoCover(true, true);
+}
+
+// The parts' own Save buttons are hidden in the panel; Enter in a field doesn't save one either
+document.addEventListener('submit', ev => {
+    if (!ev.target.closest('#page-editor')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
 }, true);
 
 // --- Admin sign in ---
@@ -2376,7 +2691,7 @@ function adminHeading(data) {
         golfers: ['Golfers', data ? `${plural((data.golfers || []).length, 'member')}, ${(data.golfers || []).filter(g => g.news).length} want member news` : '', ''],
         bundles: ['Bundles', 'Cost lines for each build, in USD. Quotations are priced from these.', ''],
         products: ['Products', 'Photos, text and specifications of each model, and the accessory photos.', ''],
-        content: ['Site content', `${HOLIDAY_HIDDEN ? '' : 'The holiday theme, '}the homepage carousel, the Red Series and the event story.`.replace(/^t/, 'T'), ''],
+        content: ['Site content', 'The homepage (edited on the page itself), the Resorts page photos and the utility cart cards.', ''],
         stories: ['Stories and guides', 'Add, edit or remove the stories on the Stories and Guides page.', ''],
         zoho: ['Zoho leads', 'Each quote request from the website, and whether it reached Zoho CRM Leads. Newest first.', '<button type="button" onclick="reloadPageData()" class="adm-btn">Refresh</button>'],
         users: ['Staff', 'Who can use the admin, and as what.', `${can('export.all') ? '<button type="button" onclick="exportAdminData()" class="adm-btn">Export all data</button>' : ''}`],
@@ -2564,7 +2879,7 @@ function renderAdminHome(data) {
                 }), 'No model has been edited yet. Every model shows its photos and text as shipped.')}
                 ${homeShortcuts([
                     ['Products', 'Main, build, gallery and accessory photos; text and specifications', tab('products')],
-                    ['Site content', 'The homepage carousel and the event story', tab('content')],
+                    ['Site content', 'The homepage, the Resorts page photos and the utility cart cards', tab('content')],
                     ['Stories and guides', 'Add, edit or remove stories and their photos', tab('stories')],
                     ['Zoho leads', zohoHomeNote(data.zohoLeads), tab('zoho')],
                     ['View the website', 'See your changes as visitors do', 'navigateTo(\'home\')']
@@ -3122,6 +3437,7 @@ function bannerSlides() {
 // Where a banner's button can go: [route, slug, label]
 function bannerDestinations() {
     return [
+        ['shop', '', 'Shop all carts (every build)'],
         ['products', '', 'All carts'],
         ...NAV_SEGMENTS.map(s => ['segment', s.id, s.label]),
         ['solutions', '', 'Fleet solutions'],
@@ -3163,7 +3479,33 @@ function renderBannerEditor() {
                         <div class="field"><label for="ab-place-${i}">Button place</label>
                             <select id="ab-place-${i}" onchange="setBannerField(${i}, 'ctaPlace', this.value)">${[['', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['center', 'Centre, under a centred headline']].map(([v, label]) => `<option value="${v}"${(b.ctaPlace || '') === v ? ' selected' : ''}>${label}</option>`).join('')}</select></div>
                         <div class="field sm:col-span-2"><label for="ab-alt-${i}">What the banner shows or says</label><input id="ab-alt-${i}" type="text" value="${escapeHtml(b.alt)}" oninput="setBannerField(${i}, 'alt', this.value)">
-                            <p class="text-xs text-mute mt-1">For people using screen readers, and for search engines. Type out any words in the photo.</p></div>
+                            <p class="text-xs text-mute mt-1">For people using screen readers, and for search engines. Type out any words drawn into the photo (the words typed below are read out already).</p></div>
+                        <details class="sm:col-span-2"${b.head1 || b.head2 || b.sub || b.logos || b.cta2 || (b.labels || []).some(l => l.big || l.small) ? ' open' : ''}>
+                            <summary class="cursor-pointer text-sm font-semibold text-ink">Words on the photo and a second button (optional)</summary>
+                            <p class="text-xs text-mute mt-1">Typed here instead of drawn into the photo, they stay sharp on every screen. Upload the photo without words; the preview shows the result.</p>
+                            <div class="grid sm:grid-cols-2 gap-4 mt-3">
+                                <div class="field"><label for="ab-h1-${i}">Headline, first line (white)</label><input id="ab-h1-${i}" type="text" value="${escapeHtml(b.head1 || '')}" oninput="setBannerField(${i}, 'head1', this.value)"></div>
+                                <div class="field"><label for="ab-h2-${i}">Headline, second line (gold)</label><input id="ab-h2-${i}" type="text" value="${escapeHtml(b.head2 || '')}" oninput="setBannerField(${i}, 'head2', this.value)"></div>
+                                <div class="field"><label for="ab-sub-${i}">A line under the headline (italic)</label><input id="ab-sub-${i}" type="text" value="${escapeHtml(b.sub || '')}" oninput="setBannerField(${i}, 'sub', this.value)"></div>
+                                <div class="field"><label for="ab-hp-${i}">Headline place</label><select id="ab-hp-${i}" onchange="setBannerField(${i}, 'headPlace', this.value)">${[['', 'Left'], ['center', 'Centred at the top']].map(([v, t]) => `<option value="${v}"${(b.headPlace || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+                                <label class="sm:col-span-2 flex items-center gap-2 text-sm text-ink"><input type="checkbox"${b.logos ? ' checked' : ''} onchange="setBannerLogos(${i}, this.checked)"> The Golfcarts.ph and Club Car logos above the headline</label>
+                                <div class="field"><label for="ab-cta2-${i}">Second button text (empty: none)</label><input id="ab-cta2-${i}" type="text" value="${escapeHtml(b.cta2 || '')}" oninput="setBannerField(${i}, 'cta2', this.value)"></div>
+                                <div class="field"><label for="ab-link2-${i}">Second button goes to</label>
+                                    <select id="ab-link2-${i}" onchange="setBannerLink2(${i}, this.value)">${destinations.map(([route, slug, label]) => `<option value="${route}|${slug}"${route === (b.route2 || 'products') && slug === (b.slug2 || '') ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></div>
+                            </div>
+                            <fieldset class="mt-4">
+                                <legend class="text-sm font-semibold text-ink">Names on the photo (up to 3)</legend>
+                                <p class="text-xs text-mute mt-1">Across and Down: where the name sits, in % of the photo from the left and from the top.</p>
+                                ${[0, 1, 2].map(k => { const l = (b.labels || [])[k] || {}; return `
+                                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2" role="group" aria-label="Name ${k + 1}">
+                                    <div class="field"><label for="ab-lb-${i}-${k}">Name ${k + 1} (gold)</label><input id="ab-lb-${i}-${k}" type="text" value="${escapeHtml(l.big || '')}" oninput="setBannerLabel(${i}, ${k}, 'big', this.value)"></div>
+                                    <div class="field"><label for="ab-ls-${i}-${k}">Small line</label><input id="ab-ls-${i}-${k}" type="text" value="${escapeHtml(l.small || '')}" oninput="setBannerLabel(${i}, ${k}, 'small', this.value)"></div>
+                                    <div class="field"><label for="ab-lx-${i}-${k}">Across %</label><input id="ab-lx-${i}-${k}" type="number" min="0" max="100" step="0.5" value="${l.x ?? 50}" oninput="setBannerLabel(${i}, ${k}, 'x', this.value)"></div>
+                                    <div class="field"><label for="ab-ly-${i}-${k}">Down %</label><input id="ab-ly-${i}-${k}" type="number" min="0" max="100" step="0.5" value="${l.y ?? 10}" oninput="setBannerLabel(${i}, ${k}, 'y', this.value)"></div>
+                                    <div class="field"><label for="ab-la-${i}-${k}">Lined up</label><select id="ab-la-${i}-${k}" onchange="setBannerLabel(${i}, ${k}, 'align', this.value)">${[['right', 'Ends there'], ['center', 'Centred there'], ['left', 'Starts there']].map(([v, t]) => `<option value="${v}"${(l.align || 'right') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+                                </div>`; }).join('')}
+                            </fieldset>
+                        </details>
                     </div>
                 </li>`).join('')}</ol>
             <div class="flex flex-wrap gap-4 items-center">
@@ -3205,6 +3547,27 @@ function setBannerLink(i, value) {
     contentPreviewChanged({ section: 'banners', slide: i });
 }
 
+function setBannerLink2(i, value) {
+    const [route, slug] = value.split('|');
+    Object.assign(bannerSlides()[i], { route2: route, slug2: slug || null });
+    contentPreviewChanged({ section: 'banners', slide: i });
+}
+
+function setBannerLogos(i, on) {
+    bannerSlides()[i].logos = on;
+    contentPreviewChanged({ section: 'banners', slide: i });
+}
+
+// A name on the photo (2026-12-09): its words, where it sits (% across and down) and how it lines up there
+function setBannerLabel(i, k, key, value) {
+    const slide = bannerSlides()[i];
+    const labels = (slide.labels || []).slice();
+    while (labels.length <= k) labels.push({ big: '', small: '', x: 50, y: 10, align: 'right' });
+    labels[k] = { ...labels[k], [key]: key === 'x' || key === 'y' ? Math.min(100, Math.max(0, Number(value) || 0)) : value.trim() };
+    slide.labels = labels;
+    contentPreviewChanged({ section: 'banners', slide: i });
+}
+
 function moveBanner(i, by) {
     const slides = bannerSlides();
     slides.splice(i + by, 0, slides.splice(i, 1)[0]);
@@ -3226,8 +3589,8 @@ function saveBanners(e) {
     e.preventDefault();
     const slides = bannerSlides();
     const missing = slides.findIndex(b => !b.image || !b.cta || !b.alt);
-    if (missing >= 0) { showToast(`Banner ${missing + 1} needs a photo, button text and a description.`); return; }
-    saveSiteEdit('banners', { slides: clone(slides) }, 'Carousel saved. It is on the homepage now.');
+    if (missing >= 0) { showToast(`Banner ${missing + 1} needs a photo, button text and a description.`); return false; }
+    return saveSiteEdit('banners', { slides: clone(slides) }, 'Carousel saved. It is on the homepage now.');
 }
 
 function resetBanners() {
@@ -3521,10 +3884,12 @@ function setHolidayPick(key, id, button) {
 async function saveHolidayEdit(e) {
     e.preventDefault();
     const d = holidayFields();
-    if (await saveSiteEdit('holiday', clone(d), d.on ? 'Holiday theme saved. It is on the website now.' : 'Saved. The holiday theme is off.')) {
+    const ok = await saveSiteEdit('holiday', clone(d), d.on ? 'Holiday theme saved. It is on the website now.' : 'Saved. The holiday theme is off.');
+    if (ok) {
         holidayDraft = null;
         renderApp();
     }
+    return ok;
 }
 
 function resetHolidayEdit() {
@@ -3633,12 +3998,14 @@ async function savePromoEdit(e) {
     e.preventDefault();
     const d = promoFields();
     const missing = d.carts.findIndex(c => !c.name || !c.image);
-    if (missing >= 0) { showToast(`Cart ${missing + 1} needs a name and a photo.`); return; }
-    if (!d.settings.cover || !d.settings.stage) { showToast('The Red Series needs a cover and a background.'); return; }
-    if (await saveSiteEdit('promo', clone(d), 'Red Series saved. It is on the homepage now.')) {
+    if (missing >= 0) { showToast(`Cart ${missing + 1} needs a name and a photo.`); return false; }
+    if (!d.settings.cover || !d.settings.stage) { showToast('The Red Series needs a cover and a background.'); return false; }
+    const ok = await saveSiteEdit('promo', clone(d), 'Red Series saved. It is on the homepage now.');
+    if (ok) {
         promoDraft = null;
         renderApp();
     }
+    return ok;
 }
 
 function resetPromoEdit() {
@@ -3657,70 +4024,15 @@ function eventFields() {
     return eventDraft;
 }
 
-// --- Live preview: the homepage at a phone, tablet or desktop width, showing the unsaved changes as they're typed ---
-const PREVIEW_DEVICES = { desktop: ['Desktop', 1366, 768], tablet: ['Tablet (iPad)', 820, 1180], mobile: ['Mobile', 390, 844] };
-let previewDevice = 'mobile';
+// --- Which part the page editor shows (the banner being edited), and the redraw a moment after typing ---
 let previewFocus = { section: 'banners', slide: 0 };
 let previewTimer = 0;
 
-function renderContentPreview() {
-    const [label, w, h] = PREVIEW_DEVICES[previewDevice];
-    setTimeout(fitContentPreview, 0);
-    return `
-        <section class="admin-card admin-preview" aria-labelledby="preview-title">
-            <div class="admin-preview-head">
-                <h2 id="preview-title" class="type-md text-ink">Preview</h2>
-                <div class="admin-chips" role="group" aria-label="Screen">${Object.entries(PREVIEW_DEVICES).map(([id, [name, dw]]) =>
-                    `<button type="button" aria-pressed="${id === previewDevice}" onclick="setPreviewDevice('${id}')">${name} <span>${dw}px</span></button>`).join('')}</div>
-                <div class="admin-chips" role="group" aria-label="Show">
-                    <button type="button" aria-pressed="${previewFocus.section !== 'event'}" onclick="showPreviewSection('banners')">Carousel</button>
-                    <button type="button" aria-pressed="${previewFocus.section === 'promo'}" onclick="showPreviewSection('promo')">Red Series</button>
-                    <button type="button" aria-pressed="${previewFocus.section === 'event'}" onclick="showPreviewSection('event')">Event</button>
-                </div>
-            </div>
-            <p class="text-xs text-mute">Your changes show here as you type or add a photo, before you save. Visitors see them once you save.</p>
-            <div class="admin-preview-stage"><iframe id="content-preview" title="Homepage preview, ${label}, ${w} pixels wide" src="./?preview=admin" width="${w}" height="${h}" style="width:${w}px;height:${h}px" onload="pushContentPreview()"></iframe></div>
-        </section>`;
-}
-
-// The frame is drawn at the device's real width and scaled down to fit the panel
-function fitContentPreview() {
-    const stage = document.querySelector('.admin-preview-stage'), frame = document.getElementById('content-preview');
-    if (!stage || !frame) return;
-    const [, w, h] = PREVIEW_DEVICES[previewDevice];
-    const scale = Math.min(1, stage.clientWidth / w, (window.innerHeight * 0.75) / h);
-    frame.style.transform = `scale(${scale})`;
-    stage.style.height = `${Math.round(h * scale)}px`;
-    frame.style.marginLeft = `${Math.max(0, Math.round((stage.clientWidth - w * scale) / 2))}px`;
-}
-window.addEventListener('resize', () => fitContentPreview());
-
-function pushContentPreview() {
-    const frame = document.getElementById('content-preview');
-    try {
-        if (frame && frame.contentWindow && frame.contentWindow.applyPreviewDraft) {
-            frame.contentWindow.applyPreviewDraft({ banners: bannerSlides(), event: eventFields(), promo: promoFields(), holiday: holidayFields(), focus: previewFocus });
-        }
-    } catch (err) { console.warn('Preview not updated:', err); }
-}
-
-// Typing updates the preview a moment after the last key, without redrawing the admin
+// Typing redraws the page a moment after the last key
 function contentPreviewChanged(focus) {
     if (focus) previewFocus = focus;
     clearTimeout(previewTimer);
-    previewTimer = setTimeout(pushContentPreview, 150);
-}
-
-function setPreviewDevice(id) {
-    previewDevice = id;
-    renderApp();
-}
-
-function showPreviewSection(section) {
-    previewFocus = section === 'banners' ? { section, slide: previewFocus.slide || 0 } : section === 'promo' ? { section, open: true } : { section };
-    const order = ['banners', 'promo', 'event'];
-    document.querySelectorAll('.admin-preview [aria-label="Show"] button').forEach((b, k) => b.setAttribute('aria-pressed', String(order[k] === section)));
-    pushContentPreview();
+    if (peOpen) previewTimer = setTimeout(peRedraw, 150);
 }
 
 // Phones and tablets (2026-12-07): Site content shows one of its forms at a time, chosen from a list
@@ -3730,20 +4042,39 @@ function showContentPart(i) {
     document.querySelectorAll('.content-forms > form').forEach((f, k) => f.classList.toggle('is-shown', k === i));
 }
 
+// Site content (2026-12-09): the homepage's carousel, Red Series, event and holiday theme are edited on the homepage,
+// in the page editor; here, a way there, and the other pages' photos and cards
 function renderAdminContent() {
-    const edit = siteEdits.event, d = eventFields();
-    const parts = [...(HOLIDAY_HIDDEN ? [] : ['Holiday theme']), 'Homepage carousel', 'Red Series', 'Resorts page photos', 'Utility cart cards', 'Homepage event'];
+    const parts = ['Homepage', 'Resorts page photos', 'Utility cart cards'];
+    contentPart = Math.min(contentPart, parts.length - 1);
     setTimeout(() => showContentPart(contentPart), 0);
     return `
         <div class="content-workspace">
         <div class="field content-pick"><label for="content-part">What to edit</label>
             <select id="content-part" onchange="showContentPart(Number(this.value))">${parts.map((name, i) => `<option value="${i}"${i === contentPart ? ' selected' : ''}>${name}</option>`).join('')}</select></div>
         <div class="content-forms">
-        ${HOLIDAY_HIDDEN ? '' : renderHolidayEditor()}
-        ${renderBannerEditor()}
-        ${renderPromoEditor()}
+        <form data-no-prefill onsubmit="event.preventDefault(); openHomeEditor()" class="admin-card grid gap-4 max-w-3xl mb-6">
+            <div>
+                <h2 class="type-md text-ink">Homepage</h2>
+                <p class="text-sm text-mute mt-1">The carousel, the Red Series, the event and the holiday theme are edited on the homepage itself, with a panel on the left, together with its sections, texts and photos. You see each change on the page as you make it, and Publish puts them all on the site.</p>
+            </div>
+            <div><button type="submit" class="btn btn-primary min-h-[2.5rem] px-4 text-sm">Edit the homepage</button></div>
+        </form>
         ${renderResortHeroEditor()}
         ${renderModelCardsEditor()}
+        </div>
+        </div>`;
+}
+
+function openHomeEditor() {
+    navigateTo('home');
+    startPageEditor();
+}
+
+// The homepage event's form (in the page editor)
+function renderEventEditor() {
+    const edit = siteEdits.event, d = eventFields();
+    return `
         <form data-no-prefill onsubmit="saveEventEdit(event)" class="admin-card grid gap-5 max-w-3xl" novalidate>
             <div>
                 <h2 class="type-md text-ink">Homepage event</h2>
@@ -3794,10 +4125,7 @@ function renderAdminContent() {
                 <a href="./" data-route="home" class="link text-sm">See the homepage</a>
                 ${edit ? '<button type="button" onclick="resetEventEdit()" class="link text-sm">Undo edits</button>' : ''}
             </div>
-        </form>
-        </div>
-        ${renderContentPreview()}
-        </div>`;
+        </form>`;
 }
 
 function setEventField(key, value) {
@@ -4001,11 +4329,13 @@ async function saveEventEdit(e) {
     e.preventDefault();
     const d = eventFields();
     const missing = [[d.title, 'a title'], [d.text.length, 'its story'], [d.header, 'a header photo'], [d.photos.length >= 2, 'at least 2 photos']].find(([value]) => !value);
-    if (missing) { showToast(`The event needs ${missing[1]}.`); return; }
-    if (await saveSiteEdit('event', clone(d), 'Homepage event saved. It is on the homepage now.')) {
+    if (missing) { showToast(`The event needs ${missing[1]}.`); return false; }
+    const ok = await saveSiteEdit('event', clone(d), 'Homepage event saved. It is on the homepage now.');
+    if (ok) {
         eventDraft = null;
         renderApp();
     }
+    return ok;
 }
 
 function resetEventEdit() {
