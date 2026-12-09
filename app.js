@@ -2603,6 +2603,7 @@ function routeToPath(page, slug = null) {
         case 'about': return 'about/';
         case 'contact': return 'contact/';
         case 'golfer': return 'golfer/';
+        case 'cart': return 'your-cart/';
         case 'admin': return 'admin/';
         case 'custom': return `p/${slug}/`;
         default: return '';
@@ -2619,7 +2620,7 @@ function pathToRoute(pathname, search = '') {
     const base = siteBasePath();
     const rel = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.replace(/^\//, '');
     const [first, second] = rel.split('/').filter(Boolean);
-    const simple = { carts: 'products', fleet: 'solutions', 'custom-carts': 'custom-carts', service: 'service', blog: 'blogs', about: 'about', contact: 'contact', golfer: 'golfer', admin: 'admin' };
+    const simple = { carts: 'products', fleet: 'solutions', 'custom-carts': 'custom-carts', service: 'service', blog: 'blogs', about: 'about', contact: 'contact', golfer: 'golfer', 'your-cart': 'cart', admin: 'admin' };
     if (first === 'models' && PRODUCTS_DATA.some(p => p.slug === second)) return { page: 'product-details', slug: second };
     if (first === 'use' && NAV_SEGMENTS.some(s => s.id === second)) return { page: 'segment', slug: second };
     if (first === 'blog' && second && BLOGS_DATA.some(b => b.slug === second)) return { page: 'blog-details', slug: second };
@@ -2662,6 +2663,7 @@ function getPageMeta(page, slug = null) {
         about: { title: `About | ${site}`, description: 'Golfcarts.ph, run by SJK Guahan Inc., sells, customizes and services low-speed electric vehicles for private roads.' },
         contact: { title: `Contact | ${site}`, description: 'Visit or call our branches in Manila, Cebu, Laguna and Clark, or send us a message.' },
         golfer: { title: `Be a Member | ${site}`, description: 'An optional Member account: save your cart builds, see your quotes and get member news.' },
+        cart: { title: `Your Cart | ${site}`, description: 'The cart builds, parts and accessories you plan to buy. Ask our sales team for a quote when you are ready.' },
         admin: { title: `Admin | ${site}`, description: defaultDescription },
         'not-found': { title: `Page not found | ${site}`, description: defaultDescription }
     };
@@ -3643,6 +3645,8 @@ function renderApp() {
         initBranchMap();
     } else if (currentPage === 'golfer') {
         viewport.innerHTML = renderGolferPage();
+    } else if (currentPage === 'cart') {
+        viewport.innerHTML = renderCartPage();
     } else if (currentPage === 'admin') {
         viewport.innerHTML = renderAdminPage();
     } else if (currentPage === 'not-found') {
@@ -7187,7 +7191,7 @@ function renderBuildPanel(product) {
         </div>`;
 }
 
-// Get a quote and Add to cart: after the last accessory, in a dark bar that joins the Your build column, an L
+// Get a quote and Add to order: after the last accessory, in a dark bar that joins the Your build column, an L
 // (2026-12-04, the user's choice; they were at the foot of the panel)
 function renderBuildFoot(product) {
     return `
@@ -10357,7 +10361,7 @@ async function handleServiceRequestSubmit(e) {
 // ==========================================
 // SERVICE AND SUPPORT PATHS (2026-12-01, the user's design): first a choice of Upgrades, Repair and maintenance, or
 // Parts and accessories; once confirmed, the page shows that path: the cart questions that apply to it, then its
-// upgrades (to tick, then book), its repair services (then book), or its parts (each with Add to cart). Fleets,
+// upgrades (to tick, then book), its repair services (then book), or its parts (each with Add to order). Fleets,
 // fleet care has its own section further down. The parts cart has no prices yet (payment comes later):
 // it's sent to sales as a request, and kept in this browser until then
 // ==========================================
@@ -10579,7 +10583,43 @@ function partsFind(id) {
 }
 
 // The shop (2026-12-02, the user's choice): every part in one list, a search and a category filter
-let partsShopQuery = '', partsShopCategory = '';
+let partsShopQuery = '', partsShopCategory = '', partsShopSub = '';
+// Subcategories (2026-12-09): Zoho's own is kept, under one shared name; an item without one is placed
+// by its name, the first match in its category winning. What matches nothing is "Other".
+const PARTS_SUB_RULES = {
+    'Accelerator & Brake': [['Cables', /\bcable\b/i], ['Switches & wiring', /harness|controller|switch/i], ['Pins & seals', /\bpin\b|\bseal/i], ['Pedals & sensors', /pedal|mcor|sensor/i], ['Brake parts', /brake|\bbrk\b|\bshoe\b|equalizer/i]],
+    'Electric Power Parts': [['Solenoids & relays', /solenoid|relay|contractor/i], ['Charging', /charg|cord reel/i], ['Wiring & harnesses', /\bharn|\bwire\b|cable|mounting clip/i], ['Controllers & voltage', /controller|convert|voltage|resistor/i], ['Switches, horns & fuses', /switch|keysw|f&r|horn|buzzer|fuse/i], ['Battery parts', /batt|hydrolink|spws|hold down/i], ['Motor parts', /motor|brush/i]],
+    'Exterior': [['Bag holders', /\bbag\b|buckle/i], ['Bumpers & fenders', /bumper|fender|fascia/i], ['Floor', /floormat|footdeck/i], ['Tailgate & hitch', /tailgate|hitch/i], ['Frame & panels', /structur|strut|sprt|\bsam\b|frame|panel/i]],
+    'Gas Power Parts': [['Filters', /filter/i], ['Fuel system', /fuel/i], ['Ignition', /ignit|limiter/i]],
+    'Hardware/Maintenance': [['Nuts', /\bnut\b|locknut/i], ['Bolts', /\bbolt\b/i], ['Screws', /screw|taptite|\bsems\b/i], ['Washers', /washer/i], ['Tools & battery care', /tool|diag|\bcdt\b|hydrometer|thermometer|deionizer|protect spray/i], ['Rivets, plugs & clips', /rivet|fastener|barrel|\bplug\b|retainer/i], ['Bushings, sleeves & spacers', /bushing|bearing|sleeve|spacer|shim/i]],
+    'Interior Parts': [['Dashboard & keys', /dash|\bkeys?\b|switch|instrument|indicator|usb|display/i], ['Frame & underbody', /frame|under ?body|cross member|xmbr|body spacer/i]],
+    'Lighting Parts': [['Switches', /switch/i], ['Bulbs', /bulb/i], ['Headlights', /head ?light/i], ['Tail & signal lights', /tail|turn/i]],
+    'Other parts': [['Brakes', /brake|equalizer/i], ['Suspension', /shock|kingpin|delta/i], ['Electrical', /circuit|motor|brush|switch/i]],
+    'Seating Parts': [['Hip restraints', /restraint/i], ['Canopy supports', /canopy/i]],
+    'Steering Parts': [['Steering wheels', /steering wheel/i], ['Columns & shafts', /column|clmn|shaft|yoke/i], ['Rack & joints', /rack|joint|boot/i]],
+    'Suspension Parts': [['Bushings & sleeves', /bushing|sleeve/i], ['Brakes', /brake/i], ['Shocks & bumpers', /shock|\bshk\b|jounce/i], ['Leaf springs', /spring|shackle|u ?- ?bolt|clamshell/i], ['Spindles, king pins & hubs', /spindle|king ?pin|\bhub\b|delta|clevis|socket/i], ['Tie rods & steering', /\btie\b|\brack\b|ball joint|bellows/i]],
+    'Tires & Wheels': [['Tires with wheels', /^twa\b/i], ['Wheels', /\brim\b/i], ['Tires', /tires?\b/i]],
+    'Transmission & Drive train': [['Speed control & pedals', /[mg]cor|pedal|speed/i], ['Belts & clutch', /belt|clutch/i], ['Bearings & axle', /bearing|axle/i], ['Motor parts', /motor|brush|armature|starter/i]],
+    'Windshields & Tops': [['Windshields', /windshield/i], ['Strut covers', /\bcover\b/i], ['Canopy supports', /strut/i], ['Baskets', /basket/i]]
+};
+// Zoho's subcategory -> the name shown; '' places the item by its name instead
+const PARTS_SUB_NAMES = {
+    'Accelerator & Brake|Brake Cables': 'Cables', 'Electric Power Parts|Coils & Solenoid': 'Solenoids & relays', 'Electric Power Parts|Relays': 'Solenoids & relays',
+    'Electric Power Parts|Belts': 'Motor parts', 'Electric Power Parts|Bolts': '', 'Electric Power Parts|Dashboard': '',
+    'Exterior|Body': '', 'Exterior|Canopy Support': '', 'Exterior|Villager 6': '',
+    'Hardware/Maintenance|Canopy Support': '', 'Hardware/Maintenance|Bracket': '', 'Hardware/Maintenance|Seat Bottom': '', 'Hardware/Maintenance|Diagnostic tools': 'Tools & battery care',
+    'Interior Parts|Bolts': '', 'Interior Parts|Dashboard': 'Dashboard & keys', 'Seating Parts|Armrets': 'Hip restraints', 'Seating Parts|Hinge': '', 'Seating Parts|Rear Seat': 'Rear seat',
+    'Suspension Parts|Rear Suspension': '', 'Tires & Wheels|Tire': 'Tires', 'Tires & Wheels|Wheel': 'Wheels', 'Tires & Wheels|Tire & Wheel': 'Tires with wheels', 'Tires & Wheels|Wheel Cover': 'Wheel covers',
+    'Transmission & Drive train|Belts': 'Belts & clutch', 'Transmission & Drive train|Bearings': 'Bearings & axle', 'Transmission & Drive train|Diagnostic tools': '',
+    'Windshields & Tops|Canopy': 'Canopies', 'Windshields & Tops|Canopy Support': 'Canopy supports', 'Windshields & Tops|Windshield': 'Windshields'
+};
+function partsSub(p) {
+    const rules = PARTS_SUB_RULES[p.category || 'Other parts'];
+    if (rules && /minibus/i.test(p.name)) return 'Minibus';
+    const named = PARTS_SUB_NAMES[p.category + '|' + p.sub] ?? p.sub;
+    if (named || !rules) return named || '';
+    return (rules.find(([, words]) => words.test(p.name)) || ['Other'])[0];
+}
 // The shop's detail view (2026-12-02, the user's choice): the part shown in full, '' for the list
 let partsShopOpen = '';
 let partsZoho = null; // data/parts.json, loaded once: [{ id, name, sku, part, category, sub, image, other (1: not made by Club Car) }]
@@ -10590,6 +10630,7 @@ function loadPartsZoho() {
     partsPhotos = new Map();
     fetch('data/parts-photos.json').then(r => (r.ok ? r.json() : {})).then(map => {
         partsPhotos = new Map(Object.entries(map || {}));
+        if (!cartForm && !cartCheckout) drawCart(); // a part saved without its photo
         const list = document.getElementById('parts-shop-list');
         if (partsPhotos.size && list && servicePath === 'parts') list.innerHTML = renderPartsShopCards();
     }).catch(() => {});
@@ -10602,23 +10643,35 @@ function partsShopItems() {
     if (partsZoho && partsZoho.length) {
         // a Zoho item the site has a photo of (same SKU) shows that photo
         const photos = new Map(partsCatalog().flatMap(g => g.items).filter(i => i.sku && i.image).map(i => [i.sku, i.image]));
-        return partsZoho.map(p => ({ ...p, id: 'zoho:' + p.sku, group: p.category || 'Other parts', image: photos.get(p.sku) || (partsPhotos && partsPhotos.get(p.sku)) || '' }));
+        return partsZoho.map(p => ({ ...p, id: 'zoho:' + p.sku, group: p.category || 'Other parts', sub: partsSub(p), image: photos.get(p.sku) || (partsPhotos && partsPhotos.get(p.sku)) || '' }));
     }
     return partsCatalog().flatMap(g => g.items.map(i => ({ ...i, group: g.group })));
 }
 function setPartsShop(key, value) {
-    if (key === 'q') partsShopQuery = value; else partsShopCategory = value;
+    if (key === 'q') partsShopQuery = value;
+    else if (key === 'sub') partsShopSub = value;
+    else { partsShopCategory = value; partsShopSub = ''; }
     partsShopOpen = '';
     document.querySelectorAll('[data-parts-cat]').forEach(b => b.setAttribute('aria-current', String(b.dataset.partsCat === partsShopCategory)));
     const list = document.getElementById('parts-shop-list');
     if (list) list.innerHTML = renderPartsShopCards();
+    // the buttons were redrawn: keep the keyboard on the one chosen
+    if (key === 'sub' && list) list.querySelector('.parts-subs [aria-pressed="true"]')?.focus({ preventScroll: true });
 }
-// − quantity + and Add to cart, on a card and in the detail view
+// The chosen category's subcategories, over its parts; found: what the search matches in the category
+function renderPartsSubs(found) {
+    if (!partsShopCategory) return '';
+    const subs = [...new Set(partsShopItems().filter(i => i.group === partsShopCategory && i.sub).map(i => i.sub))]
+        .sort((a, b) => (a === 'Other') - (b === 'Other') || a.localeCompare(b));
+    if (subs.length < 2) return '';
+    return `<div class="parts-subs" role="group" aria-label="${attrText(partsShopCategory)}: subcategories">${['', ...subs].map(sub => `<button type="button" data-sub="${attrText(sub)}" aria-pressed="${sub === partsShopSub}" onclick="setPartsShop('sub', this.dataset.sub)">${sub ? attrText(sub) : 'All'} <span>${sub ? found.filter(i => i.sub === sub).length : found.length}</span></button>`).join('')}</div>`;
+}
+// − quantity + and Add to order, on a card and in the detail view
 function partsBuyRow(i) {
-    const inCart = (partsCart.find(x => x.id === i.id) || {}).qty || 0;
+    const inCart = (cartItems('part').find(x => x.id === i.id) || {}).qty || 0;
     const id = attrText(i.id);
-    // one bar: − | Add to cart (number in the cart) | + (2026-12-02, the user's choice); − and + change the cart itself
-    return `<div class="parts-qty parts-buy mt-auto" role="group" aria-label="Quantity in your cart"><button type="button" onclick="changePartsQty(this.dataset.id, -1)" data-id="${id}" aria-label="One fewer"${inCart ? '' : ' disabled'}>−</button><button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${id}" class="parts-buy-add">Add to cart (<span aria-live="polite">${inCart}</span>)</button><button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${id}" aria-label="One more">+</button></div>`;
+    // one bar: − | Add to order (number in the cart) | + (2026-12-02, the user's choice); − and + change the cart itself
+    return `<div class="parts-qty parts-buy mt-auto" role="group" aria-label="Quantity in your cart"><button type="button" onclick="changePartsQty(this.dataset.id, -1)" data-id="${id}" aria-label="One fewer"${inCart ? '' : ' disabled'}>−</button><button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${id}" class="parts-buy-add">Add to order (<span aria-live="polite">${inCart}</span>)</button><button type="button" onclick="addToPartsCart(this.dataset.id)" data-id="${id}" aria-label="One more">+</button></div>`;
 }
 function openPartsDetail(id) {
     partsShopOpen = id;
@@ -10657,10 +10710,12 @@ function renderPartsShopCards() {
         partsShopOpen = '';
     }
     const words = partsShopQuery.toLowerCase().split(/\s+/).filter(Boolean);
-    const items = partsShopItems().filter(i => (!partsShopCategory || i.group === partsShopCategory)
+    const found = partsShopItems().filter(i => (!partsShopCategory || i.group === partsShopCategory)
         && words.every(w => [i.name, i.sku, i.part, i.group, i.sub].join(' ').toLowerCase().includes(w)));
-    if (!items.length) return '<p class="py-10 text-ink-2">No parts match. Try another word, or call us on <a href="tel:+63277455089" class="link">(02) 7745-5089</a>.</p>';
-    return `<ul class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${items.slice(0, 240).map(i => {
+    const items = partsShopSub ? found.filter(i => i.sub === partsShopSub) : found;
+    const subs = renderPartsSubs(found);
+    if (!items.length) return subs + '<p class="py-10 text-ink-2">No parts match. Try another word, or call us on <a href="tel:+63277455089" class="link">(02) 7745-5089</a>.</p>';
+    return `${subs}<ul class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${items.slice(0, 240).map(i => {
         return `<li class="bg-paper border border-line p-3 flex flex-col gap-2">
             <button type="button" onclick="openPartsDetail(this.dataset.id)" data-id="${attrText(i.id)}" aria-label="${attrText(shownName(i.name))}: details" class="h-32 flex items-center justify-center ${i.image ? 'bg-white' : 'bg-stone'}">${i.image ? `<img src="${attrText(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'text-xs text-mute text-center px-2', textContent: ${attrText(JSON.stringify(i.group))} }))">` : `<span class="text-xs text-mute text-center px-2">${attrText(i.group)}</span>`}</button>
             <p class="text-xs text-mute">${attrText(i.group)}${i.sub ? ` · ${attrText(i.sub)}` : ''}</p>
@@ -10695,36 +10750,147 @@ function renderPartsGrid() {
 const PARTS_CART_KEY = 'gcph-parts-cart';
 let partsCart = (() => { try { return JSON.parse(localStorage.getItem(PARTS_CART_KEY) || '[]') || []; } catch (e) { return []; } })();
 
+// More than one cart (2026-12-09, the user's choice), called orders on the site, so "cart" is a golf cart (only Your Cart
+// and Build Carts keep the word): each has a name and the day the customer plans to buy. Build Carts
+// and Parts & Accessories are separate, each with its own carts, sent on their own. Every part and build says which cart
+// it's in (cart: its id); one without, or whose cart is gone, is in the first. Adding puts it in the open cart of its
+// kind (activeCart). Kept in this browser, as the items are
+const CARTS_KEY = 'gcph-carts';
+const CART_TABS = { build: 'Build Carts', part: 'Parts & Accessories' };
+const cartsSaved = (() => { try { return JSON.parse(localStorage.getItem(CARTS_KEY) || 'null') || {}; } catch (e) { return {}; } })();
+const carts = {}, activeCart = {};
+Object.keys(CART_TABS).forEach(kind => {
+    const { list, active } = cartsSaved[kind] || {};
+    carts[kind] = Array.isArray(list) && list.length ? list : [{ id: 'main', name: 'Order 1', date: '' }];
+    activeCart[kind] = carts[kind].some(c => c.id === active) ? active : carts[kind][0].id;
+});
+let cartTab = 'build';    // 'build' or 'part'
+let cartForm = '';        // 'new' or 'edit' while a cart is being named
+let cartCheckout = false; // the contact form, after Check out
+
+const cartOf = (kind, x) => (carts[kind].some(c => c.id === x.cart) ? x.cart : carts[kind][0].id);
+const cartItems = (kind, id = activeCart[kind]) => (kind === 'build' ? getBuildCart() : partsCart).filter(x => cartOf(kind, x) === id);
+const cartCount = (kind, id) => cartItems(kind, id).reduce((s, x) => s + (x.qty || 1), 0);
+const cartTabCount = kind => carts[kind].reduce((s, c) => s + cartCount(kind, c.id), 0);
+const cartNow = () => carts[cartTab].find(c => c.id === activeCart[cartTab]);
+const cartDate = iso => new Date(iso + 'T00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const cartLabel = (kind, id) => carts[kind].find(c => c.id === id).name;
+
+function saveCarts() {
+    const kept = {};
+    Object.keys(CART_TABS).forEach(kind => { kept[kind] = { list: carts[kind], active: activeCart[kind] }; });
+    try { localStorage.setItem(CARTS_KEY, JSON.stringify(kept)); } catch (e) { /* private mode: kept for this page only */ }
+}
+
+function setCartTab(kind) {
+    cartTab = kind;
+    cartForm = '';
+    drawCart();
+}
+
+function showCart(id) {
+    activeCart[cartTab] = id;
+    cartForm = '';
+    saveCarts();
+    savePartsCart(); // the shop's cards show what's in this cart
+}
+
+function openCartForm(mode) {
+    cartForm = mode;
+    drawCart();
+    const input = document.getElementById(mode ? 'cart-name' : 'cart-tab-' + activeCart[cartTab]);
+    if (input) input.focus();
+}
+
+function saveCartForm(e) {
+    e.preventDefault();
+    const data = new FormData(e.target), name = String(data.get('cart') || '').trim(), date = String(data.get('date') || '');
+    if (!name) { showToast('Give your order a name.'); return; }
+    if (carts[cartTab].some(c => c.name.toLowerCase() === name.toLowerCase() && (cartForm === 'new' || c.id !== activeCart[cartTab]))) { showToast('You already have an order with that name.'); return; }
+    if (cartForm === 'new') {
+        const id = 'c' + Date.now().toString(36);
+        carts[cartTab].push({ id, name, date });
+        showCart(id);
+    } else {
+        Object.assign(cartNow(), { name, date });
+        showCart(activeCart[cartTab]);
+    }
+}
+
+function deleteCart() {
+    const c = cartNow(), kind = cartTab;
+    if (carts[kind].length < 2 || (cartCount(kind, c.id) && !confirm(`Delete "${c.name}" and everything in it?`))) return;
+    const gone = cartItems(kind);
+    dropCart(kind, c.id);
+    if (kind === 'build') setBuildCart(getBuildCart().filter(b => !gone.some(x => x.id === b.id)));
+    else partsCart = partsCart.filter(x => !gone.includes(x));
+    savePartsCart();
+}
+
+function dropCart(kind, id) {
+    carts[kind] = carts[kind].filter(c => c.id !== id);
+    activeCart[kind] = carts[kind][0].id;
+    saveCarts();
+}
+
+function moveCartItem(kind, id, to) {
+    if (kind === 'build') {
+        setBuildCart(getBuildCart().map(b => (b.id === id ? { ...b, cart: to } : b)));
+    } else {
+        const row = cartItems('part').find(x => x.id === id), there = cartItems('part', to).find(x => x.id === id);
+        if (!row) return;
+        if (there) { there.qty += row.qty; partsCart = partsCart.filter(x => x !== row); } else row.cart = to;
+        savePartsCart();
+    }
+    showToast(`Moved to ${carts[kind].find(c => c.id === to).name}`);
+}
+
+// Draws the open cart again, the keyboard staying on the same control
+function drawCart() {
+    const panel = document.getElementById('parts-cart-panel');
+    if (!panel) return;
+    const at = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+    panel.innerHTML = renderPartsCartPanel();
+    const back = at && [...panel.querySelectorAll('[data-k]')].find(x => x.dataset.k === at && !x.disabled);
+    if (back) back.focus({ preventScroll: true });
+    if (cartCheckout && typeof prefillGolferForms === 'function') prefillGolferForms(panel);
+}
+
 function savePartsCart() {
     try { localStorage.setItem(PARTS_CART_KEY, JSON.stringify(partsCart)); } catch (e) { /* private mode: kept for this page only */ }
     renderPartsCartButton();
     const cards = document.getElementById('svc-cards');
     if (servicePath === 'parts') { const list = document.getElementById('parts-shop-list'); if (list) list.innerHTML = renderPartsShopCards(); else if (cards) cards.innerHTML = renderServiceCards(); }
-    const panel = document.getElementById('parts-cart-panel');
-    if (panel && !panel.hidden) panel.innerHTML = renderPartsCartPanel();
+    drawCart();
 }
 
 function addToPartsCart(id) {
-    const item = partsFind(id);
+    const item = partsShopItems().find(i => i.id === id) || partsFind(id); // the shop's has its photo
     if (!item) return;
-    const row = partsCart.find(x => x.id === id);
-    if (row) row.qty += 1; else partsCart.push({ id, qty: 1, name: item.name, sku: item.sku || '', image: item.image || '' });
+    const row = cartItems('part').find(x => x.id === id);
+    if (row) row.qty += 1; else partsCart.push({ id, cart: activeCart.part, qty: 1, name: item.name, sku: item.sku || '', image: item.image || '' });
+    cartTab = 'part';
     savePartsCart();
-    showToast(`Added to your cart: ${typeof shownName === 'function' ? shownName(item.name) : item.name}`);
+    showToast(`Added to ${cartLabel('part', activeCart.part)}: ${typeof shownName === 'function' ? shownName(item.name) : item.name}`);
 }
 
 function changePartsQty(id, by) {
-    const row = partsCart.find(x => x.id === id);
+    const row = cartItems('part').find(x => x.id === id);
     if (!row) return;
     row.qty += by;
-    if (row.qty < 1) partsCart = partsCart.filter(x => x.id !== id);
+    if (row.qty < 1) partsCart = partsCart.filter(x => x !== row);
+    savePartsCart();
+}
+
+function removePartFromCart(id) {
+    partsCart = partsCart.filter(x => x.id !== id || cartOf('part', x) !== activeCart.part);
     savePartsCart();
 }
 
 function renderPartsCartButton() {
     if (!document.body) return;
     // (2026-12-01, the user's choice: the header's cart icon opens the parts cart, its count beside it)
-    const count = partsCart.reduce((s, x) => s + x.qty, 0) + getBuildCart().length;
+    const count = cartTabCount('build') + cartTabCount('part');
     document.querySelectorAll('[data-parts-cart]').forEach(a => {
         a.setAttribute('aria-label', `Your cart, ${count} item${count === 1 ? '' : 's'}`);
         a.title = 'Your cart';
@@ -10748,13 +10914,12 @@ function renderPartsCartButton() {
     btn.setAttribute('aria-label', `Your cart, ${count} item${count === 1 ? '' : 's'}`);
 }
 
-// Build Carts (2026-12-01, the user's choice): cart builds added from a model page ("Add to cart") beside the parts.
-// The header's cart has two tabs, Build Carts and Parts and Accessories, each sent on its own.
-// For Members only (2026-12-02, the user's choice): Add to cart asks a visitor to sign up or log in first; each Member's
+// Build Carts (2026-12-01, the user's choice): cart builds added from a model page ("Add to order") beside the parts.
+// The header's cart has two tabs, Build Carts and Parts & Accessories, each sent on its own.
+// For Members only (2026-12-02, the user's choice): Add to order asks a visitor to sign up or log in first; each Member's
 // builds are kept under their account in this browser. A build in the cart can be edited: Edit reopens its model page
-// with its build, colours and options, and the page's Add to cart then reads Update cart
+// with its build, colours and options, and the page's Add to order then reads Update order
 const BUILD_CART_KEY = 'gcph-build-cart';
-let cartTab = 'builds';
 let editingCartBuild = null; // the id of the cart build being edited
 
 function buildCartKey() {
@@ -10770,14 +10935,13 @@ function setBuildCart(list) {
     const key = buildCartKey();
     if (key) try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* private mode: not kept */ }
     renderPartsCartButton();
-    const panel = document.getElementById('parts-cart-panel');
-    if (panel && !panel.hidden) panel.innerHTML = renderPartsCartPanel();
+    drawCart();
 }
 const editingBuildHere = product => {
     const b = editingCartBuild && getBuildCart().find(x => x.id === editingCartBuild);
     return !!(b && product && b.slug === product.slug);
 };
-const cartButtonLabel = product => editingBuildHere(product) ? 'Update cart' : 'Add to cart';
+const cartButtonLabel = product => editingBuildHere(product) ? 'Update order' : 'Add to order';
 
 function addBuildToCart() {
     if (liftWheelsMissing()) return;
@@ -10798,14 +10962,15 @@ function addBuildToCart() {
         options: JSON.parse(JSON.stringify(detailBuild.options || {})) };
     const list = getBuildCart();
     const editing = editingBuildHere(product) ? list.findIndex(b => b.id === editingCartBuild) : -1;
-    const item = { id: editing >= 0 ? list[editing].id : Date.now().toString(36), slug: product.slug, title, photo, rows: details.rows, bundleOptions: details.bundleOptions, state };
+    const item = { id: editing >= 0 ? list[editing].id : Date.now().toString(36), slug: product.slug, title, photo, rows: details.rows, bundleOptions: details.bundleOptions, state,
+        qty: editing >= 0 ? list[editing].qty || 1 : 1, cart: editing >= 0 ? cartOf('build', list[editing]) : activeCart.build };
     if (editing >= 0) list[editing] = item; else list.push(item);
     editingCartBuild = null;
-    cartTab = 'builds';
+    cartTab = 'build';
     setBuildCart(list);
     updateBuildPanel();
-    document.querySelectorAll('[data-cart-add]').forEach(b => { b.textContent = 'Add to cart'; });
-    showToast(`${editing >= 0 ? 'Updated in' : 'Added to'} your cart: ${title}`);
+    document.querySelectorAll('[data-cart-add]').forEach(b => { b.textContent = 'Add to order'; });
+    showToast(`${editing >= 0 ? 'Updated in' : 'Added to'} ${cartLabel('build', item.cart)}: ${title}`);
 }
 
 function removeBuildFromCart(id) {
@@ -10813,19 +10978,22 @@ function removeBuildFromCart(id) {
     setBuildCart(getBuildCart().filter(b => b.id !== id));
 }
 
+function changeBuildQty(id, by) {
+    setBuildCart(getBuildCart().map(b => (b.id === id ? { ...b, qty: Math.max(1, (b.qty || 1) + by) } : b)));
+}
+
 // Edit: the build's model page, set back to the build as it was saved
 function editCartBuild(id) {
     const b = getBuildCart().find(x => x.id === id);
     if (!b) return;
     editingCartBuild = id;
-    closePartsCart();
     navigateTo('product-details', b.slug);
     setTimeout(() => restoreCartBuild(b), 400);
 }
 
 function restoreCartBuild(b) {
     const product = currentDetailProduct();
-    if (!product || product.slug !== b.slug || !b.state) { showToast('This build was saved before it could be edited: build it again, then press Update cart.'); return; }
+    if (!product || product.slug !== b.slug || !b.state) { showToast('This build was saved before it could be edited: build it again, then press Update order.'); return; }
     const s = b.state;
     if (s.level) confirmBuildLevel(s.level);
     const bodies = detailBodyColors(product);
@@ -10837,109 +11005,149 @@ function restoreCartBuild(b) {
     if (isTempoVersion(product)) refreshTempoOptions();
     updateDetailBuildSummary();
     showDetailOptions();
-    showToast(`Editing ${b.title}. Change anything, then press Update cart.`);
+    showToast(`Editing ${b.title}. Change anything, then press Update order.`);
 }
 
-function setCartTab(tab) {
-    cartTab = tab;
-    const panel = document.getElementById('parts-cart-panel');
-    if (panel) panel.innerHTML = renderPartsCartPanel();
-}
-
+// The cart's screen (2026-12-09, from the user's picture): its items as a table, the summary at the right, then Check out.
+// The site shows no prices: sales quotes them
 function renderPartsCartPanel() {
-    const count = partsCart.reduce((s, x) => s + x.qty, 0);
-    const buildCart = getBuildCart();
+    const c = cartNow(), kind = cartTab, builds = kind === 'build', list = cartItems(kind), count = cartCount(kind);
     const member = typeof currentGolfer === 'function' && !!currentGolfer();
     const name = n => attrText(typeof shownName === 'function' ? shownName(n) : n);
-    const builds = cartTab === 'builds';
-    const tab = (id, label, n) => `<button type="button" role="tab" aria-selected="${cartTab === id}" onclick="setCartTab('${id}')" class="cart-tab">${label}${n ? ` (${n})` : ''}</button>`;
-    const empty = builds ? !buildCart.length : !count;
+    const items = n => `${n} item${n === 1 ? '' : 's'}`;
+    if (cartCheckout && count) return `
+        <div class="cart-page">
+            <h1 class="cart-title" tabindex="-1">Request a quote: ${attrText(CART_TABS[kind])}</h1>
+            <form onsubmit="sendCart(event)" class="cart-checkout">
+                <p class="text-ink-2">${attrText(c.name)}: ${items(count)}${c.date ? `, to buy on ${cartDate(c.date)}` : ''}. No payment yet: our sales team confirms prices and stock, then contacts you.</p>
+                <div class="field"><label for="pc-name">Name</label><input id="pc-name" name="name" required autocomplete="name"></div>
+                <div class="field"><label for="pc-phone">Mobile</label><input id="pc-phone" name="phone" type="tel" required autocomplete="tel"></div>
+                <div class="field"><label for="pc-email">Email</label><input id="pc-email" name="email" type="email" required autocomplete="email"></div>
+                <div class="field"><label for="pc-branch">Nearest branch</label><select id="pc-branch" name="branch">${BRANCHES.map(b => `<option>${b.name}</option>`).join('')}</select></div>
+                <div class="field"><label for="pc-notes">Notes (optional)</label><textarea id="pc-notes" name="notes" rows="2"></textarea></div>
+                <button type="submit" class="btn btn-primary w-full">Send my request</button>
+                <button type="button" onclick="setCartCheckout(false)" class="cart-link justify-self-center">← Back to cart</button>
+            </form>
+        </div>`;
+    const form = cartForm ? `
+            <form data-no-prefill onsubmit="saveCartForm(event)" class="cart-form">
+                <div class="field"><label for="cart-name">Order name</label><input id="cart-name" name="cart" required maxlength="40" autocomplete="off" placeholder="e.g. Beach house" value="${cartForm === 'edit' ? attrText(c.name) : ''}"></div>
+                <div class="field"><label for="cart-date">Planned buying date (optional)</label><input id="cart-date" name="date" type="date" min="${new Date().toLocaleDateString('en-CA')}" value="${cartForm === 'edit' ? attrText(c.date) : ''}"></div>
+                <div class="cart-form-actions"><button type="submit" class="btn btn-primary">${cartForm === 'new' ? 'Add order' : 'Save'}</button><button type="button" onclick="openCartForm('')" class="cart-link">Cancel</button></div>
+            </form>` : `
+            <div class="cart-about">
+                <p><b>${attrText(c.name)}</b><span>${c.date ? `Buying on ${cartDate(c.date)}` : 'No buying date yet'}</span></p>
+                <button type="button" onclick="openCartForm('edit')" class="cart-link">${c.date ? 'Change name or date' : 'Name this order or set a date'}</button>
+                ${carts[kind].length > 1 ? '<button type="button" onclick="deleteCart()" class="cart-link">Delete order</button>' : ''}
+            </div>`;
+    const row = (x, title, about) => {
+        const photo = x.photo || x.image || (partsPhotos && partsPhotos.get(x.sku)) || '';
+        const id = attrText(x.id), qty = x.qty || 1, change = builds ? 'changeBuildQty' : 'changePartsQty';
+        return `<li class="cart-row" role="row">
+                <div class="cart-item" role="cell">
+                    <span class="cart-photo${photo ? ' has-photo' : ''}">${photo ? `<img src="${attrText(photo)}" alt="" referrerpolicy="no-referrer">` : ''}</span>
+                    <div class="min-w-0"><p class="cart-name">${title}</p>${about}
+                        ${carts[kind].length > 1 ? `<label class="cart-move">Move to <select onchange="moveCartItem('${kind}', this.dataset.id, this.value)" data-id="${id}"><option value="">another order</option>${carts[kind].filter(o => o.id !== c.id).map(o => `<option value="${attrText(o.id)}">${attrText(o.name)}</option>`).join('')}</select></label>` : ''}</div>
+                </div>
+                <p class="cart-price" role="cell">To be quoted</p>
+                <div class="cart-qty" role="cell"><button type="button" onclick="${change}(this.dataset.id, -1)" data-id="${id}" data-k="less-${id}" aria-label="One fewer: ${title}"${qty < 2 ? ' disabled' : ''}>−</button><span aria-label="Quantity">${qty}</span><button type="button" onclick="${change}(this.dataset.id, 1)" data-id="${id}" data-k="more-${id}" aria-label="One more: ${title}">+</button></div>
+                <div class="cart-remove" role="cell"><button type="button" onclick="${builds ? 'removeBuildFromCart' : 'removePartFromCart'}(this.dataset.id)" data-id="${id}" aria-label="Remove ${title}">✕</button></div>
+            </li>`;
+    };
+    const guest = builds && !member; // builds are kept for Members
     return `
-        <div class="flex items-center justify-between mb-4"><h2 class="type-md text-ink">Your cart</h2><button type="button" onclick="closePartsCart()" class="w-10 h-10" aria-label="Close">✕</button></div>
-        <div class="cart-tabs" role="tablist" aria-label="Cart">${tab('builds', 'Build Carts', buildCart.length)}${tab('parts', 'Parts & Accessories', count)}</div>
-        ${builds && !member ? `<p class="text-ink-2">Cart builds are kept for Members. Log in or sign up to see yours.</p><button type="button" onclick="closePartsCart(); openGolferModal('login', 'Log in to see the builds in your cart.', openPartsCart)" class="btn btn-primary mt-4">Log in or sign up</button>` : empty ? `<p class="text-ink-2">${builds ? 'No cart builds yet. Choose a cart, build it, then press Add to cart.' : 'No parts or accessories yet.'}</p>` : `
-        ${builds ? `
-        <ul class="divide-y divide-line border-y border-line">${buildCart.map(b => `
-            <li class="py-3 flex items-start gap-3">
-                ${b.photo ? `<img src="${attrText(b.photo)}" alt="" class="w-16 h-12 object-contain flex-shrink-0">` : ''}
-                <span class="flex-1 min-w-0 text-sm text-ink"><span class="font-medium">${name(b.title)}</span>
-                    <span class="block text-xs text-mute">${b.rows.filter(([k]) => k !== 'Model' && k !== 'Build').map(([k, v]) => `${attrText(k)}: ${attrText(shownName(v))}`).join(' · ')}</span></span>
-                <span class="flex flex-col gap-2"><button type="button" onclick="editCartBuild(this.dataset.id)" data-id="${attrText(b.id)}" class="link text-sm">Edit</button>
-                <button type="button" onclick="removeBuildFromCart(this.dataset.id)" data-id="${attrText(b.id)}" class="link text-sm">Remove</button></span>
-            </li>`).join('')}</ul>` : `
-        <ul class="divide-y divide-line border-y border-line">${partsCart.map(x => `
-            <li class="py-3 flex items-center gap-3">
-                ${x.image ? `<img src="${x.image}" alt="" class="w-14 h-11 object-contain">` : ''}
-                <span class="flex-1 text-sm text-ink">${name(x.name)}${x.sku ? `<br><span class="text-xs text-mute">${x.sku}</span>` : ''}</span>
-                <span class="flex items-center gap-2"><button type="button" onclick="changePartsQty(this.dataset.id, -1)" data-id="${attrText(x.id)}" class="btn btn-outline btn-sm" aria-label="One fewer">−</button>
-                <span class="w-6 text-center">${x.qty}</span><button type="button" onclick="changePartsQty(this.dataset.id, 1)" data-id="${attrText(x.id)}" class="btn btn-outline btn-sm" aria-label="One more">+</button></span>
-            </li>`).join('')}</ul>`}
-        <p class="text-sm text-mute mt-3">No payment yet: our sales team confirms prices and stock, then contacts you.</p>
-        <form onsubmit="${builds ? 'sendBuildCart' : 'sendPartsCart'}(event)" class="grid gap-4 mt-4">
-            <div class="field"><label for="pc-name">Name</label><input id="pc-name" name="name" required autocomplete="name"></div>
-            <div class="field"><label for="pc-phone">Mobile</label><input id="pc-phone" name="phone" type="tel" required autocomplete="tel"></div>
-            <div class="field"><label for="pc-email">Email</label><input id="pc-email" name="email" type="email" required autocomplete="email"></div>
-            <div class="field"><label for="pc-branch">Nearest branch</label><select id="pc-branch" name="branch">${BRANCHES.map(b => `<option>${b.name}</option>`).join('')}</select></div>
-            <div class="field"><label for="pc-notes">Notes (optional)</label><textarea id="pc-notes" name="notes" rows="2"></textarea></div>
-            <button type="submit" class="btn btn-primary">${builds ? 'Send my builds' : 'Send my parts'}</button>
-        </form>`}`;
+        <div class="cart-page">
+            <h1 class="cart-title" tabindex="-1">Your Cart (${items(count)})</h1>
+            <div class="cart-tabs" role="group" aria-label="What's in your cart">${Object.entries(CART_TABS).map(([id, label]) => `<button type="button" data-k="kind-${id}" onclick="setCartTab('${id}')" aria-pressed="${id === kind}">${attrText(label)} (${cartTabCount(id)})</button>`).join('')}</div>
+            ${guest ? `<p class="cart-empty">Cart builds are kept for Members. Log in or sign up to see yours.</p>
+            <p class="text-center mt-4"><button type="button" onclick="openGolferModal('login', 'Log in to see the builds in your cart.', drawCart)" class="btn btn-primary">Log in or sign up</button></p>` : `
+            <div class="cart-list" role="group" aria-label="${attrText(CART_TABS[kind])}: your orders">${carts[kind].map(o => `<button type="button" id="cart-tab-${attrText(o.id)}" data-k="tab-${attrText(o.id)}" data-id="${attrText(o.id)}" onclick="showCart(this.dataset.id)" aria-pressed="${o.id === c.id}">${attrText(o.name)} <span>(${cartCount(kind, o.id)})</span></button>`).join('')}
+                <button type="button" onclick="openCartForm('new')" class="cart-add">+ New order</button></div>
+            ${form}
+            ${count ? `
+            <div role="table" aria-label="${attrText(c.name)}">
+                <div class="cart-head" role="row"><span role="columnheader">Item</span><span role="columnheader">Price</span><span role="columnheader">Quantity</span><span role="columnheader" class="sr-only">Remove</span></div>
+                <ul role="rowgroup">${builds ? list.map(b => row(b, name(b.title), `
+                        <details class="cart-details"><summary>What's in this build</summary><p>${b.rows.filter(([k]) => k !== 'Model' && k !== 'Build').map(([k, v]) => `${attrText(k)}: ${name(v)}`).join(' · ')}</p></details>
+                        <button type="button" onclick="editCartBuild(this.dataset.id)" data-id="${attrText(b.id)}" class="cart-link">Change</button>`)).join('') : list.map(x => row(x, name(x.name), x.sku ? `<p class="text-xs text-mute">${attrText(x.sku)}</p>` : '')).join('')}</ul>
+            </div>
+            <div class="cart-summary">
+                <dl>
+                    <div><dt>${builds ? 'Cart builds' : 'Parts & accessories'}:</dt><dd>${count}</dd></div>
+                    <div><dt>Buying date:</dt><dd>${c.date ? cartDate(c.date) : '<button type="button" onclick="openCartForm(\'edit\')" class="cart-link">Add a date</button>'}</dd></div>
+                    <div class="cart-total"><dt>Grand total:</dt><dd>To be quoted</dd></div>
+                </dl>
+                <p class="text-sm text-mute">No payment yet: our sales team confirms prices and stock, then contacts you.</p>
+                <button type="button" onclick="setCartCheckout(true)" class="btn btn-primary w-full">Request a quote</button>
+            </div>` : `<p class="cart-empty">${builds ? 'No cart builds here yet. Choose a cart, build it, then press Add to order.' : 'No parts or accessories here yet. What you add in the shop goes here.'}</p>`}`}
+        </div>`;
 }
 
-// Each build goes as its own quote request, priced from its model's bundle
-async function sendBuildCart(e) {
+function setCartCheckout(on) {
+    cartCheckout = on;
+    cartForm = '';
+    drawCart();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.querySelector('.cart-title').focus({ preventScroll: true });
+}
+
+// Check out sends the open cart: each build as its own quote request, priced from its model's bundle; the parts as one. The cart's name
+// and buying date go in the notes: as rows, their words could be matched to parts when the quotation is made
+async function sendCart(e) {
     e.preventDefault();
     const form = e.target, data = new FormData(form), value = k => String(data.get(k) || '').trim();
-    const references = [];
-    let buildCart = getBuildCart();
-    for (const b of buildCart.slice()) {
-        const reference = 'QT-' + Math.floor(100000 + Math.random() * 900000);
-        const sent = await sendQuoteRequest(form, { reference, source: 'Cart: Build Carts', name: value('name'), email: value('email'), phone: value('phone'),
-            model: b.title, quantity: '1', branch: value('branch'), notes: value('notes'), rows: JSON.stringify(b.rows), bundle_options: b.bundleOptions || [] }, b.slug);
-        if (!sent) break;
+    const kind = cartTab, c = cartNow(), list = cartItems(kind), references = [];
+    const notes = [value('notes'), `Order: ${c.name}.${c.date ? ` Plans to buy on ${cartDate(c.date)}.` : ''}`].filter(Boolean).join('\n');
+    const who = { name: value('name'), email: value('email'), phone: value('phone'), branch: value('branch'), notes };
+    let sent = true;
+    if (kind === 'build') {
+        const done = new Set();
+        for (const b of list) {
+            const reference = 'QT-' + Math.floor(100000 + Math.random() * 900000);
+            sent = await sendQuoteRequest(form, { ...who, reference, source: 'Cart: Build Carts', model: b.title, quantity: String(b.qty || 1),
+                rows: JSON.stringify(b.rows), bundle_options: b.bundleOptions || [] }, b.slug);
+            if (!sent) break;
+            references.push(reference);
+            done.add(b.id);
+        }
+        if (!done.size) return;
+        // What wasn't sent stays, to send again
+        if (!sent) cartCheckout = false;
+        setBuildCart(getBuildCart().filter(b => !done.has(b.id)));
+    } else {
+        const cart = serviceCart();
+        const reference = 'PRT-' + Math.floor(100000 + Math.random() * 900000);
+        const rows = [['Request', 'Parts and accessories'], ...list.map(x => ['Item', `${x.qty} × ${x.name}${x.sku ? ` (${x.sku})` : ''}`])];
+        if (cart.model) rows.push(['Cart', serviceCartSummary(cart)]);
+        if (cart.lifted) rows.push(['Lifted', cart.lifted]);
+        sent = await sendQuoteRequest(form, { ...who, reference, source: 'Parts and accessories', model: cart.model || '',
+            quantity: String(list.reduce((s, x) => s + x.qty, 0)), rows: JSON.stringify(rows) }, null);
+        if (!sent) return;
         references.push(reference);
-        buildCart = buildCart.filter(x => x.id !== b.id);
+        partsCart = partsCart.filter(x => !list.includes(x));
     }
-    setBuildCart(buildCart);
-    if (!references.length) return;
-    closePartsCart();
-    showRequestSent(references.join(', '), `Our sales team will send your quotation${references.length > 1 ? 's' : ''}.`);
-}
-
-function openPartsCart() {
-    let panel = document.getElementById('parts-cart-panel');
-    if (!panel) {
-        panel = document.createElement('div');
-        panel.id = 'parts-cart-panel';
-        panel.className = 'parts-cart-panel';
-        panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-label', 'Your cart');
-        document.body.appendChild(panel);
+    if (sent) {
+        cartCheckout = false;
+        // A cart sent whole goes, when there are others of its kind
+        if (carts[kind].length > 1) dropCart(kind, c.id);
+        else { c.date = ''; saveCarts(); }
     }
-    if (!getBuildCart().length && partsCart.length) cartTab = 'parts';
-    panel.innerHTML = renderPartsCartPanel();
-    panel.hidden = false;
-}
-
-function closePartsCart() {
-    const panel = document.getElementById('parts-cart-panel');
-    if (panel) panel.hidden = true;
-}
-
-async function sendPartsCart(e) {
-    e.preventDefault();
-    const form = e.target, data = new FormData(form), value = k => String(data.get(k) || '').trim();
-    const cart = serviceCart();
-    const reference = 'PRT-' + Math.floor(100000 + Math.random() * 900000);
-    const rows = [['Request', 'Parts and accessories'], ...partsCart.map(x => ['Item', `${x.qty} × ${x.name}${x.sku ? ` (${x.sku})` : ''}`])];
-    if (cart.model) rows.push(['Cart', serviceCartSummary(cart)]);
-    if (cart.lifted) rows.push(['Lifted', cart.lifted]);
-    const sent = await sendQuoteRequest(form, { reference, source: 'Parts and accessories', name: value('name'), email: value('email'), phone: value('phone'),
-        model: cart.model || '', quantity: String(partsCart.reduce((s, x) => s + x.qty, 0)), branch: value('branch'), notes: value('notes'), rows: JSON.stringify(rows) }, null);
-    if (!sent) return;
-    partsCart = [];
     savePartsCart();
-    closePartsCart();
-    showRequestSent(reference, 'Our sales team will confirm the prices and stock, then contact you.');
+    showRequestSent(references.join(', '), !sent ? 'Some builds could not be sent: they are still in your cart. Please send them again.'
+        : kind === 'part' ? 'Our sales team will confirm the prices and stock, then contact you.' : `Our sales team will send your quotation${references.length > 1 ? 's' : ''}.`);
+}
+
+// Your Cart is a page of its own (2026-12-09, the user's choice), with the site's header and footer, at your-cart/
+function openPartsCart() {
+    cartForm = '';
+    cartCheckout = false;
+    navigateTo('cart');
+}
+
+function renderCartPage() {
+    if (!getBuildCart().length && partsCart.length) cartTab = 'part';
+    if (partsCart.some(x => !x.image)) loadPartsZoho();
+    return `<section id="parts-cart-panel" class="parts-cart-panel">${renderPartsCartPanel()}</section>`;
 }
 
 // --- Fleet care: its own section, below the parts (2026-12-04: buying, selling and renting taken off) ---

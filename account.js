@@ -78,6 +78,7 @@ async function loadAccount(user) {
     refreshGolferUI();
     prefillGolferForms();
     if (currentPage === 'golfer' || currentPage === 'admin') renderApp();
+    else if (currentPage === 'cart' && !cartForm && !cartCheckout) drawCart(); // the Member's builds
     else renderPageTextButton(); // staff who may edit the page text get its "Edit this page" button
 }
 
@@ -711,7 +712,7 @@ async function loadSiteEdits({ rerender = true } = {}) {
             currentSlug = route.slug;
             updateNavState();
         }
-        if (rerender && changed && currentPage !== 'admin' && currentPage !== 'golfer') {
+        if (rerender && changed && currentPage !== 'admin' && currentPage !== 'golfer' && currentPage !== 'cart') {
             applyPageMeta(currentPage, currentSlug);
             renderApp();
         }
@@ -765,7 +766,7 @@ async function saveSiteEdit(key, value, message) {
 // banners' counter, the event's Read more, the branch map's live coordinates). The banners, the Red Series and the event (2026-11-17) are edited on the
 // page too; their admin editors (Site content) stay, and an edit made here goes out of date if the admin changes the
 // text or photo underneath. Text is set as plain text (never as HTML)
-const PAGE_TEXT_SKIP = '.color-tabs, .option-tabs, .options-bar, .options-photo, .phone-photo-note, .build-tabs, .build-phone-title, .home-stage-cards, .home-stage-swatches, .home-stage-shown > p, .home-stage-facts, .home-banners h1, .banner-bar .tabular-nums, #home-banner-status, #home-promo-title, [aria-controls="home-events-more"], .branch-map-hud, form';
+const PAGE_TEXT_SKIP = '.parts-subs, .parts-cart-panel, .color-tabs,.option-tabs, .options-bar, .options-photo, .phone-photo-note, .build-tabs, .build-phone-title, .home-stage-cards, .home-stage-swatches, .home-stage-shown > p, .home-stage-facts, .home-banners h1, .banner-bar .tabular-nums, #home-banner-status, #home-promo-title, [aria-controls="home-events-more"], .branch-map-hud, form';
 // Photos (2026-11-17, the homepage): any photo is clicked and replaced (uploaded to site-photos/page-photos) and its
 // description changed. key: the section's name and "img<n>", n the place of the first photo with the same address (the
 // event's scrolling photos repeat, and both copies change together), plus "@<build>" in the stage's features; orig: the
@@ -4947,7 +4948,7 @@ async function deleteBundleLine(sheetRow) {
 }
 
 // --- Quotations: a priced offer for a quote request, built from the bundle for the request's model and build.
-// A sales manager prepares it (prices are USD x rate x (1 + freight) x (1 + margin), and any line can be typed
+// A sales manager prepares it (prices are USD x rate x (1 + freight) / (1 - GP) x 1.12 VAT, and any line can be typed
 // over), submits it; a master admin approves it or returns it with a note; then it is emailed to the customer as a
 // PDF by the email script (google-apps-script/golfcarts-mail.gs), as are the notices for each step. The database's workflow trigger decides
 // which step each role may take ---
@@ -5122,7 +5123,7 @@ function suggestBundleLines(quote, group, bundles) {
         if (!value || /^(none|no\b|standard|not included|included\b)/i.test(value.trim())) continue;
         if (!partsFor.some(p => pickedParts.has(p))) missing.push(missingLine(label, value));
     }
-    missing.forEach(m => unmatched.push(`${m.part}: ${m.description} (not in the bundles; add its SKU and price)`));
+    missing.forEach(m => unmatched.push(`${m.part}: ${m.description} (not in the bundles; add its cost)`));
     picked.sort((a, b) => a.sheet_row - b.sheet_row);
     return { lines: [...picked.map(bundleToQuotationLine), ...missing], unmatched };
 }
@@ -5173,7 +5174,7 @@ function quotationBundleLines(quote, group) {
     defaults.forEach(l => answered.add(rowKey(slotOf(l))));
     const out = [...direct, ...defaults].map(bundleToQuotationLine);
     const picked = res.lines.filter(l => !l.missing), missing = [...empty.map(o => missingLine(o.slot, o.option)), ...res.lines.filter(l => l.missing)];
-    empty.forEach(o => res.unmatched.push(`${o.slot}: ${o.option} (no parts in the bundles yet; add its SKU and price)`));
+    empty.forEach(o => res.unmatched.push(`${o.slot}: ${o.option} (no parts in the bundles yet; add its cost)`));
     const all = [...out, ...picked].sort((x, y) => x.sheet_row - y.sheet_row);
     // Choice parts the request didn't name ("Standard") are answered by the defaults: not a thing to check
     const unmatched = res.unmatched.filter(u => !(BUNDLE_CHOICE_ROWS[String(u).toLowerCase()] && answered.has(rowKey(String(u).toLowerCase()))));
@@ -5224,6 +5225,12 @@ function roundedPrice(exact) {
     return Math.ceil(Math.round(exact * 100) / 10000 - 1e-9) * 100;
 }
 
+// A line that can't be submitted (2026-12-09): without its cost it counted as free, so the GP looked higher than it is
+// and the quotation could skip approval. Cost 0 is only for a line that's free. The database checks the same (quotation_check)
+function lineWithoutCost(l) {
+    return l.cost_usd == null || (Number(l.cost_usd) <= 0 && Number(l.price_php) > 0);
+}
+
 function quotationTotals(qt) {
     const perCartExact = qt.lines.reduce((s, l) => s + Number(l.price_php || 0) * Number(l.qty == null ? 1 : l.qty), 0);
     const cost = qt.lines.reduce((s, l) => s + Number(quotationCostPhp(qt, l) || 0) * Number(l.qty == null ? 1 : l.qty), 0);
@@ -5232,7 +5239,8 @@ function quotationTotals(qt) {
     // the price per cart rounded up to the next hundred pesos. Approval goes by the exact GP, as the database does
     const perCart = roundedPrice(perCartExact), exact = perCartExact * units - discount, total = perCart * units - discount;
     const net = exact / (1 + QUOTATION_VAT), vat = exact - net, gp = net - totalCost;
-    return { perCart, perCartExact, cost, units, discount, exact, total, net, vat, totalCost, gp, margin: net ? gp / net * 100 : 0, unpriced: qt.lines.filter(l => l.price_php == null).length };
+    return { perCart, perCartExact, cost, units, discount, exact, total, net, vat, totalCost, gp, margin: net ? gp / net * 100 : 0, unpriced: qt.lines.filter(l => l.price_php == null).length,
+        uncosted: qt.lines.filter(lineWithoutCost).length, overDiscount: discount > 0 && exact < 0 };
 }
 
 // Approval by margin (the margin hierarchy for carts, 2026-11-11): under 15%, the GM; 15 to 25%, the sales manager or
@@ -5241,7 +5249,9 @@ function quotationTotals(qt) {
 const QUOTATION_GM = 'jamesugarte@sjkguahan.com';
 const QUOTATION_SALES_MANAGER = 'jerusvergara@sjkguahan.com';
 
-function quotationApprovers(margin) {
+function quotationApprovers(exactMargin) {
+    // To two decimals, as shown: centavo rounding made a 25% quotation 25.0001%, over the limit (2026-12-09)
+    const margin = Math.round(exactMargin * 100) / 100;
     return margin < 15 ? [QUOTATION_GM] : margin <= 25 ? [QUOTATION_SALES_MANAGER, QUOTATION_GM] : [];
 }
 
@@ -5324,7 +5334,7 @@ function renderAdminQuotations(data) {
         <form data-no-prefill onsubmit="savePricingSettings(event)" class="adm-pricing admin-card grid sm:grid-cols-4 gap-5 items-end max-w-4xl mb-10">
             <div class="sm:col-span-4">
                 <h2 class="type-md text-ink">Pricing</h2>
-                <p class="text-sm text-mute mt-1">A line's price is USD cost × exchange rate × (1 + freight) × (1 + margin), rounded to the nearest ₱100. Accounting sets the rate and freight; new quotations take them and keep them. The salesman chooses each quotation's margin.${p.updated_by ? ` Last changed by ${escapeHtml(adminName(p.updated_by))}.` : ''}</p>
+                <p class="text-sm text-mute mt-1">A line's price is USD cost × exchange rate × (1 + freight) ÷ (1 − GP%) × 1.12 (VAT). A local part's peso cost is used as it is. The price per cart is rounded up to the next ₱100. Accounting sets the rate and freight; new quotations take them and keep them. The salesman chooses each quotation's GP%.${p.updated_by ? ` Last changed by ${escapeHtml(adminName(p.updated_by))}.` : ''}</p>
             </div>
             ${[['exchange_rate', 'Exchange rate (₱ per $1)'], ['freight_pct', 'Freight %']].map(([key, label]) => `
                 <div class="field"><label for="ps-${key}">${label}</label><input id="ps-${key}" name="${key}" type="text" inputmode="decimal" value="${Number(p[key])}"${can('pricing.edit') ? '' : ' disabled'}></div>`).join('')}
@@ -5413,12 +5423,12 @@ function renderQuotationEditor(data) {
                 <td class="whitespace-nowrap">${escapeHtml(l.sku)}</td>
                 <td>${escapeHtml(l.part)}</td>
                 <td>${escapeHtml(l.option)}</td>
-                <td>${escapeHtml(l.description)}${l.missing ? '<p class="golfer-error text-xs">Not in the bundles: add its SKU and price</p>' : ''}</td>
+                <td>${escapeHtml(l.description)}${l.missing && lineWithoutCost(l) ? '<p class="golfer-error text-xs">Not in the bundles: add its cost</p>' : ''}</td>
                 <td class="text-center">${editable ? `<input type="checkbox" onchange="setQuotationUpgrade(${i}, this.checked)" aria-label="Upgrade"${l.upgrade ? ' checked' : ''}>` : (l.upgrade ? 'Yes' : '')}</td>
                 <td class="text-right">${num(`setQuotationLine(${i}, 'qty', this.value)`, l.qty)}</td>
                 <td class="whitespace-nowrap">${stockBadge(stockStatus(l.sku, stockNeeded(qt, l)))}</td>
                 <td class="text-right whitespace-nowrap">${formatCost(l.cost_usd, l)}${isPesoLine(l) ? LOCAL_MARK : ''}</td>
-                <td class="text-right whitespace-nowrap text-mute">${formatPhp(quotationCostPhp(qt, l))}</td>
+                <td class="text-right whitespace-nowrap text-mute">${editable && (l.cost_typed || lineWithoutCost(l)) ? num(`setQuotationCost(${i}, this.value)`, l.cost_usd, 'aria-label="Cost in pesos, before VAT"') : formatPhp(quotationCostPhp(qt, l))}${lineWithoutCost(l) ? '<p class="golfer-error text-xs">No cost</p>' : ''}</td>
                 <td class="text-right whitespace-nowrap">${editable ? num(`setQuotationLine(${i}, 'price_php', this.value)`, l.price_php) : formatPhp(l.price_php)}${l.manual ? `<p class="text-xs text-mute">typed${editable ? ` · <button type="button" onclick="useFormulaPrice(${i})" class="link">use formula</button>` : ''}</p>` : ''}${l.price_php == null ? '<p class="golfer-error text-xs">No price</p>' : ''}</td>
                 <td class="text-right whitespace-nowrap">${formatPhp(Number(l.price_php || 0) * Number(l.qty == null ? 1 : l.qty))}</td>
                 ${editable ? `<td><button type="button" onclick="removeQuotationLine(${i})" class="link text-xs">Remove</button></td>` : ''}
@@ -5453,10 +5463,12 @@ function renderQuotationEditor(data) {
         ${stockSummary(qt)}
         <p class="text-sm mt-4"><b>Approval:</b> ${escapeHtml(quotationApprovalText(qt, t))}</p>
         ${t.unpriced ? `<p class="golfer-error mt-4">${t.unpriced} line${t.unpriced === 1 ? ' has' : 's have'} no price yet.</p>` : ''}
+        ${t.uncosted ? `<p class="golfer-error mt-4">${t.uncosted} line${t.uncosted === 1 ? ' has' : 's have'} no cost yet. Type the landed cost in pesos, before VAT, under Cost (₱): the GP isn't right without it.</p>` : ''}
+        ${t.overDiscount ? '<p class="golfer-error mt-4">The discount is more than the total.</p>' : ''}
 
         <div class="quotation-actions mt-8">
             ${editable ? `<button type="button" onclick="saveQuotation()" class="btn btn-outline min-h-[2.75rem] px-5 text-sm"${dirty ? '' : ' disabled'}>Save draft</button>
-                <button type="button" onclick="saveQuotation('submitted')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm"${t.unpriced || !qt.lines.length ? ' disabled' : ''}>${quotationApprovers(t.margin).length ? 'Submit for approval' : 'Submit (approved straight away)'}</button>` : ''}
+                <button type="button" onclick="saveQuotation('submitted')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm"${t.unpriced || t.uncosted || t.overDiscount || !qt.lines.length ? ' disabled' : ''}>${t.uncosted || t.overDiscount || quotationApprovers(t.margin).length ? 'Submit for approval' : 'Submit (approved straight away)'}</button>` : ''}
             ${approvesQuotation(qt) ? `
                 <button type="button" onclick="reviewQuotation('approved')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm">Approve</button>
                 <button type="button" onclick="reviewQuotation('returned')" class="btn btn-outline min-h-[2.75rem] px-5 text-sm">Return with a note</button>` : ''}
@@ -5478,8 +5490,10 @@ function renderQuotationEditor(data) {
 // Who approves it: for a draft, at its margin now; once submitted, as the database set it
 function quotationApprovalText(qt, t) {
     if (qt.status === 'draft' || qt.status === 'returned') {
+        if (t.uncosted) return 'known once every line has its cost.';
+        if (t.overDiscount) return 'known once the discount is fixed.';
         const list = quotationApprovers(t.margin);
-        return list.length ? `at ${t.margin.toFixed(1)}% gross profit, ${approverNames(list)} approves it.` : `over 25% gross profit: approved when you submit it.`;
+        return list.length ? `at ${t.margin.toFixed(2)}% gross profit, ${approverNames(list)} approves it.` : `over 25% gross profit: approved when you submit it.`;
     }
     if (qt.status === 'submitted') return `waiting for ${approverNames(qt.approvers || [])}.`;
     if (!(qt.approvers || []).length && qt.reviewed_by === qt.submitted_by) return `approved on submit by ${adminName(qt.reviewed_by)} (margin over 25%).`;
@@ -5508,6 +5522,17 @@ function setQuotationLine(i, key, text) {
     if (Number.isNaN(value) || (value != null && value < 0)) { showToast('Enter a number.'); renderApp(); return; }
     const line = { ...quotationDraft.lines[i], [key]: value };
     if (key === 'price_php') line.manual = value != null;
+    quotationDraft.lines[i] = line;
+    renderApp();
+}
+
+// The cost of a line the bundles have none for: in pesos, landed and before VAT, kept as a local part's cost is. Its
+// price follows from it, unless one was typed
+function setQuotationCost(i, text) {
+    const value = parseAmount(text);
+    if (Number.isNaN(value) || (value != null && value < 0)) { showToast('Enter a number.'); renderApp(); return; }
+    const line = { ...quotationDraft.lines[i], cost_usd: value, currency: 'PHP', cost_typed: true };
+    if (!line.manual) line.price_php = quotationFormulaPrice(quotationDraft, line);
     quotationDraft.lines[i] = line;
     renderApp();
 }

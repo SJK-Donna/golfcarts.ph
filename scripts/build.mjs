@@ -267,8 +267,8 @@ async function writePage(page, slug, file, { noindex = false } = {}) {
 }
 
 for (const [page, slug] of routes) await writePage(page, slug, null);
-// The Golfer account and admin pages: real URLs, kept out of search and the sitemap
-for (const page of ['golfer', 'admin']) await writePage(page, null, null, { noindex: true });
+// The Golfer account, cart and admin pages: real URLs, kept out of search and the sitemap
+for (const page of ['golfer', 'cart', 'admin']) await writePage(page, null, null, { noindex: true });
 await writePage('not-found', null, '404.html', { noindex: true });
 
 fs.writeFileSync(out('sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
