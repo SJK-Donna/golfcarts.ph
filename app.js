@@ -7972,7 +7972,8 @@ function wheelPhoto(text) {
 // shows (`stock`), the outer lip of its two near wheels' rims [cx, cy, rx, ry] (front, rear), how much of the tire's height
 // that rim fills (`fill`, measured: rim height over tire height) and the tire's colour. A rim other than the photo's is
 // drawn over each near wheel, sized for its own fill of the tire, on a patch of the tire's colour that hides the photo's
-// rim when the new one is smaller. The far wheels show their inner sides, so they stay as photographed
+// rim when the new one is smaller. The far wheels show their inner sides, so they stay as photographed (a whole wheel's
+// far front aside: `farFront`, below)
 const WHEEL_SPOTS = {
     'golfer-2-golfer': { stock: 'steel', fill: 0.57, tire: '#262521', wheels: [[798, 982, 39, 70], [378, 863, 21, 52]] },
     'golfer-2-scratch-right': { stock: 'steel', fill: 0.53, tire: '#26221f', wheels: [[903, 1037, 43, 67], [333, 925, 32, 63]] },
@@ -7996,6 +7997,32 @@ const WHEEL_SPOTS = {
     'lifestyle-4-2-signature': { stock: 'steel', fill: 0.59, tire: '#322e30', wheels: [[992, 978, 55, 80], [222, 868, 28, 57]] },
     'lifestyle-4-2-elite': { fill: 0.72, tire: '#302e2f', wheels: [[983, 978, 67, 95], [219, 868, 36, 72]] }
 };
+// How far the rear tire reaches left of its rim's centre (px, measured to the backdrop, 2026-12-09): a rear wheel is
+// seen nearly edge-on, so its tire is wider than its rim's shape says, and a whole wheel drawn over it (buildPanelWheels)
+// is made at least this wide, or the old tire showed past it
+Object.entries({ 'golfer-2-golfer': 37, 'golfer-2-scratch-right': 54, 'golfer-2-pro': 52, 'golfer-2-2-golfer': 33, 'golfer-2-2-scratch': 34,
+    'golfer-2-2-pro': 52, 'lifestyle-2-essential': 50, 'lifestyle-2-2-essential': 35, 'lifestyle-4-essential-cream': 38, 'lifestyle-4-signature-green': 50,
+    'lifestyle-4-elite': 46, 'golfer-4-golf-cream': 38, 'golfer-4-scratch-green': 50, 'golfer-4-pro-orange': 40, 'golfer-4-pro-aligned': 43,
+    'lifestyle-4-essential': 49, 'golfer-4-pro-striped': 47, 'lifestyle-4-signature-plain': 51, 'lifestyle-4-2-essential': 50, 'lifestyle-4-2-signature': 49,
+    'lifestyle-4-2-elite': 46 }).forEach(([photo, reach]) => { if (WHEEL_SPOTS[photo]) WHEEL_SPOTS[photo].rearTire = reach; });
+// The far front wheel (2026-12-09, the user's choice: a whole wheel changes all three wheels in view, as lifted): the lip
+// of its rim's inner side [cx, cy, rx, ry], and what hides it (measured): the bumper's right edge and bottom [x, y], where
+// that edge starts [y], where the body meets the tire's top [x, y], and the tire's bottom [y]. buildPanelWheels draws the
+// wheel there, behind them
+Object.entries({ 'golfer-2-golfer': [[1169, 932, 39, 55], [1163, 962, 852, 1213, 811, 1036]],
+    'golfer-2-scratch-right': [[1281, 968, 51, 66], [1298, 1005, 882, 1338, 842, 1090]], 'golfer-2-pro': [[1201, 912, 46, 64], [1208, 945, 830, 1250, 785, 1030]],
+    'golfer-2-2-golfer': [[1207, 920, 43, 65], [1204, 948, 837, 1257, 795, 1035]], 'golfer-2-2-scratch': [[1206, 917, 44, 65], [1202, 950, 840, 1257, 795, 1034]],
+    'golfer-2-2-pro': [[1268, 950, 49, 66], [1280, 991, 869, 1322, 829, 1070]], 'lifestyle-2-essential': [[1086, 950, 46, 54], [1103, 983, 868, 1148, 828, 1054]],
+    'lifestyle-2-2-essential': [[1170, 926, 40, 60], [1167, 964, 851, 1217, 811, 1036]],
+    'lifestyle-4-essential-cream': [[1241, 880, 40, 50], [1251, 902, 802, 1299, 775, 973]], 'golfer-4-golf-cream': [[1241, 880, 40, 50], [1251, 902, 802, 1299, 775, 973]],
+    'lifestyle-4-signature-green': [[1334, 935, 52, 62], [1350, 966, 848, 1395, 801, 1049]], 'lifestyle-4-elite': [[1335, 930, 70, 78], [1352, 980, 848, 1397, 798, 1058]],
+    'golfer-4-scratch-green': [[1334, 934, 52, 64], [1350, 970, 850, 1397, 800, 1050]], 'golfer-4-pro-orange': [[1337, 932, 48, 70], [1350, 972, 852, 1397, 802, 1049]],
+    'golfer-4-pro-aligned': [[1367, 940, 51, 76], [1381, 973, 851, 1426, 804, 1061]], 'lifestyle-4-essential': [[1337, 937, 52, 72], [1355, 967, 850, 1397, 805, 1061]],
+    'golfer-4-pro-striped': [[1337, 935, 48, 69], [1350, 968, 850, 1397, 803, 1049]], 'lifestyle-4-signature-plain': [[1335, 936, 53, 61], [1350, 967, 850, 1397, 800, 1050]],
+    'lifestyle-4-2-essential': [[1338, 930, 54, 70], [1350, 965, 850, 1400, 802, 1054]], 'lifestyle-4-2-signature': [[1333, 935, 52, 62], [1352, 970, 855, 1397, 805, 1049]],
+    'lifestyle-4-2-elite': [[1334, 933, 56, 72], [1350, 975, 848, 1398, 800, 1049]] }).forEach(([photo, [far, hid]]) => {
+    if (WHEEL_SPOTS[photo]) Object.assign(WHEEL_SPOTS[photo], { farFront: far, farHid: hid });
+});
 // The same carts and cameras (to the pixel)
 ['golfer-2-2-pro-golfer', 'golfer-2-2-pro-striped', 'golfer-2-2-pro-golfer-striped'].forEach(n => { WHEEL_SPOTS[n] = WHEEL_SPOTS['golfer-2-2-pro']; });
 WHEEL_SPOTS['lifestyle-4-2-signature-plain'] = WHEEL_SPOTS['lifestyle-4-2-signature'];
@@ -8067,9 +8094,18 @@ const LIFT_RIMS = {
     'lifestyle-4-2': { wheels: [[947, 975, 72, 99], [222, 871, 40, 74]], tire: '#313030' },
     'lifestyle-4': { wheels: [[931, 977, 76, 104], [166, 870, 42, 78]], tire: '#313130' }
 };
+// The far front tire, seen from its inner side [cx, cy, rx, ry of its face; its tread shows to the right], by camera:
+// the chassis photo's (921, 606, 75, 128) placed as scripts/build-lift.mjs places each camera's chassis. A whole wheel
+// (a street tire) is drawn over it too, so it doesn't stay the off-road tire (2026-12-09)
+const LIFT_FAR_TIRES = {
+    'golfer-2-2-pro': [1285, 935, 92, 156], 'golfer-2-2': [1218, 887, 77, 147], 'golfer-2-pro': [1198, 902, 86, 147], 'golfer-2-scratch': [1297, 953, 93, 154],
+    'lifestyle-2': [1103, 935, 89, 147], 'golfer-4-scratch': [1370, 906, 93, 154], 'images-4': [1338, 908, 88, 145], 'golfer-4-pro': [1364, 905, 93, 154],
+    'lifestyle-4-2': [1338, 908, 88, 145], 'lifestyle-4': [1345, 906, 93, 154]
+};
 function liftWheelSpot(lift) {
-    const rims = LIFT_RIMS[lift.chassis.split('/').pop().replace(/-chassis\..*$/, '')]; // (the build gives some a .png.webp ending)
-    return rims && { fill: 0.55, ...rims };
+    const camera = lift.chassis.split('/').pop().replace(/-chassis\..*$/, ''); // (the build gives some a .png.webp ending)
+    const rims = LIFT_RIMS[camera];
+    return rims && { fill: 0.55, ...rims, far: LIFT_FAR_TIRES[camera] };
 }
 
 // Lifted, a round close-up of the cart's front (where the brush guard goes) in the top corner of Your build's photo
@@ -8156,19 +8192,32 @@ function buildPanelWheels(product) {
     const [fx, fy, frx, fry] = face.at;
     const k = face.fill / spot.fill;
     const id = `build-panel-w${++buildPanelWheelsDrawn}`; // ids of its own, each time it is drawn
-    // A whole wheel (`face.whole`): the photo's wheel, cut from its white backdrop, over each near wheel, its tire's face
-    // on the old tire's (the old rim's lip over the photo's fill of the tire), mirrored
+    // A whole wheel (`face.whole`): the photo's wheel, cut from its white backdrop (scripts/cut-wheels.mjs), over each
+    // near wheel, mirrored: its tire's height on the old tire's (the old rim's lip over how much of the tire it fills,
+    // measured: the lifted chassis's rims fill 0.6 of the front tire and 0.67 of the rear; a build photo's, its `fill`),
+    // and as wide as that, as the old rim is to the photo's rim (a tire's face is the shape of its rim's); a rear tire at
+    // least as wide as it reaches (`rearTire`; the lifted chassis's, 1.52 times its rim's)
     if (face.whole) {
-        const [wx, wy, wrx, wry] = face.whole;
-        return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">
-        <filter id="${id}-dark" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-.333 -.333 -.333 0 1 -.333 -.333 -.333 0 1 -.333 -.333 -.333 0 1 0 0 0 1 0"/>
-            <feComponentTransfer><feFuncR type="discrete" tableValues="0 1 1 1 1 1 1 1"/><feFuncG type="discrete" tableValues="0 1 1 1 1 1 1 1"/><feFuncB type="discrete" tableValues="0 1 1 1 1 1 1 1"/></feComponentTransfer></filter>
-        <mask id="${id}-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="${face.w}" height="${face.h}">
-            <image href="${face.src}" width="${face.w}" height="${face.h}" filter="url(#${id}-dark)"/>
-        </mask>${spot.wheels.map(([cx, cy, rx, ry]) => `
-        <g transform="translate(${cx} ${cy}) scale(${(-rx / spot.fill / wrx).toFixed(4)} ${(ry / spot.fill / wry).toFixed(4)}) translate(${-wx} ${-wy})">
-            <image href="${face.src}" width="${face.w}" height="${face.h}" mask="url(#${id}-cut)"/>
-        </g>`).join('')}
+        const [wx, wy, wrx, wry] = face.whole, [, , prx, pry] = face.at;
+        const cut = face.src.replace('image/Options/', 'image/Options/cut/').replace(/\.jpg$/, '.png');
+        return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">${spot.wheels.map(([cx, cy, rx, ry], n) => {
+            const sy = ry / (lift ? [0.6, 0.67][n] : spot.fill) / wry;
+            // (the lifted chassis's tires sit a little above their rims' centres: 7 and 9 px at the 2+2's size)
+            const y = cy - (lift ? [0.07, 0.12][n] * ry : 0);
+            const reach = n ? (lift ? rx * 1.52 : spot.rearTire || 0) : 0;
+            const sx = Math.max(sy * (rx / ry) / (prx / pry), reach / wrx);
+            return `
+        <image href="${cut}" width="${face.w}" height="${face.h}" transform="translate(${cx} ${y.toFixed(1)}) scale(${(-sx).toFixed(4)} ${sy.toFixed(4)}) translate(${-wx} ${-wy})"/>`;
+        }).join('')}${lift && spot.far ? `
+        <image href="${cut}" width="${face.w}" height="${face.h}" transform="translate(${spot.far[0]} ${spot.far[1]}) scale(${(-spot.far[2] / wrx).toFixed(4)} ${(spot.far[3] / wry).toFixed(4)}) translate(${-wx} ${-wy})"/>` : ''}${!lift && spot.farFront ? (() => {
+            // (not lifted: the far front wheel on its rim's lip, as tall as the old tire, top to bottom, so none of it shows
+            // above the new one, as wide as its rim's shape says, and clipped where the bumper and body hide it)
+            const [cx, , rx, ry] = spot.farFront, [bx, by, bt, tx, ty, bottom] = spot.farHid;
+            const sy = (bottom - ty + 4) / 2 / wry, sx = sy * (rx / ry) / (prx / pry);
+            return `
+        <clipPath id="${id}-far"><path d="M0 1200V${by}H${bx}V${bt}L${tx} ${ty}H1600V1200Z"/></clipPath>
+        <g clip-path="url(#${id}-far)"><image href="${cut}" width="${face.w}" height="${face.h}" transform="translate(${cx} ${(ty - 4 + bottom) / 2}) scale(${(-sx).toFixed(4)} ${sy.toFixed(4)}) translate(${-wx} ${-wy})"/></g>`;
+        })() : ''}
     </svg>`;
     }
     // All of it stays on the photo's wheel: inside the old rim, or on a pixel of the photo that isn't the white backdrop
