@@ -75,6 +75,7 @@ async function loadAccount(user) {
     }
     account.ready = true;
     pageData = null;
+    Object.assign(chatAdmin, { threads: null, messages: {}, settings: null, open: null, error: '' });
     refreshGolferUI();
     prefillGolferForms();
     if (currentPage === 'golfer' || currentPage === 'admin') renderApp();
@@ -575,7 +576,7 @@ const ADMIN_ROLES = {
     master: {
         label: 'Super admin',
         home: 'Everything across the business: the pipeline, what is waiting on approval, and the team.',
-        can: ['quotes.view', 'quotes.status', 'quotes.delete', 'quotations.view', 'quotations.prepare', 'golfers.view', 'golfers.news', 'products.edit', 'content.edit', 'leads.zoho', 'bundles.view', 'export.quotes', 'export.all', 'users.manage', 'log.view']
+        can: ['quotes.view', 'quotes.status', 'quotes.delete', 'quotations.view', 'quotations.prepare', 'golfers.view', 'golfers.news', 'products.edit', 'content.edit', 'leads.zoho', 'chat.reply', 'bundles.view', 'export.quotes', 'export.all', 'users.manage', 'log.view']
     },
     // Accounting: owns the costs, the bundles, the exchange rate, freight and warranty. Reads the quote requests and
     // quotations; doesn't prepare, approve or send them (approval goes by margin: quotationApprovers)
@@ -595,8 +596,8 @@ const ADMIN_ROLES = {
     // customers, quotes, prices or costs
     marketing: {
         label: 'Marketing',
-        home: 'The site as visitors see it: model photos, text and specs, accessory photos, the homepage carousel and event.',
-        can: ['products.edit', 'content.edit', 'leads.zoho']
+        home: 'The site as visitors see it: model photos, text and specs, accessory photos, the homepage carousel and event, and the website chat.',
+        can: ['products.edit', 'content.edit', 'leads.zoho', 'chat.reply']
     }
 };
 
@@ -605,7 +606,7 @@ const ADMIN_PERMISSION_LABELS = [
     ['golfers.view', 'See golfers'], ['golfers.news', 'Copy news emails'], ['products.edit', 'Edit product photos, text and specs'],
     ['quotations.view', 'See quotations'], ['quotations.prepare', 'Prepare, submit and send quotations'],
     ['pricing.edit', 'Set exchange rate, freight and warranty'],
-    ['content.edit', 'Edit site content'], ['bundles.view', 'See and edit bundles'], ['export.quotes', 'Export quotes'], ['export.all', 'Export all data'], ['users.manage', 'Manage staff'], ['log.view', 'See the activity log'], ['leads.zoho', 'See and resend Zoho CRM leads']
+    ['content.edit', 'Edit site content'], ['bundles.view', 'See and edit bundles'], ['export.quotes', 'Export quotes'], ['export.all', 'Export all data'], ['users.manage', 'Manage staff'], ['log.view', 'See the activity log'], ['leads.zoho', 'See and resend Zoho CRM leads'], ['chat.reply', 'Read and answer website chats']
 ];
 
 let adminTab = 'home';
@@ -2600,7 +2601,7 @@ async function signOutAdmin() {
 // role's own start page
 const ADMIN_SECTIONS = [
     ['', [['home', 'Home']]],
-    ['Work', [['quotes', 'Quote requests', 'quotes.view'], ['quotations', 'Quotations', 'quotations.view'], ['golfers', 'Golfers', 'golfers.view'], ['zoho', 'Zoho leads', 'leads.zoho']]],
+    ['Work', [['quotes', 'Quote requests', 'quotes.view'], ['quotations', 'Quotations', 'quotations.view'], ['golfers', 'Golfers', 'golfers.view'], ['chat', 'Chat', 'chat.reply'], ['zoho', 'Zoho leads', 'leads.zoho']]],
     ['Catalog', [['bundles', 'Bundles', 'bundles.view'], ['products', 'Products', 'products.edit'], ['content', 'Site content', 'content.edit'], ['stories', 'Stories and guides', 'content.edit']]],
     ['Team', [['users', 'Staff', 'users.manage'], ['activity', 'Activity log', 'log.view']]]
 ];
@@ -2693,6 +2694,7 @@ function adminHeading(data) {
         products: ['Products', 'Photos, text and specifications of each model, and the accessory photos.', ''],
         content: ['Site content', 'The homepage (edited on the page itself), the Resorts page photos and the utility cart cards.', ''],
         stories: ['Stories and guides', 'Add, edit or remove the stories on the Stories and Guides page.', ''],
+        chat: ['Chat', chatAdmin.threads ? `${plural(chatAdmin.threads.filter(t => t.status === 'open').length, 'open conversation')}, ${chatAdmin.threads.filter(chatUnread).length} waiting for a reply` : 'Messages from the chat bubble on the website.', ''],
         zoho: ['Zoho leads', 'Each quote request from the website, and whether it reached Zoho CRM Leads. Newest first.', '<button type="button" onclick="reloadPageData()" class="adm-btn">Refresh</button>'],
         users: ['Staff', 'Who can use the admin, and as what.', `${can('export.all') ? '<button type="button" onclick="exportAdminData()" class="adm-btn">Export all data</button>' : ''}`],
         activity: ['Activity log', 'Who changed what and when, newest first. Only super admins see this, and nobody can edit it.', '<button type="button" onclick="reloadPageData()" class="adm-btn">Refresh</button>']
@@ -2759,12 +2761,14 @@ function renderAdminPage() {
     const body = data && data.error ? renderLoadError(data.error)
         : needsData && !data ? '<p class="text-mute" role="status">Loading…</p>'
         : { home: renderAdminHome, quotes: renderAdminQuotes, quotations: renderAdminQuotations, golfers: renderAdminGolfers, products: renderAdminProducts,
-            content: renderAdminContent, stories: renderAdminStories, bundles: renderAdminBundles, users: renderAdminUsers, activity: renderAdminActivity, zoho: renderAdminZoho }[adminTab](data);
+            content: renderAdminContent, stories: renderAdminStories, bundles: renderAdminBundles, users: renderAdminUsers, activity: renderAdminActivity, zoho: renderAdminZoho, chat: renderAdminChat }[adminTab](data);
+    startChatAdmin();
     // Counts beside the sidebar items: new requests, and quotations waiting on this person
     const counts = ready ? {
         quotes: data.quotes.filter(q => q.status === 'New').length,
         quotations: (data.quotations || []).filter(q => approvesQuotation(q) || (can('quotations.prepare') && q.status === 'returned')).length,
-        zoho: (data.zohoLeads || []).filter(zohoNeedsSending).length
+        zoho: (data.zohoLeads || []).filter(zohoNeedsSending).length,
+        chat: (chatAdmin.threads || []).filter(chatUnread).length
     } : {};
     const waiting = Object.values(counts).reduce((sum, n) => sum + n, 0);
     const [title, summary, actions] = adminHeading(ready ? data : null);
@@ -2784,7 +2788,7 @@ function renderAdminPage() {
                 <nav class="adm-nav" aria-label="Admin sections">
                     ${sections.map(([group, items]) => `
                         ${group ? `<p class="adm-nav-group">${group}</p>` : ''}
-                        ${items.map(([id, label]) => `<button type="button" onclick="showAdminTab('${id}')"${adminTab === id ? ' aria-current="page"' : ''}>
+                        ${items.map(([id, label]) => `<button type="button" data-tab="${id}" onclick="showAdminTab('${id}')"${adminTab === id ? ' aria-current="page"' : ''}>
                             <span>${label}</span>${counts[id] ? `<span class="adm-count" aria-label="${counts[id]} need attention">${counts[id]}</span>` : ''}
                         </button>`).join('')}`).join('')}
                 </nav>
@@ -2881,6 +2885,7 @@ function renderAdminHome(data) {
                     ['Products', 'Main, build, gallery and accessory photos; text and specifications', tab('products')],
                     ['Site content', 'The homepage, the Resorts page photos and the utility cart cards', tab('content')],
                     ['Stories and guides', 'Add, edit or remove stories and their photos', tab('stories')],
+                    ['Chat', chatHomeNote(), tab('chat')],
                     ['Zoho leads', zohoHomeNote(data.zohoLeads), tab('zoho')],
                     ['View the website', 'See your changes as visitors do', 'navigateTo(\'home\')']
                 ])}
@@ -7039,6 +7044,214 @@ async function retryZohoLead(id) {
   setTimeout(() => { if (currentPage === 'admin' && adminTab === 'zoho') reloadPageData(); }, 8000);
 }
 
+// --- Chat (2026-12-13): the chat bubble on the website (supabase/add-chat.sql). Marketing and super admins read and
+// answer each conversation here, and set the automatic reply. Kept apart from the admin's other data and refreshed
+// every few seconds; a refresh only redraws the list and the messages, never a reply being typed ---
+const CHAT_ADMIN_POLL = 8000;
+const chatAdmin = { threads: null, messages: {}, settings: null, open: null, filter: 'open', error: '', timer: 0, busy: false };
+
+function chatUnread(t) {
+    return t.last_sender === 'visitor' && (!t.staff_read_at || new Date(t.last_message_at) > new Date(t.staff_read_at));
+}
+
+function chatHomeNote() {
+    if (!chatAdmin.threads) return 'Messages from the chat bubble on the website';
+    const n = chatAdmin.threads.filter(chatUnread).length;
+    return n ? `${n} waiting for a reply` : 'Every chat has been answered';
+}
+
+// Starts the refresh once a chat-allowed staff member is in the admin; it pauses while the admin isn't on screen
+function startChatAdmin() {
+    if (!can('chat.reply')) return;
+    if (chatAdmin.threads === null && !chatAdmin.busy && !chatAdmin.error) loadChatAdmin();
+    if (!chatAdmin.timer) chatAdmin.timer = setInterval(() => {
+        if (currentPage === 'admin' && can('chat.reply') && !document.hidden) loadChatAdmin();
+    }, CHAT_ADMIN_POLL);
+}
+
+async function loadChatAdmin() {
+    if (chatAdmin.busy) return;
+    chatAdmin.busy = true;
+    const first = chatAdmin.threads === null;
+    try {
+        const [threads, settings] = await Promise.all([
+            rows(sb.from('chat_threads').select('id, name, contact, page, golfer_id, status, created_at, last_message_at, last_sender, last_body, staff_read_at')
+                .order('last_message_at', { ascending: false }).limit(300)),
+            chatAdmin.settings ? Promise.resolve(chatAdmin.settings) : rows(sb.from('chat_settings').select('*').eq('id', 1).maybeSingle())
+        ]);
+        chatAdmin.threads = threads;
+        chatAdmin.settings = settings;
+        chatAdmin.error = '';
+        if (chatAdmin.open && threads.some(t => t.id === chatAdmin.open)) await loadChatMessages(chatAdmin.open);
+    } catch (err) {
+        chatAdmin.error = err.message || String(err);
+    }
+    chatAdmin.busy = false;
+    // The first load (or a failure) draws the Chat or Home section anew; elsewhere only the badge changes
+    if ((first || chatAdmin.error) && currentPage === 'admin' && (adminTab === 'chat' || adminTab === 'home')) renderApp();
+    else paintChatAdmin();
+}
+
+// The open conversation's messages; read as soon as they are on screen
+async function loadChatMessages(id) {
+    chatAdmin.messages[id] = await rows(sb.from('chat_messages').select('*').eq('thread_id', id).order('id'));
+    const t = chatAdmin.threads.find(x => x.id === id);
+    if (t && chatUnread(t) && currentPage === 'admin' && adminTab === 'chat' && !document.hidden) {
+        const { error } = await sb.rpc('chat_mark_read', { p_thread: id });
+        if (!error) t.staff_read_at = new Date().toISOString();
+    }
+}
+
+// Redraws what a refresh changes: the badge, the list, and the open conversation's messages
+function paintChatAdmin() {
+    const n = (chatAdmin.threads || []).filter(chatUnread).length;
+    const nav = document.querySelector('.adm-nav [data-tab="chat"]');
+    if (nav) {
+        let badge = nav.querySelector('.adm-count');
+        if (n && !badge) nav.insertAdjacentHTML('beforeend', '<span class="adm-count"></span>'), badge = nav.querySelector('.adm-count');
+        if (badge) n ? (badge.textContent = n, badge.setAttribute('aria-label', `${n} need attention`)) : badge.remove();
+    }
+    if (currentPage !== 'admin' || adminTab !== 'chat') return;
+    const list = document.getElementById('chat-admin-list');
+    if (list) list.innerHTML = chatListHtml();
+    const box = document.getElementById('chat-admin-msgs');
+    if (box) {
+        const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+        box.innerHTML = chatMessagesHtml();
+        if (atEnd) box.scrollTop = box.scrollHeight;
+    }
+}
+
+function chatTime(iso) {
+    const d = new Date(iso), today = new Date().toDateString() === d.toDateString();
+    return today ? d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
+}
+
+function chatListHtml() {
+    const shown = chatAdmin.threads.filter(t => chatAdmin.filter === 'all' || t.status === chatAdmin.filter);
+    if (!shown.length) return `<p class="chat-admin-empty">${chatAdmin.filter === 'closed' ? 'No closed chats.' : 'No chats yet. New ones show here as visitors write in.'}</p>`;
+    return `<ul>${shown.map(t => `<li><button type="button" onclick="openAdminChat(${t.id})" class="chat-admin-item${chatUnread(t) ? ' is-unread' : ''}"${t.id === chatAdmin.open ? ' aria-current="true"' : ''}>
+        <span class="chat-admin-item-top"><span class="chat-admin-name">${escapeHtml(t.name)}</span><span class="chat-admin-time">${chatTime(t.last_message_at)}</span></span>
+        <span class="chat-admin-snippet">${t.last_sender === 'staff' ? 'Replied: ' : ''}${escapeHtml(t.last_body)}</span>
+        ${chatUnread(t) ? '<span class="sr-only">Waiting for a reply</span>' : ''}
+    </button></li>`).join('')}</ul>`;
+}
+
+function chatMessagesHtml() {
+    const list = chatAdmin.messages[chatAdmin.open];
+    if (!list) return '<p class="text-mute" role="status">Loading…</p>';
+    return list.map(m => `<div class="chat-msg chat-msg-${m.sender === 'visitor' ? 'them' : 'us'}${m.sender === 'auto' ? ' chat-msg-auto' : ''}">
+        <p class="chat-msg-body">${escapeHtml(m.body)}</p>
+        <p class="chat-msg-meta">${m.sender === 'auto' ? 'Automatic reply · ' : m.sender === 'staff' ? `${escapeHtml(adminName(m.staff_email))} · ` : ''}${formatActivityTime(m.created_at)}</p>
+    </div>`).join('');
+}
+
+function chatContactHtml(contact) {
+    if (!contact) return 'No email or mobile given';
+    if (/@/.test(contact)) return `<a class="link" href="mailto:${escapeHtml(contact)}">${escapeHtml(contact)}</a>`;
+    if (/^[+\d][\d\s()-]{5,}$/.test(contact)) return `<a class="link" href="tel:${escapeHtml(contact.replace(/[^\d+]/g, ''))}">${escapeHtml(contact)}</a>`;
+    return escapeHtml(contact);
+}
+
+function renderAdminChat() {
+    if (chatAdmin.error) return /chat_threads|chat_settings|does not exist|schema cache/i.test(chatAdmin.error)
+        ? '<p class="measure">The chat isn\'t in the database yet. Run supabase/add-chat.sql in the Supabase SQL Editor.</p>'
+        : `${renderLoadError(chatAdmin.error)}<button type="button" onclick="chatAdmin.error = ''; loadChatAdmin()" class="adm-btn mt-3">Try again</button>`;
+    if (!chatAdmin.threads) return '<p class="text-mute" role="status">Loading…</p>';
+    const s = chatAdmin.settings || { auto_reply: '', auto_reply_on: false };
+    const t = chatAdmin.threads.find(x => x.id === chatAdmin.open);
+    const count = f => chatAdmin.threads.filter(x => f === 'all' || x.status === f).length;
+    return `
+        <details class="chat-auto adm-panel">
+            <summary><span>Automatic reply</span><span class="chat-auto-state">${s.auto_reply_on ? 'On' : 'Off'}</span></summary>
+            <form onsubmit="saveChatAutoReply(event)" class="chat-auto-form">
+                <p class="text-sm text-mute">Sent right after a visitor's first message, before anyone on the team answers.</p>
+                <label class="chat-auto-toggle"><input type="checkbox" name="on"${s.auto_reply_on ? ' checked' : ''}> Send the automatic reply</label>
+                <div class="field"><label for="chat-auto-text">Message</label><textarea id="chat-auto-text" name="text" rows="3" maxlength="2000">${escapeHtml(s.auto_reply)}</textarea></div>
+                <div><button type="submit" class="adm-btn">Save</button>${s.updated_by ? ` <span class="text-xs text-mute">Last changed by ${escapeHtml(adminName(s.updated_by))}</span>` : ''}</div>
+            </form>
+        </details>
+        <div class="chat-admin${t ? ' is-open' : ''}">
+            <div class="chat-admin-side">
+                <div class="zoho-filter" role="group" aria-label="Show">${[['open', 'Open'], ['closed', 'Closed'], ['all', 'All']].map(([id, label]) =>
+                    `<button type="button" aria-pressed="${chatAdmin.filter === id}" onclick="setChatFilter('${id}')">${label} <span>${count(id)}</span></button>`).join('')}</div>
+                <div id="chat-admin-list" class="chat-admin-list">${chatListHtml()}</div>
+            </div>
+            <div class="chat-admin-convo">
+                ${t ? `
+                <div class="chat-admin-head">
+                    <button type="button" onclick="openAdminChat(null)" class="chat-admin-back">&larr; All chats</button>
+                    <div class="chat-admin-who">
+                        <p class="chat-admin-who-name">${escapeHtml(t.name)}${t.golfer_id ? ' <span class="chat-admin-tag">Member</span>' : ''}${t.status === 'closed' ? ' <span class="chat-admin-tag">Closed</span>' : ''}</p>
+                        <p class="text-xs text-mute">${chatContactHtml(t.contact)}${t.page ? ` · from <a class="link" href="${escapeHtml(t.page)}" target="_blank" rel="noopener">${escapeHtml(t.page)}</a>` : ''} · started ${formatActivityTime(t.created_at)}</p>
+                    </div>
+                    <button type="button" onclick="setChatStatus(${t.id}, '${t.status === 'open' ? 'closed' : 'open'}')" class="adm-btn">${t.status === 'open' ? 'Close chat' : 'Reopen'}</button>
+                </div>
+                <div id="chat-admin-msgs" class="chat-admin-msgs" aria-live="polite">${chatMessagesHtml()}</div>
+                <form onsubmit="sendAdminChatReply(event)" class="chat-admin-reply">
+                    <label for="chat-admin-text" class="sr-only">Reply to ${escapeHtml(t.name)}</label>
+                    <textarea id="chat-admin-text" name="body" rows="2" maxlength="2000" required placeholder="Write a reply. Enter sends, Shift+Enter adds a line." onkeydown="chatEnterSends(event)"></textarea>
+                    <button type="submit" class="btn btn-primary">Send</button>
+                </form>` : '<p class="chat-admin-empty">Pick a chat to read and answer it.</p>'}
+            </div>
+        </div>`;
+}
+
+async function openAdminChat(id) {
+    chatAdmin.open = id;
+    renderApp();
+    if (id == null) return;
+    const box = () => document.getElementById('chat-admin-msgs');
+    try { await loadChatMessages(id); } catch (err) { showToast(`Could not load the chat: ${err.message}`); return; }
+    paintChatAdmin();
+    if (box()) box().scrollTop = box().scrollHeight;
+}
+
+function setChatFilter(id) {
+    chatAdmin.filter = id;
+    renderApp();
+}
+
+function chatEnterSends(e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); }
+}
+
+async function sendAdminChatReply(e) {
+    e.preventDefault();
+    const form = e.target, body = form.body.value.trim(), button = form.querySelector('button[type="submit"]');
+    if (!body || button.disabled) return;
+    button.disabled = true;
+    const { error } = await sb.rpc('chat_reply', { p_thread: chatAdmin.open, p_body: body });
+    button.disabled = false;
+    if (error) { showToast(`Not sent: ${error.message}`); return; }
+    form.body.value = '';
+    await loadChatAdmin();
+    const box = document.getElementById('chat-admin-msgs');
+    if (box) box.scrollTop = box.scrollHeight;
+}
+
+async function setChatStatus(id, status) {
+    const { error } = await sb.rpc('chat_set_status', { p_thread: id, p_status: status });
+    if (error) { showToast(`Not changed: ${error.message}`); return; }
+    const t = chatAdmin.threads.find(x => x.id === id);
+    if (t) Object.assign(t, { status, staff_read_at: new Date().toISOString() });
+    if (status === 'closed' && chatAdmin.filter === 'open') chatAdmin.open = null;
+    renderApp();
+    showToast(status === 'closed' ? 'Chat closed. It opens again if the visitor writes.' : 'Chat reopened.');
+}
+
+async function saveChatAutoReply(e) {
+    e.preventDefault();
+    const form = e.target;
+    const change = { auto_reply: form.text.value.trim(), auto_reply_on: form.on.checked, updated_by: currentAdmin().email, updated_at: new Date().toISOString() };
+    if (change.auto_reply_on && !change.auto_reply) { showToast('Write the automatic reply, or turn it off.'); return; }
+    const { error } = await sb.from('chat_settings').update(change).eq('id', 1);
+    if (error) { showToast(`Not saved: ${error.message}`); return; }
+    chatAdmin.settings = { ...chatAdmin.settings, ...change };
+    renderApp();
+    showToast(change.auto_reply_on ? 'Automatic reply saved.' : 'Automatic reply turned off.');
+}
+
 // --- Staff: who gets the admin, and as what (master admins only). Each person still signs up once with their
 // work email and confirms it; their password is theirs, kept by Supabase ---
 function renderAdminUsers({ staff }) {
@@ -7130,3 +7343,151 @@ function exportAdminQuotes() {
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGolferModal(); });
 window.addEventListener('DOMContentLoaded', refreshGolferUI);
+
+// ==========================================
+// CHAT BUBBLE (2026-12-13): on every page of the site, bottom right. A visitor writes to the team, gets the automatic
+// reply, and sees Marketing's answers here (the admin's Chat). Their browser keeps the conversation's id and secret
+// token, so it carries on across pages and visits; the database (supabase/add-chat.sql) checks the token.
+// ==========================================
+const CHAT_KEY = 'gcph-chat';
+const siteChat = { id: null, token: null, seen: 0, messages: [], open: false, timer: 0, sending: false, polled: 0 };
+
+function loadSiteChat() {
+    try { Object.assign(siteChat, JSON.parse(localStorage.getItem(CHAT_KEY)) || {}); } catch (e) {}
+}
+function saveSiteChat() {
+    try { localStorage.setItem(CHAT_KEY, JSON.stringify({ id: siteChat.id, token: siteChat.token, seen: siteChat.seen })); } catch (e) {}
+}
+
+function mountSiteChat() {
+    if (!sb || document.getElementById('chat-fab')) return;
+    loadSiteChat();
+    document.body.insertAdjacentHTML('beforeend', `
+        <button type="button" id="chat-fab" class="chat-fab" onclick="toggleSiteChat()" aria-expanded="false" aria-controls="chat-panel" aria-label="Chat with us">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.4A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.6"/></svg>
+            <span class="chat-fab-dot" hidden></span>
+        </button>
+        <section id="chat-panel" class="chat-panel" role="dialog" aria-modal="false" aria-labelledby="chat-panel-title" hidden>
+            <header class="chat-head">
+                <div>
+                    <h2 id="chat-panel-title" class="chat-title">Chat with us</h2>
+                    <p class="chat-sub">The Golfcarts.ph team</p>
+                </div>
+                <button type="button" class="chat-close" onclick="toggleSiteChat(false)" aria-label="Close the chat">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                </button>
+            </header>
+            <div id="chat-panel-body" class="chat-panel-body"></div>
+        </section>`);
+    if (siteChat.id) pollSiteChat();
+    // Every 5 seconds while the chat is open; every 30 while it's closed, for the dot on the bubble
+    siteChat.timer = setInterval(() => { if (siteChat.id && !document.hidden && (siteChat.open || Date.now() - siteChat.polled > 30000)) pollSiteChat(); }, 5000);
+}
+
+function toggleSiteChat(open) {
+    const panel = document.getElementById('chat-panel'), fab = document.getElementById('chat-fab');
+    siteChat.open = open === undefined ? panel.hidden : open;
+    panel.hidden = !siteChat.open;
+    fab.setAttribute('aria-expanded', String(siteChat.open));
+    document.body.classList.toggle('chat-open', siteChat.open);
+    if (!siteChat.open) { fab.focus({ preventScroll: true }); return; }
+    renderSiteChat();
+    if (siteChat.id) pollSiteChat();
+    const first = panel.querySelector('textarea, input:not([type="hidden"])');
+    if (first && innerWidth >= 768) first.focus({ preventScroll: true });
+}
+
+function renderSiteChat() {
+    const body = document.getElementById('chat-panel-body');
+    if (!body) return;
+    if (!siteChat.id) {
+        const g = currentGolfer();
+        body.innerHTML = `
+            <div class="chat-msgs"><div class="chat-msg chat-msg-them"><p class="chat-msg-body">Hi! Ask us anything about our carts, prices, parts or service, and our team will answer you here.</p></div></div>
+            <form class="chat-start" onsubmit="startSiteChat(event)" data-no-prefill novalidate>
+                <div class="field"><label for="chat-name">Your name</label><input id="chat-name" name="name" required maxlength="80" autocomplete="name" value="${escapeHtml(g ? g.name : '')}"></div>
+                <div class="field"><label for="chat-contact">Email or mobile <span class="text-mute">(optional)</span></label><input id="chat-contact" name="contact" maxlength="120" autocomplete="email" value="${escapeHtml(g ? g.email || g.phone : '')}"></div>
+                <div class="field"><label for="chat-message">Message</label><textarea id="chat-message" name="body" required rows="3" maxlength="2000"></textarea></div>
+                <p class="chat-error" role="alert"></p>
+                <button type="submit" class="btn btn-primary w-full">Start chat</button>
+            </form>`;
+        return;
+    }
+    body.innerHTML = `
+        <div class="chat-msgs" id="chat-msgs" aria-live="polite">${siteChatMessagesHtml()}</div>
+        <form class="chat-compose" onsubmit="sendSiteChat(event)">
+            <label for="chat-compose-text" class="sr-only">Your message</label>
+            <textarea id="chat-compose-text" name="body" rows="1" maxlength="2000" required placeholder="Write a message" onkeydown="chatEnterSends(event)"></textarea>
+            <button type="submit" class="chat-send" aria-label="Send">
+                <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3.4 2.6a.75.75 0 0 0-1 .9L4.3 10l-1.9 6.5a.75.75 0 0 0 1 .9l14-6.7a.75.75 0 0 0 0-1.4l-14-6.7ZM5.6 10.75h5.65a.75.75 0 0 0 0-1.5H5.6L4.3 4.6 15.4 10 4.3 15.4l1.3-4.65Z"/></svg>
+            </button>
+        </form>`;
+    const box = document.getElementById('chat-msgs');
+    box.scrollTop = box.scrollHeight;
+}
+
+function siteChatMessagesHtml() {
+    if (!siteChat.messages.length) return '<p class="text-mute text-sm" role="status">Loading…</p>';
+    return siteChat.messages.map(m => `<div class="chat-msg chat-msg-${m.sender === 'visitor' ? 'us' : 'them'}">
+        <p class="chat-msg-body">${escapeHtml(m.body)}</p>
+        <p class="chat-msg-meta">${m.sender === 'auto' ? 'Automatic reply · ' : m.sender === 'staff' ? 'Golfcarts.ph · ' : ''}${new Date(m.created_at).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</p>
+    </div>`).join('');
+}
+
+// Reads the conversation: shows new messages when the chat is open, or the dot on the bubble when a reply came in
+async function pollSiteChat() {
+    siteChat.polled = Date.now();
+    const { data, error } = await sb.rpc('chat_fetch', { p_id: siteChat.id, p_token: siteChat.token });
+    if (error) return;
+    if (!data.length) { Object.assign(siteChat, { id: null, token: null, seen: 0, messages: [] }); saveSiteChat(); if (siteChat.open) renderSiteChat(); return; } // removed by the team
+    const changed = data.length !== siteChat.messages.length;
+    siteChat.messages = data;
+    const last = data[data.length - 1].id;
+    if (siteChat.open) { if (last !== siteChat.seen) { siteChat.seen = last; saveSiteChat(); } }
+    document.querySelector('.chat-fab-dot').hidden = siteChat.open || !data.some(m => m.sender === 'staff' && m.id > siteChat.seen);
+    const box = document.getElementById('chat-msgs');
+    if (box && changed) {
+        const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+        box.innerHTML = siteChatMessagesHtml();
+        if (atEnd) box.scrollTop = box.scrollHeight;
+    }
+}
+
+async function startSiteChat(e) {
+    e.preventDefault();
+    const form = e.target, error = form.querySelector('.chat-error'), button = form.querySelector('button[type="submit"]');
+    const name = form.name.value.trim(), contact = form.contact.value.trim(), body = form.body.value.trim();
+    if (!name) { error.textContent = 'Enter your name.'; form.name.focus(); return; }
+    if (!body) { error.textContent = 'Write your message.'; form.body.focus(); return; }
+    if (siteChat.sending) return;
+    siteChat.sending = true;
+    button.disabled = true;
+    error.textContent = '';
+    const { data, error: failed } = await sb.rpc('chat_start', { p_name: name, p_contact: contact, p_page: location.pathname + location.search, p_body: body });
+    siteChat.sending = false;
+    button.disabled = false;
+    if (failed || !data || !data[0]) { error.textContent = failed && /enter|too many/i.test(failed.message) ? failed.message : 'Your message could not be sent. Please try again.'; return; }
+    Object.assign(siteChat, { id: data[0].id, token: data[0].token, messages: [] });
+    saveSiteChat();
+    renderSiteChat();
+    await pollSiteChat();
+    const text = document.getElementById('chat-compose-text');
+    if (text && innerWidth >= 768) text.focus({ preventScroll: true });
+}
+
+async function sendSiteChat(e) {
+    e.preventDefault();
+    const form = e.target, body = form.body.value.trim();
+    if (!body || siteChat.sending) return;
+    siteChat.sending = true;
+    const { error } = await sb.rpc('chat_send', { p_id: siteChat.id, p_token: siteChat.token, p_body: body });
+    siteChat.sending = false;
+    if (error) { showToast(/too fast|enter/i.test(error.message) ? error.message : 'Your message could not be sent. Please try again.'); return; }
+    form.body.value = '';
+    await pollSiteChat();
+    const box = document.getElementById('chat-msgs');
+    if (box) box.scrollTop = box.scrollHeight;
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && siteChat.open) toggleSiteChat(false); });
+mountSiteChat();
