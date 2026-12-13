@@ -112,7 +112,8 @@ function listFiles(dir) {
 }
 
 async function convertImages() {
-    const files = listFiles(out('image')).filter(f => /\.(png|jpe?g)$/i.test(f));
+    // (not the paint maps: recolor.js reads their pixels, and a lossy copy left their soft edges blocky)
+    const files = listFiles(out('image')).filter(f => /\.(png|jpe?g)$/i.test(f) && !/[\\/]builds[\\/]masks[\\/]/.test(f));
     const map = new Map();
     let saved = 0;
     let next = 0;

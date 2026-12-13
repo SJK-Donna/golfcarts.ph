@@ -5,6 +5,7 @@
 // Output, in image/Products/builds/lifted/:
 //   <camera>-chassis.png   the chassis's wheels, fenders and lift kit, at the build photos' size (1600 x 1200), greyed to
 //                          the carts' black trim; its body parts above the wheels are left out (the cart's own cover them)
+//   <camera>-chassis-street.png   the same, its far rear tire a street tire (under a whole 12" wheel on a street tire)
 //   <photo>-cut.png        which of the build photo is kept over it (opaque): the cart, without its wheels, the backdrop
 //                          or what is below the body
 //   <camera>-guard.png,    the lift add-ons (2026-12-03, the user's choice: shown or not with their ticks), cut from the
@@ -117,8 +118,15 @@ const TIRES = [[625, 655, 118, 128], [165, 567, 66, 116]];
 const inEllipse =(x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
 
 // (with a rim render, `rim`: only its near wheels, to lay over the chassis layer)
-async function chassisLayer(cam, rim) {
+// (`streetRear`: the chassis under a whole 12" wheel on a street tire, 2026-12-10, the user's report: the far rear tire under
+// the cart stayed knobby: its far rear tire from a street-tire render of the same scene, the black-rimmed one)
+const FAR_REAR = [470, 600, 52, 46];
+async function chassisLayer(cam, rim, streetRear) {
     const { data, info } = await sharp(path.join(dir, rim ? `rims/${rim}.jpg` : 'chassis-source.jpg')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (streetRear) {
+        const other = await sharp(path.join(dir, 'rims/gridlock-gloss-225.jpg')).ensureAlpha().raw().toBuffer();
+        for (let i = 0; i < data.length; i += 4) { const p = i / 4; if (inEllipse(p % info.width, (p / info.width) | 0, ...FAR_REAR)) other.copy(data, i, i, i + 4); }
+    }
     // (a street-tire render also brings its far front tire, over the chassis's off-road one: kept where either photo has tire)
     const street = /-(morpheus|225)$/.test(rim || '') && (await sharp(path.join(dir, 'chassis-source.jpg')).ensureAlpha().raw().toBuffer());
     const backdrop = (d, i) => {
@@ -129,7 +137,9 @@ async function chassisLayer(cam, rim) {
         const p = i / 4, x = p % info.width, y = (p / info.width) | 0;
         // the studio backdrop and its floor shadow go (soft-edged), but never the near tires' chrome rims
         let a = backdrop(data, i);
-        if (TIRES.some(t => inEllipse(x, y, ...t))) a = 255;
+        // (only the rims are kept whole: the tires' ellipses reach past the tire, and kept the backdrop there opaque, a
+        // light patch with a hard edge by the tire's foot; 2026-12-10, the user's report: the wheels looked edited)
+        if (TIRES.some(t => inEllipse(x, y, ...t))) { if (CHASSIS_RIMS.some(([cx, cy, rx, ry]) => inEllipse(x, y, cx, cy, rx * 1.1, ry * 1.1))) a = 255; }
         else if (street && inEllipse(x, y, 965, 600, 120, 135) && y > 477) a = Math.max(a, backdrop(street, i));
         else if (rim) a = 0;
         // the chassis's own body (front cowl, seat base) goes; its far front tire, behind the cowl, stays
@@ -199,11 +209,32 @@ async function cutLayer(photo, cam) {
         const q = queue[head++], x = q % W;
         if (x > 0) visit(q - 1); if (x < W - 1) visit(q + 1); if (q >= W) visit(q - W); if (q < W * (H - 1)) visit(q + W);
     }
+    // ...and the backdrop that the old wheels shut off from the edge (2026-12-10, the user's report: a white sliver by the
+    // rear wheel and a white line under the rocker, over the chassis): light pixels, and the floor's grey in the shade
+    // under the body, joined to what is cut away under it, low down only (below the rocker's dark edge, so a white body stays)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (y > cam.cut(x) && !reached[y * W + x]) { reached[y * W + x] = 1; queue[tail++] = y * W + x; }
+    const floor = r => { const mn = Math.min(data[r * 4], data[r * 4 + 1], data[r * 4 + 2]), mx = Math.max(data[r * 4], data[r * 4 + 1], data[r * 4 + 2]); return mn > 120 && mx - mn < 14; };
+    while (head < tail) {
+        const q = queue[head++], x = q % W;
+        const low = r => r >= W * 820 && (bg[r] < 255 || floor(r) || Math.floor(r / W) > cam.cut(r % W));
+        for (const r of [x > 0 && q - 1, x < W - 1 && q + 1, q >= W && q - W, q < W * (H - 1) && q + W]) if (r !== false && !reached[r] && low(r)) { reached[r] = 1; queue[tail++] = r; }
+    }
+    // The body's edges over the chassis fade out over F px (2026-12-10, the user's report: the rocker's seams and the
+    // fender's edge looked edited): the cut, its steps smoothed (the mean over +-12 px), and each tire's hole
+    const F = 10, cutS = [];
+    for (let x = 0; x < W; x++) { let s = 0; for (let k = -12; k <= 12; k++) s += cam.cut(Math.min(W - 1, Math.max(0, x + k))); cutS.push(Math.min(cam.cut(x), s / 25)); }
+    const ramp = v => Math.min(1, Math.max(0, v / F));
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
-        let a = reached[y * W + x] ? bg[y * W + x] : 255;
-        if (y > cam.cut(x)) a = 0;
-        for (const [cx, cy, rx, ry, up, body] of cam.holes) if (inEllipse(x, y, cx, cy, rx, ry) && y > cy - ry * up && !(body && y <= lineAt(body, x))) a = 0;
+        // (low down, all of it: the floor shadow's soft edge under the body showed as a grey band over the chassis)
+        let a = reached[y * W + x] ? (y > 820 ? 0 : bg[y * W + x]) : 255;
+        a *= ramp(cutS[x] - y);
+        for (const [cx, cy, rx, ry, up, body] of cam.holes) {
+            if (body && y <= lineAt(body, x)) continue;
+            const d = Math.sqrt(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2);
+            if (d < 1 + F / Math.min(rx, ry)) a *= Math.max(ramp((d - 1) * Math.min(rx, ry)), ramp(cy - ry * up - y));
+        }
+        a = Math.round(a);
         out[i] = out[i + 1] = out[i + 2] = 255; out[i + 3] = a;
     }
     return sharp(out, { raw: { width: W, height: H, channels: 4 } }).png();
@@ -304,6 +335,7 @@ const check = process.argv[2];
 for (const [name, cam] of Object.entries(CAMERAS)) {
     const chassis = await (await chassisLayer(cam)).toBuffer();
     await sharp(chassis).toFile(path.join(dir, `${name}-chassis.png`));
+    await (await chassisLayer(cam, null, true)).toFile(path.join(dir, `${name}-chassis-street.png`));
     for (const rim of RIM_RENDERS) await (await chassisLayer(cam, rim)).toFile(path.join(dir, `${name}-rim-${rim}.png`));
     console.log(`'${name}': ${JSON.stringify(await rimSpots(cam, chassis)).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\S)/g, ', ').replace(/"/g, "'")},`);
     const guard = await (await accessoryLayer('guard', cam.guard)).toBuffer(), step = await (await accessoryLayer('step', cam.step)).toBuffer();

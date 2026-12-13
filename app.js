@@ -8079,7 +8079,8 @@ function liftRimLayer(lift) {
     const face = o.wheels && rimFace(o.wheels), rim = face && face.key.replace(/^\d+-/, '');
     const tire = (WHEEL_TIRE_KEYS.find(([re]) => re.test(String(o.wheels).replace(/^.+? with /, ''))) || [])[1];
     // (a street tire on a 12" rim is drawn whole instead: the renders are on the off-road tires)
-    const pick = !(face && face.whole) && [`${rim}-${tire}`, rim].find(k => rim && LIFT_RIM_RENDERS.has(k));
+    // (a Morpheus with no render of its own, the Gridlock Gloss: its 225/30 one, a street tire too, 2026-12-10)
+    const pick = !(face && face.whole) && [`${rim}-${tire}`, tire === 'morpheus' && `${rim}-225`, rim].find(k => rim && k && LIFT_RIM_RENDERS.has(k));
     return pick ? lift.chassis.replace(/-chassis\..*$/, `-rim-${pick}.png`) : null;
 }
 const LIFT_RIMS = {
@@ -8132,9 +8133,12 @@ function buildPanelPhoto(product, photo) {
     if (!lift) return `<div class="build-panel-photo"><img src="${attrText(photo)}" alt="${alt}" onload="placeBuildPanel()">${buildPanelWheels(product)}</div>`;
     const addOns = (detailBuild.options || {}).liftAddOns || [];
     // (half the lift up for the cart, half down for the chassis, so the canopy stays in the frame)
+    // (a whole wheel on a street tire: the chassis whose far rear tire is a street tire too; scripts/build-lift.mjs)
+    const wheels = (detailBuild.options || {}).wheels, face = wheels && rimFace(wheels);
+    const chassis = face && face.whole && !face.offroad ? lift.chassis.replace(/-chassis\./, '-chassis-street.') : lift.chassis;
     const layers = (img) => `
         <img src="${attrText(photo)}" ${img} style="-webkit-mask-image:url('${lift.cut}'); mask-image:url('${lift.cut}')">
-        <img class="build-panel-chassis" src="${lift.chassis}" alt="">${liftRimLayer(lift) ? `<img class="build-panel-chassis build-panel-rims" src="${liftRimLayer(lift)}" alt="">` : buildPanelWheels(product)}
+        <img class="build-panel-chassis" src="${chassis}" alt="">${liftRimLayer(lift) ? `<img class="build-panel-chassis build-panel-rims" src="${liftRimLayer(lift)}" alt="">` : buildPanelWheels(product)}
         ${addOns.includes('GC Brush Guard') ? `<img class="build-panel-add-on" src="${lift.guard}" alt="">` : ''}
         ${addOns.includes('Nerf Bar') ? `<img class="build-panel-add-on" src="${lift.step}" alt="">` : ''}`;
     const style = `--lift:${(lift.lift / 24).toFixed(3)}%`;
@@ -8156,6 +8160,21 @@ function tireInches(tire, size) {
 }
 // The chosen rim's photo, the rim's outer lip in it [cx, cy, rx, ry], the photo's size, and how much of the tire's height
 // the rim fills. The product photos show the wheel's face to the right; the cart's near wheels face left, so it is mirrored
+// The Kruizer and Kraken photos' turned wheel (by photo, wheel-<key>.jpg): its tire's face [cx, cy, rx, ry], the photo's
+// size and the wheel's outline box [left, top, right, bottom] (printed by scripts/cut-wheels.mjs, as the 215/35 photos'
+// box in rimFace is)
+const PAIR_FACES = {
+    '12-athena-chrome-kraken': [579, 231, 117, 202, 725, 470, [368, 29, 696, 432]], '12-athena-chrome-kruizer': [594, 212, 106, 184, 728, 433, [440, 28, 700, 395]], '12-athena-gloss-kraken': [579, 230, 117, 201, 725, 470, [354, 29, 696, 431]],
+    '12-athena-gloss-kruizer': [594, 213, 107, 185, 729, 435, [445, 28, 701, 397]], '12-athena-machined-kraken': [579, 230, 117, 201, 725, 470, [354, 29, 696, 431]], '12-athena-machined-kruizer': [592, 213, 108, 186, 728, 437, [458, 27, 700, 399]],
+    '12-gridlock-gloss-kraken': [582, 230, 117, 202, 729, 470, [387, 28, 699, 432]], '12-gridlock-gloss-kruizer': [594, 213, 107, 185, 729, 436, [445, 28, 701, 398]], '12-gridlock-machined-kraken': [582, 230, 117, 202, 729, 470, [385, 28, 699, 432]],
+    '12-gridlock-machined-kruizer': [594, 213, 107, 185, 729, 435, [445, 28, 701, 397]], '12-hela-kraken': [582, 230, 117, 202, 729, 470, [385, 28, 699, 432]], '12-hela-kruizer': [566, 206, 104, 179, 698, 427, [394, 27, 670, 385]],
+    '12-mercury-kraken': [579, 230, 117, 201, 725, 470, [384, 29, 696, 431]], '12-mercury-kruizer': [593, 211, 107, 184, 728, 433, [446, 27, 700, 395]], '12-talon-kraken': [579, 229, 117, 201, 725, 470, [384, 28, 696, 430]],
+    '12-talon-kruizer': [593, 212, 106, 184, 727, 433, [445, 28, 699, 395]], '12-triton-kraken': [580, 230, 116, 201, 725, 470, [396, 29, 696, 430]], '12-triton-kruizer': [590, 211, 106, 183, 724, 432, [434, 28, 696, 394]],
+    '14-aerion-chrome-kraken': [753, 301, 154, 266, 943, 622, [523, 35, 907, 566]], '14-aerion-gloss-kraken': [435, 158, 92, 158, 533, 333, [293, 0, 527, 316]], '14-athena-chrome-kraken': [564, 225, 115, 198, 707, 467, [399, 27, 679, 423]],
+    '14-athena-gloss-kraken': [442, 154, 86, 149, 532, 320, [274, 5, 528, 303]], '14-atlas-gunmetal-kraken': [394, 147, 73, 127, 486, 303, [249, 20, 467, 273]], '14-gridlock-gloss-kraken': [512, 204, 104, 179, 641, 425, [364, 25, 616, 383]],
+    '14-gridlock-machined-kraken': [512, 204, 104, 179, 642, 425, [364, 25, 616, 383]], '14-mercury-kraken': [450, 157, 89, 153, 544, 322, [283, 4, 539, 310]], '14-nokken-carbon-kraken': [570, 208, 105, 181, 703, 436, [377, 27, 675, 389]],
+    '14-nokken-chrome': [488, 162, 93, 160, 586, 335, [317, 2, 581, 321]], '14-talon-kraken': [551, 226, 115, 199, 694, 468, [380, 27, 666, 424]], '14-triton-kraken': [577, 229, 117, 202, 723, 476, [396, 27, 694, 430]],
+    '14-zeus-kraken': [472, 159, 92, 159, 565, 332, [286, 0, 564, 317]] };
 function rimFace(name) {
     if (/^8/.test(name)) return { key: 'steel', src: 'image/Options/wheel-8-steel.jpg', at: [277, 307, 54, 56], w: 500, h: 448, fill: 0.58 };
     if (/^10"/.test(name)) return { key: 'gunmetal', src: 'image/Options/wheel-10-5spoke-gunmetal.jpg', at: [403, 363, 148, 208], w: 653, h: 722, fill: 0.61 };
@@ -8166,6 +8185,11 @@ function rimFace(name) {
     const rim = /^Nokken(?! (Gloss|Carbon))/.test(p.rim) ? 'nokken-chrome' : (WHEEL_RIM_KEYS.find(([re]) => re.test(p.rim)) || [])[1];
     if (!rim) return null;
     const fill = Math.min(0.82, (p.size + 0.7) / tireInches(p.tire, p.size));
+    // (a Kraken, 2026-12-10, the user's report: changing the tire changed nothing: lifted, the chassis's own off-road
+    // tires showed: its own photo's turned wheel, whole, as a Kruizer's is below; `offroad`: the far rear stays knobby)
+    const kr = /^Kraken/i.test(p.tire) && PAIR_FACES[rim === 'nokken-chrome' ? '14-nokken-chrome' : `${p.size}-${rim}-kraken`];
+    if (kr) return { key: `${p.size}-${rim}-kraken`, src: `image/Options/wheel-${rim === 'nokken-chrome' ? '14-nokken-chrome' : `${p.size}-${rim}-kraken`}.jpg`,
+        at: [kr[0], kr[1], kr[2] * 155 / 249 / (191 / 335), kr[3]], w: kr[4], h: kr[5], fill, whole: kr.slice(0, 4), box: kr[6], offroad: true };
     if (rim === 'nokken-chrome') return { key: rim, src: 'image/Options/wheel-14-nokken-chrome.jpg', at: [160, 162, 110, 110], w: 586, h: 335, fill };
     const src = `image/Options/wheel-${p.size}-${rim}-${p.size === 12 ? '215' : '225'}.jpg`;
     // Each size's photos are shot alike; the 14" Gridlock and Triton ones are framed differently
@@ -8175,9 +8199,13 @@ function rimFace(name) {
         : { at: [410, 370, 159, 260], w: 626, h: 724 };
     // A 12" rim on a street tire (215/35-12, Kruizer 205/40-R12) is drawn whole, tire and all, from its 215/35 photo
     // (2026-12-09, the user's report: the tire never changed, only the rim). `whole`: the tire's face in that photo
-    // [cx, cy, rx, ry]; its tread shows to the left of it. The Kruizer is shown on the 215/35 photo's tire (both
-    // low-profile street tires; the user's Kruizer photos are framed each their own way)
-    const whole = p.size === 12 && !isOffroad12(p.tire) ? { whole: [407, 362, 191, 335] } : {};
+    // [cx, cy, rx, ry]; its tread shows to the left of it; `box`: the whole wheel's outline [left, top, right, bottom]
+    const whole = p.size === 12 && !isOffroad12(p.tire) ? { whole: [407, 362, 191, 335], box: [27, 28, 597, 697] } : {};
+    // (a Kruizer, 2026-12-10, the user's report: changing the tire changed nothing: its own photo's turned wheel, cut out
+    // by scripts/cut-wheels.mjs; its rim is shaped as the 215/35 photos' is, to the tire's face)
+    const kz = whole.whole && /Kruizer/.test(p.tire) && PAIR_FACES[`12-${rim}-kruizer`];
+    if (kz) return { key: `${p.size}-${rim}-kruizer`, src: `image/Options/wheel-12-${rim}-kruizer.jpg`, at: [kz[0], kz[1], kz[2] * 155 / 249 / (191 / 335), kz[3]],
+        w: kz[4], h: kz[5], fill, whole: kz.slice(0, 4), box: kz[6], under: { src, w: 626, h: 725, ...whole } };
     return { key: `${p.size}-${rim}`, src, ...shot, fill, ...whole };
 }
 let buildPanelWheelsDrawn = 0;
@@ -8193,30 +8221,41 @@ function buildPanelWheels(product) {
     const k = face.fill / spot.fill;
     const id = `build-panel-w${++buildPanelWheelsDrawn}`; // ids of its own, each time it is drawn
     // A whole wheel (`face.whole`): the photo's wheel, cut from its white backdrop (scripts/cut-wheels.mjs), over each
-    // near wheel, mirrored: its tire's height on the old tire's (the old rim's lip over how much of the tire it fills,
-    // measured: the lifted chassis's rims fill 0.6 of the front tire and 0.67 of the rear; a build photo's, its `fill`),
-    // and as wide as that, as the old rim is to the photo's rim (a tire's face is the shape of its rim's); a rear tire at
-    // least as wide as it reaches (`rearTire`; the lifted chassis's, 1.52 times its rim's)
+    // near wheel, mirrored: its tire's height on the old tire's (the old rim's lip over how much of the tire it fills, a
+    // build photo's `fill`), and as wide as that, as the old rim is to the photo's rim (a tire's face is the shape of its
+    // rim's); a rear tire at least as wide as it reaches (`rearTire`). Lifted, on the chassis's tires' outlines (below)
     if (face.whole) {
-        const [wx, wy, wrx, wry] = face.whole, [, , prx, pry] = face.at;
-        const cut = face.src.replace('image/Options/', 'image/Options/cut/').replace(/\.jpg$/, '.png');
-        return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">${spot.wheels.map(([cx, cy, rx, ry], n) => {
-            const sy = ry / (lift ? [0.6, 0.67][n] : spot.fill) / wry;
-            // (the lifted chassis's tires sit a little above their rims' centres: 7 and 9 px at the 2+2's size)
-            const y = cy - (lift ? [0.07, 0.12][n] * ry : 0);
-            const reach = n ? (lift ? rx * 1.52 : spot.rearTire || 0) : 0;
-            const sx = Math.max(sy * (rx / ry) / (prx / pry), reach / wrx);
+        const [, , wrx, wry] = face.whole, [, , prx, pry] = face.at;
+        // each wheel: its face's centre on the cart and its half width and height there. (A Kruizer's turned wheel shows
+        // less tread than the cart's old tires, the lifted chassis's knobby ones most: the same rim's 215/35 wheel goes
+        // under it, face on face, and only its street tread shows past it)
+        const layers = [face.under, face].filter(Boolean).map(g => ({ g, cut: g.src.replace('image/Options/', 'image/Options/cut/').replace(/\.jpg$/, '.png') }));
+        const put = (x, y, hw, hh) => layers.map(({ g, cut }) => `
+        <image href="${cut}" width="${g.w}" height="${g.h}" transform="translate(${x} ${(+y).toFixed(1)}) scale(${(-hw / g.whole[2]).toFixed(4)} ${(hh / g.whole[3]).toFixed(4)}) translate(${-g.whole[0]} ${-g.whole[1]})"/>`).join('');
+        // (lifted, 2026-12-10, the user's report: the chassis's knobby tires showed around the new ones, and the backdrop
+        // through a gap above the rear one: each near wheel's outline on the knobby tire's whole outline, measured in the
+        // chassis photo (scripts/build-lift.mjs chassis-source.jpg) from its rim's centre, in rim heights (CHASSIS_RIMS):
+        // [left, top, right, bottom], front and rear, a little past the edge)
+        const fit = box => layers.map(({ g, cut }) => {
+            const [x0, y0, x1, y1] = box, [gx0, gy0, gx1, gy1] = g.box;
             return `
-        <image href="${cut}" width="${face.w}" height="${face.h}" transform="translate(${cx} ${y.toFixed(1)}) scale(${(-sx).toFixed(4)} ${sy.toFixed(4)}) translate(${-wx} ${-wy})"/>`;
-        }).join('')}${lift && spot.far ? `
-        <image href="${cut}" width="${face.w}" height="${face.h}" transform="translate(${spot.far[0]} ${spot.far[1]}) scale(${(-spot.far[2] / wrx).toFixed(4)} ${(spot.far[3] / wry).toFixed(4)}) translate(${-wx} ${-wy})"/>` : ''}${!lift && spot.farFront ? (() => {
+        <image href="${cut}" width="${g.w}" height="${g.h}" transform="translate(${x1.toFixed(1)} ${y0.toFixed(1)}) scale(${(-(x1 - x0) / (gx1 - gx0)).toFixed(4)} ${((y1 - y0) / (gy1 - gy0)).toFixed(4)}) translate(${-gx0} ${-gy0})"/>`;
+        }).join('');
+        const LIFT_TIRES = [[-1.08, -1.81, 1.94, 1.67], [-0.88, -2.12, 1.86, 1.38]];
+        return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">${spot.wheels.map(([cx, cy, rx, ry], n) => {
+            if (lift) return fit(LIFT_TIRES[n].map((v, k) => (k % 2 ? cy : cx) + v * ry));
+            const sy = ry / spot.fill / wry;
+            const reach = n ? spot.rearTire || 0 : 0;
+            const sx = Math.max(sy * (rx / ry) / (prx / pry), reach / wrx);
+            return put(cx, cy, sx * wrx, sy * wry);
+        }).join('')}${lift && spot.far ? put(spot.far[0], spot.far[1], spot.far[2], spot.far[3]) : ''}${!lift && spot.farFront ? (() => {
             // (not lifted: the far front wheel on its rim's lip, as tall as the old tire, top to bottom, so none of it shows
             // above the new one, as wide as its rim's shape says, and clipped where the bumper and body hide it)
             const [cx, , rx, ry] = spot.farFront, [bx, by, bt, tx, ty, bottom] = spot.farHid;
-            const sy = (bottom - ty + 4) / 2 / wry, sx = sy * (rx / ry) / (prx / pry);
+            const hh = (bottom - ty + 4) / 2, hw = hh * (rx / ry) / (prx / pry) * (wrx / wry);
             return `
         <clipPath id="${id}-far"><path d="M0 1200V${by}H${bx}V${bt}L${tx} ${ty}H1600V1200Z"/></clipPath>
-        <g clip-path="url(#${id}-far)"><image href="${cut}" width="${face.w}" height="${face.h}" transform="translate(${cx} ${(ty - 4 + bottom) / 2}) scale(${(-sx).toFixed(4)} ${sy.toFixed(4)}) translate(${-wx} ${-wy})"/></g>`;
+        <g clip-path="url(#${id}-far)">${put(cx, (ty - 4 + bottom) / 2, hw, hh)}</g>`;
         })() : ''}
     </svg>`;
     }

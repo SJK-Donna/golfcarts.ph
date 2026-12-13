@@ -354,7 +354,7 @@ const MASKS = {
         // (2026-12-02: and the hood's top strip under the windshield, where the windshield's grey reflections are, or a
         // light colour showed a ragged green-and-grey edge there)
         body: { any: [{ hue: [158, 22], sat: [0.12, 1], light: [0.03, 0.92] }, { hue: [158, 30], sat: [0.25, 1], light: [0.008, 0.03] }], close: 4, minArea: 600, fillHoles: 300, polys: L42_BODY,
-            also: [{ sat: [0, 0.4], light: [0.3, 0.97], polys: [[[1070, 600], [1150, 596], [1200, 598], [1245, 604], [1275, 616], [1300, 630], [1345, 641], [1378, 662], [1382, 690], [1350, 690], [1300, 660], [1250, 640], [1150, 625], [1070, 625]]] }], smooth: 3 },
+            also: [{ sat: [0, 0.4], light: [0.3, 0.97], polys: [[[1070, 600], [1150, 596], [1200, 598], [1245, 604], [1275, 616], [1300, 630], [1345, 641], [1378, 662], [1382, 690], [1350, 690], [1300, 660], [1250, 640], [1150, 625], [1070, 625]]] }], smooth: 6 },
         // Its roof (2026-11-30: the Elite comes in a black or beige canopy, the website audit), not the speaker bar under it
         // (2026-12-01: the outline reaches the raised top at the back, and the roof's light highlights count, or a
         // beige or white roof kept grey patches) (2026-12-03: and down to the roof's lower rim, measured on the photo; the
@@ -580,6 +580,13 @@ for (const [name, spec] of Object.entries(MASKS)) {
     }
     const out = Buffer.alloc(w * h * 3);
     parts.forEach((m, c) => { if (m) for (let i = 0; i < w * h; i++) out[i * 3 + c] = m[i] ? 255 : 0; });
+    // The body's edge anti-aliased (2026-12-10, the user's report: a white body showed its outline in pixel steps
+    // beside the black trim, where recolor.js can't tell the dark paint from the trim to soften it): blurred, which
+    // evens out the steps along a shallow edge, then steepened again so the edge is about 2 px wide
+    if (parts[0]) {
+        const soft = await sharp(Buffer.from(parts[0].map(v => (v ? 255 : 0))), { raw: { width: w, height: h, channels: 1 } }).blur(2).raw().toBuffer({ resolveWithObject: true });
+        for (let i = 0; i < w * h; i++) out[i * 3] = Math.max(0, Math.min(255, Math.round((soft.data[i * soft.info.channels] - 127.5) * 2.5 + 127.5)));
+    }
     const maskFile = path.join(root, 'image/Products/builds/masks', `${name}.png`);
     await sharp(out, { raw: { width: w, height: h, channels: 3 } }).png().toFile(maskFile);
     const counts = parts.map(m => (m ? m.reduce((a, v) => a + v, 0) : 0));
