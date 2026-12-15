@@ -50,8 +50,8 @@ const FROM_EMAIL = 'info@golfcarts.ph';
 const SUPABASE_URL = 'https://xcmkkvzxstzxqefhhgxa.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_zEHyhUcCcO14meqwN3uPuQ_3jLs4-CM';
 // The live site, where the logo and cart photos are fetched from, and the admin is linked to.
-// GitHub Pages for now: golfcarts.ph doesn't point at this site yet. Change it when it does.
-const SITE_URL = 'https://sjk-donna.github.io/golfcarts.ph/';
+// www.golfcarts.ph since 2026-12-16 (GitHub Pages; the same as SITE_ORIGIN in .github/workflows/deploy.yml).
+const SITE_URL = 'https://www.golfcarts.ph/';
 const COMPANY = {
   name: 'Golfcarts.ph',
   legal: 'SJK Guahan Inc.',
