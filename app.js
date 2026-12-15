@@ -3391,8 +3391,10 @@ function findProductRef(ref) {
 }
 
 // The quote form's location (2026-11-19): regions, then the chosen region's cities and municipalities as type-ahead
-// suggestions. The list loads once, when the form first opens; the last location used is filled in next time
+// suggestions. The list loads once, when the form first opens; the last location used is filled in next time.
+// Then the city's barangays (2026-12-15): data/barangays/<the region's place in the list>.json, loaded per region
 let PH_LOCATIONS = null;
+const PH_BARANGAYS = {};
 const QUOTE_LOCATION_KEY = 'gcph-quote-location';
 
 async function loadQuoteLocations() {
@@ -3409,6 +3411,9 @@ async function loadQuoteLocations() {
         region.value = saved.region;
         onQuoteRegionChange();
         document.getElementById('modal-city').value = saved.city || '';
+        await onQuoteCityChange();
+        const barangay = document.getElementById('modal-barangay');
+        if (!barangay.disabled && [...document.getElementById('modal-barangay-list').options].some(o => o.value === saved.barangay)) barangay.value = saved.barangay;
     }
 }
 
@@ -3420,14 +3425,42 @@ function onQuoteRegionChange() {
     city.disabled = !region.value;
     city.placeholder = region.value ? 'Start typing, then pick from the list' : 'Choose a region first';
     if (city.value && !cities.includes(city.value)) city.value = '';
+    onQuoteCityChange();
 }
 
-// "Makati City, NCR – National Capital Region" for the request; also kept for next time
+// Shows the barangays once the city matches one on the list
+async function onQuoteCityChange() {
+    const region = document.getElementById('modal-region'), city = document.getElementById('modal-city');
+    const barangay = document.getElementById('modal-barangay'), list = document.getElementById('modal-barangay-list');
+    if (!barangay) return;
+    const i = (PH_LOCATIONS || []).findIndex(([r]) => r === region.value);
+    const wanted = city.value.trim();
+    let names = [];
+    if (i >= 0 && PH_LOCATIONS[i][1].includes(wanted)) {
+        if (!PH_BARANGAYS[i]) {
+            try { PH_BARANGAYS[i] = await (await fetch(`data/barangays/${i}.json`)).json(); } catch (e) { PH_BARANGAYS[i] = null; }
+        }
+        if (city.value.trim() !== wanted) return; // the city changed while the list was loading
+        names = (PH_BARANGAYS[i] || {})[wanted] || [];
+    }
+    if (list.dataset.city === wanted && names.length) return;
+    list.dataset.city = wanted;
+    list.innerHTML = names.map(b => `<option value="${attrText(b)}"></option>`).join('');
+    // Without the list (it didn't load), the barangay can still be typed
+    const ready = i >= 0 && PH_LOCATIONS[i][1].includes(wanted);
+    barangay.disabled = !ready;
+    barangay.placeholder = ready ? (names.length ? 'Start typing, then pick from the list' : 'Type your barangay') : 'Choose a city first';
+    if (barangay.value && !(ready && (!names.length || names.includes(barangay.value)))) barangay.value = '';
+}
+
+// "Alabang, Muntinlupa City, NCR – National Capital Region" for the request; also kept for next time
 function quoteLocationText() {
     const region = document.getElementById('modal-region'), city = document.getElementById('modal-city');
+    const barangay = document.getElementById('modal-barangay');
     if (!region || !region.value) return '';
-    try { localStorage.setItem(QUOTE_LOCATION_KEY, JSON.stringify({ region: region.value, city: city.value.trim() })); } catch (e) { /* private mode */ }
-    return [city.value.trim(), region.value].filter(Boolean).join(', ');
+    const b = barangay ? barangay.value.trim() : '';
+    try { localStorage.setItem(QUOTE_LOCATION_KEY, JSON.stringify({ region: region.value, city: city.value.trim(), barangay: b })); } catch (e) { /* private mode */ }
+    return [b, city.value.trim(), region.value].filter(Boolean).join(', ');
 }
 
 // A custom cart's quote (2026-11-18): the form shows the cart's photo and name in place of the model list and the
