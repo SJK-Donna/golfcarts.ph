@@ -3062,6 +3062,15 @@
     .banner-cta-over .btn.banner-cta-off { display: none; }
     /* Centred under the banner's own centred words (typed in the admin), below their line in italics */
     @media (min-width: 768px) { .banner-cta-over .banner-cta-group.banner-cta-center.is-under-words { top: 58%; } }
+    /* (2026-12-15) Dragged anywhere in the page editor (bannerCtaPlace, app.js), kept on one line: 0% puts the buttons
+       at the left (top) edge, 100% at the right (bottom), so on any screen they stay whole on the picture; a phone keeps
+       them in the strip under it */
+    @media (min-width: 768px) {
+        .banner-cta-over .banner-cta-group.banner-cta-free { left: var(--cta-x); top: var(--cta-y); bottom: auto; translate: calc(var(--cta-x) * -1) calc(var(--cta-y) * -1); width: max-content; max-width: none; flex-wrap: nowrap; justify-content: center; }
+        .banner-cta-over .banner-cta-group.banner-cta-free .btn { white-space: nowrap; }
+        .pe-open .banner-cta-over .banner-cta-group { cursor: grab; touch-action: none; }
+        .pe-open .banner-cta-over .banner-cta-group.is-dragging { cursor: grabbing; outline: 2px dashed #fff; outline-offset: 4px; }
+    }
     /* The second button: an outline in white on the picture */
     .banner-cta-over .banner-cta-2 { background: rgba(0, 0, 0, 0.28); color: #fff; border: 1.5px solid rgba(255, 255, 255, 0.9); }
     .banner-cta-over .banner-cta-2:hover { background: #fff; color: #1A1A1A; }

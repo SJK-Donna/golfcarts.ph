@@ -2527,6 +2527,49 @@ function peClick(target) {
     return true;
 }
 
+// (2026-12-15) In the page editor a banner's buttons can be dragged anywhere on its picture (tablets and computers;
+// a phone shows them under the picture). Let go, the place is the banner's, published with the carousel; a press
+// without a move is still a click, which opens the carousel's settings
+document.addEventListener('pointerdown', ev => {
+    const group = ev.target.closest('#home-banners .banner-cta-group');
+    if (!group || !peOpen || !peParts().includes('banners') || ev.button !== 0 || !matchMedia('(min-width: 768px)').matches) return;
+    const i = Number(group.dataset.bannerGroup), box = group.parentNode.getBoundingClientRect(), r = group.getBoundingClientRect();
+    const sx = ev.clientX, sy = ev.clientY, x0 = r.left - box.left, y0 = r.top - box.top;
+    // The buttons stay whole on the picture: their place as a share of the room they have (site.css banner-cta-free)
+    const share = (v, room) => (room > 0 ? Math.round(Math.max(0, Math.min(room, v)) / room * 1000) / 10 : 50);
+    let at = null;
+    ev.preventDefault();
+    group.setPointerCapture(ev.pointerId);
+    const move = m => {
+        if (!at && Math.hypot(m.clientX - sx, m.clientY - sy) < 4) return;
+        at = { x: share(x0 + m.clientX - sx, box.width - r.width), y: share(y0 + m.clientY - sy, box.height - r.height) };
+        group.classList.add('banner-cta-free', 'is-dragging');
+        group.style.setProperty('--cta-x', `${at.x}%`);
+        group.style.setProperty('--cta-y', `${at.y}%`);
+    };
+    const up = () => {
+        group.removeEventListener('pointermove', move);
+        group.removeEventListener('pointerup', up);
+        group.removeEventListener('pointercancel', up);
+        group.classList.remove('is-dragging');
+        if (!at) return;
+        peDraggedAt = Date.now(); // not a click as well
+        Object.assign(bannerSlides()[i], { ctaX: at.x, ctaY: at.y });
+        previewFocus = { section: 'banners', slide: i };
+        if (pePart !== 'banners') peOpenPart('banners');
+        const place = document.getElementById(`ab-place-${i}`);
+        if (place) { place.querySelector('option[value="free"]').disabled = false; place.value = 'free'; }
+        contentPreviewChanged(previewFocus);
+    };
+    group.addEventListener('pointermove', move);
+    group.addEventListener('pointerup', up);
+    group.addEventListener('pointercancel', up);
+});
+var peDraggedAt = 0;
+document.addEventListener('click', ev => { if (Date.now() - peDraggedAt < 400) { ev.preventDefault(); ev.stopPropagation(); } }, true);
+// A button's link isn't dragged out of the page instead
+document.addEventListener('dragstart', ev => { if (peOpen && ev.target.closest && ev.target.closest('#home-banners .banner-cta-group')) ev.preventDefault(); });
+
 // Typing in a part's form: the page is drawn again with it, where it was on the screen
 function peRedraw() {
     if (!peOpen) return;
@@ -3447,6 +3490,7 @@ function bannerDestinations() {
         ...NAV_SEGMENTS.map(s => ['segment', s.id, s.label]),
         ['solutions', '', 'Fleet solutions'],
         ['service', '', 'Service and Parts'],
+        ...SERVICE_PATHS.map(p => ['service', p.id, `Service: ${p.title}`]),
         ['blogs', '', 'Stories and guides'],
         ['about', '', 'About us'],
         ['contact', '', 'Contact us'],
@@ -3482,7 +3526,8 @@ function renderBannerEditor() {
                         <div class="field"><label for="ab-link-${i}">Button goes to</label>
                             <select id="ab-link-${i}" onchange="setBannerLink(${i}, this.value)">${destinations.map(([route, slug, label]) => `<option value="${route}|${slug}"${route === b.route && slug === (b.slug || '') ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></div>
                         <div class="field"><label for="ab-place-${i}">Button place</label>
-                            <select id="ab-place-${i}" onchange="setBannerField(${i}, 'ctaPlace', this.value)">${[['', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['center', 'Centre, under a centred headline']].map(([v, label]) => `<option value="${v}"${(b.ctaPlace || '') === v ? ' selected' : ''}>${label}</option>`).join('')}</select></div>
+                            <select id="ab-place-${i}" onchange="setBannerPlace(${i}, this.value)">${[['', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['center', 'Centre, under a centred headline'], ['free', 'Where you dragged it']].map(([v, label]) => `<option value="${v}"${(bannerCtaFree(b) ? 'free' : b.ctaPlace || '') === v ? ' selected' : ''}${v === 'free' && !bannerCtaFree(b) ? ' disabled' : ''}>${label}</option>`).join('')}</select>
+                            <p class="text-xs text-mute mt-1">Or drag the buttons anywhere on the banner. On phones they stay under the picture.</p></div>
                         <div class="field sm:col-span-2"><label for="ab-alt-${i}">What the banner shows or says</label><input id="ab-alt-${i}" type="text" value="${escapeHtml(b.alt)}" oninput="setBannerField(${i}, 'alt', this.value)">
                             <p class="text-xs text-mute mt-1">For people using screen readers, and for search engines. Type out any words drawn into the photo (the words typed below are read out already).</p></div>
                         <details class="sm:col-span-2"${b.head1 || b.head2 || b.sub || b.logos || b.cta2 || (b.labels || []).some(l => l.big || l.small) ? ' open' : ''}>
@@ -3544,6 +3589,17 @@ async function chooseBannerPhoto(i, input) {
 function setBannerField(i, key, value) {
     bannerSlides()[i][key] = value.trim();
     contentPreviewChanged({ section: 'banners', slide: i });
+}
+
+// A place from the list replaces a dragged one
+function setBannerPlace(i, value) {
+    const b = bannerSlides()[i];
+    if (value === 'free') return;
+    delete b.ctaX;
+    delete b.ctaY;
+    setBannerField(i, 'ctaPlace', value);
+    const free = document.querySelector(`#ab-place-${i} option[value="free"]`);
+    if (free) free.disabled = true;
 }
 
 function setBannerLink(i, value) {
