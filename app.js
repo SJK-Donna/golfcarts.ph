@@ -3832,12 +3832,19 @@ const HOME_BANNERS = [
 // bottom centre, or centred under a centred headline. A banner with no button text shows no button; its picture still
 // goes where the button would (banner-cta-off)
 const BANNER_CTA_PLACES = { 'bottom-center': ' banner-cta-bottom-center', center: ' banner-cta-center' };
+// (2026-12-15, the user's choice) or anywhere: dragged on the banner in the page editor, ctaX across and ctaY down in
+// % (0: at the left or top edge, 100: at the right or bottom; site.css), on tablets and computers (a phone keeps them
+// under the picture)
+const bannerCtaFree = b => Number.isFinite(b.ctaX) && Number.isFinite(b.ctaY);
+const bannerCtaPlace = b => bannerCtaFree(b) ? ` banner-cta-free" style="--cta-x: ${b.ctaX}%; --cta-y: ${b.ctaY}%` : `${BANNER_CTA_PLACES[b.ctaPlace] || ''}${b.ctaPlace === 'center' && b.headPlace === 'center' ? ' is-under-words' : ''}`;
 const HOME_BANNER_MS = 3000;
 const HOME_BANNER_VIDEO_MS = 4300; // until the video says how long it is
 let homeBanners = null;
 
 // A banner button's link: one to Private Golf Carts opens the cart finder, as the menu does
+// (2026-12-15) and one to Service's Upgrades, or Repair and maintenance, opens the Service page on it, as the menu does
 function bannerLink(route, slug) {
+    if (route === 'service' && SERVICE_PATHS.some(p => p.id === slug)) return `href="${attrText(routeHref(route))}" onclick="event.preventDefault(); openServicePath('${slug}')"`;
     return `href="${attrText(routeHref(route, slug))}" ${route === 'segment' && ['private', 'golfer', 'lifestyle'].includes(slug) ? `onclick="event.preventDefault(); openFinder(${slug === 'private' ? '' : `'${slug}'`})" aria-haspopup="dialog"` : `data-route="${attrText(route)}" ${slug ? `data-slug="${attrText(slug)}"` : ''}`}`;
 }
 
@@ -3876,7 +3883,7 @@ function renderHomeBanners() {
                 `).join('')}
                 <!-- Each banner's button, on its picture (2026-12-02, the user's choice) -->
                 <div id="home-banner-ctas" class="banner-cta-over" data-txt-keep>
-                        ${HOME_BANNERS.map((b, i) => `<div class="banner-cta-group${BANNER_CTA_PLACES[b.ctaPlace] || ''}${b.ctaPlace === 'center' && b.headPlace === 'center' ? ' is-under-words' : ''}${i === 0 ? '' : ' hidden'}" data-banner-group="${i}" data-txt-keep><a ${bannerLink(b.route, b.slug)} class="btn btn-primary${String(b.cta || '').trim() ? '' : ' banner-cta-off'}" data-banner-cta="${i}">${attrText(String(b.cta || '').trim() || 'Learn more')}</a>${String(b.cta2 || '').trim() ? `<a ${bannerLink(b.route2, b.slug2)} class="btn banner-cta-2">${attrText(b.cta2.trim())}</a>` : ''}</div>`).join('')}
+                        ${HOME_BANNERS.map((b, i) => `<div class="banner-cta-group${i === 0 ? '' : ' hidden'}${bannerCtaPlace(b)}" data-banner-group="${i}" data-txt-keep><a ${bannerLink(b.route, b.slug)} class="btn btn-primary${String(b.cta || '').trim() ? '' : ' banner-cta-off'}" data-banner-cta="${i}">${attrText(String(b.cta || '').trim() || 'Learn more')}</a>${String(b.cta2 || '').trim() ? `<a ${bannerLink(b.route2, b.slug2)} class="btn banner-cta-2">${attrText(b.cta2.trim())}</a>` : ''}</div>`).join('')}
                     </div>
             </div>
             <div class="banner-bar">
