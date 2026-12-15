@@ -127,7 +127,7 @@
                             <input id="modal-phone" name="phone" required type="tel" autocomplete="tel" placeholder="+63 900 000 0000">
                         </div>
                     </div>
-                    <!-- Location (2026-11-19): the region, then its city or municipality, typed and matched from the list
+                    <!-- Location (2026-11-19): the region, then its city or municipality, then its barangay, typed and matched from the list
                          (data/ph-locations.json, from the PSA's PSGC; loaded when the form first opens) -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div class="field">
@@ -138,8 +138,14 @@
                         </div>
                         <div class="field">
                             <label for="modal-city">City or municipality</label>
-                            <input id="modal-city" name="city" required type="text" list="modal-city-list" autocomplete="address-level2" placeholder="Choose a region first" disabled>
+                            <input id="modal-city" name="city" required type="text" list="modal-city-list" autocomplete="address-level2" placeholder="Choose a region first" disabled oninput="onQuoteCityChange()">
                             <datalist id="modal-city-list"></datalist>
+                        </div>
+                        <!-- Barangay (2026-12-15): the chosen city's barangays, from data/barangays/<the region's place in ph-locations.json>.json (PSGC) -->
+                        <div class="field">
+                            <label for="modal-barangay">Barangay</label>
+                            <input id="modal-barangay" name="barangay" required type="text" list="modal-barangay-list" autocomplete="address-level3" placeholder="Choose a city first" disabled>
+                            <datalist id="modal-barangay-list"></datalist>
                         </div>
                     </div>
                     <div class="field">
