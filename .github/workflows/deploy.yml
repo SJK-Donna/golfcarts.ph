@@ -37,8 +37,8 @@ jobs:
       - name: Build
         run: npm ci && npm run build
         env:
-          SITE_ORIGIN: https://sjk-donna.github.io
-          SITE_BASE: /golfcarts.ph/
+          SITE_ORIGIN: https://www.golfcarts.ph
+          SITE_BASE: /
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
