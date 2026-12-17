@@ -4655,6 +4655,8 @@
     .quotation-totals dd { color: var(--ink); text-align: right; }
     .quotation-totals .quotation-total { font-size: 1.25rem; font-weight: 700; border-bottom: 2px solid var(--ink); }
     .quotation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+    /* (2026-12-17, the user's report: Submit looked ready while a line had no price or cost) a button that can't be used yet looks it */
+    .quotation-actions .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
     .admin-card { border: 1px solid var(--line); padding: 1.25rem 1.5rem; }
     .admin-card summary { cursor: pointer; }
     .admin-badge { display: inline-block; margin-left: 0.5rem; padding: 0.125rem 0.5rem; border-radius: var(--radius); background: var(--green); color: var(--on-green); font-size: 0.75rem; font-weight: 600; }

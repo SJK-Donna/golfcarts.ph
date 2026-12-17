@@ -2789,7 +2789,7 @@ function renderAdminPage() {
         // Bundles are read by everyone who prices quotations; tables not created yet (supabase/schema.sql not re-run)
         // come back as null, and the rest of the admin still loads
         const costs = can('bundles.view') || can('quotations.view');
-        const [quotes, golfers, builds, staff, bundles, skuUsd, quotations, pricing, activity, zohoLeads, skuPhotos, skuPhotoSync, zohoItems, skuSitePhotos, stockSheet, basis] = await Promise.all([
+        const [quotes, golfers, builds, staff, bundles, skuUsd, quotations, pricing, activity, zohoLeads, skuPhotos, skuPhotoSync, zohoItems, skuSitePhotos, stockSheet, basis, zohoRates] = await Promise.all([
             can('quotes.view') ? rows(sb.from('quotes').select('*').order('created_at', { ascending: false })) : Promise.resolve([]),
             can('golfers.view') ? rows(sb.from('golfers').select('*').order('joined_at', { ascending: false })) : Promise.resolve([]),
             can('golfers.view') ? rows(sb.from('saved_builds').select('golfer_id')) : Promise.resolve([]),
@@ -2812,9 +2812,11 @@ function renderAdminPage() {
             // The team's stock sheet: per-branch stock, in transit and remarks (null until schema.sql adds it)
             costs ? allRows(() => sb.from('stock_sheet').select('sku, cebu, manila, sta_rosa, total, in_transit, remark, movement').order('sku')).catch(() => null) : Promise.resolve(null),
             // The admin's own bundles (2026-11-18): parts list and build bases (null until schema.sql adds them)
-            costs ? loadBundleBasis().catch(() => null) : Promise.resolve(null)
+            costs ? loadBundleBasis().catch(() => null) : Promise.resolve(null),
+            // Zoho's purchase and selling rates (2026-12-17), for lines the bundles don't have (null until the SQL adds them)
+            costs ? allRows(() => sb.from('zoho_item_rates').select('sku, purchase_rate, rate').order('sku')).catch(() => null) : Promise.resolve(null)
         ]);
-        return { quotes, golfers, builds, staff, bundles, skuUsd, quotations, pricing, activity, zohoLeads, skuPhotos, skuPhotoSync, zohoItems, skuSitePhotos, stockSheet, basis };
+        return { quotes, golfers, builds, staff, bundles, skuUsd, quotations, pricing, activity, zohoLeads, skuPhotos, skuPhotoSync, zohoItems, skuSitePhotos, stockSheet, basis, zohoRates };
     });
     const sections = ADMIN_SECTIONS.map(([group, items]) => [group, items.filter(([, , p]) => !p || can(p))]).filter(([, items]) => items.length);
     const allowed = sections.flatMap(([, items]) => items.map(([id]) => id));
@@ -4467,6 +4469,8 @@ function formatCost(n, b) {
 }
 // The mark under a local part's cost: priced in pesos, not converted from dollars
 const LOCAL_MARK = '<span class="cost-local" title="A local part, priced in pesos: no exchange rate or freight">Local ₱</span>';
+// A cost taken from Zoho Inventory's purchase rate (2026-12-17): a part the bundles don't have
+const ZOHO_MARK = '<span class="cost-local" title="Zoho Inventory\'s purchase rate, in pesos: this part isn\'t in the bundles">Zoho ₱</span>';
 let bundleView = 'builds'; // 'builds' and 'parts' (the admin's own bundles), 'bundles' (the old sheet lines), 'usd', 'zoho'
 
 function formatUsd(n) {
@@ -4708,21 +4712,38 @@ function stockNumber(n) {
 
 function sheetStock(sku) { return bySku(pageData && pageData.stockSheet, sku); }
 
-// { kind, text } for a SKU (needed: how many this quotation needs), or null before any stock is copied. The quantity
-// is the team's stock sheet's total on hand (2026-11-12: the sheet is the stock check); Zoho's available stock only for
-// a SKU the sheet doesn't have. Just whether it's in stock: in stock, not enough for this quotation, or out of stock
+// { kind, text } for a SKU (needed: how many this quotation needs), or null before any stock is copied. Both the
+// team's stock sheet (total on hand) and Zoho Inventory (available stock), each shown (2026-12-17, the user's request:
+// the Premium Caddie Cooler is in Zoho, not on the sheet). Whether it's in stock goes by the larger of the two
 function stockStatus(sku, needed = 0) {
     const zohoReady = pageData && pageData.zohoItems && pageData.zohoItems.some(i => 'available_stock' in i);
     const sheetReady = pageData && pageData.stockSheet && pageData.stockSheet.length;
     if (!zohoReady && !sheetReady) return null;
+    if (!sku) return { kind: 'none', text: 'No SKU' };
     const item = zohoItem(sku), sheet = sheetStock(sku);
-    if (!sku || (!item && !sheet)) return { kind: 'none', text: 'Not on the stock sheet' };
-    const figure = sheet && sheet.total != null ? sheet.total : item && item.available_stock != null ? item.available_stock : null;
-    if (figure == null) return { kind: 'none', text: 'No stock figure' };
-    const have = Number(figure);
-    if (have <= 0) return { kind: 'out', text: 'Out of stock' };
-    if (needed && have < needed) return { kind: 'short', text: `Not enough · ${stockNumber(have)} of ${stockNumber(needed)}` };
-    return { kind: 'ok', text: `In stock · ${stockNumber(have)}` };
+    if (!item && !sheet) return { kind: 'none', text: 'Not on the stock sheet or in Zoho' };
+    const figures = [sheet && sheet.total != null && ['Sheet', Number(sheet.total)], item && item.available_stock != null && ['Zoho', Number(item.available_stock)]].filter(Boolean);
+    if (!figures.length) return { kind: 'none', text: 'No stock figure' };
+    const have = Math.max(...figures.map(f => f[1]));
+    const where = figures.map(([name, n]) => `${name} ${stockNumber(n)}`).join(' · ');
+    if (have <= 0) return { kind: 'out', text: `Out of stock · ${where}` };
+    if (needed && have < needed) return { kind: 'short', text: `Not enough for ${stockNumber(needed)} · ${where}` };
+    return { kind: 'ok', text: `In stock · ${where}` };
+}
+
+// A line's SKU, or the one named in its text ("Premium Caddie Cooler (SJK-1363), left side") for a line the builder
+// added without one
+function lineSku(l) {
+    return l.sku || ((`${l.option || ''} ${l.description || ''}`.match(/\bSJK-\d+\b/i) || [])[0] || '').toUpperCase();
+}
+
+// A line without a cost, with its cost from Zoho Inventory's purchase rate when Zoho has one (2026-12-17, the user's
+// request: a part in Zoho but not in the bundles still gets priced). A typed cost is kept; the same line otherwise
+function zohoCostLine(l) {
+    if (!lineWithoutCost(l) || l.cost_typed) return l;
+    const sku = lineSku(l), r = bySku(pageData && pageData.zohoRates, sku);
+    if (!r || !(Number(r.purchase_rate) > 0)) return l;
+    return { ...l, sku, cost_usd: Number(r.purchase_rate), currency: 'PHP', zoho_cost: true };
 }
 
 function stockBadge(status) {
@@ -4736,14 +4757,16 @@ function stockNeeded(qt, l) {
 
 // "2 lines short, 1 out of stock · as of 2:00 PM", over the quotation's lines
 function stockSummary(qt) {
-    const statuses = qt.lines.map(l => stockStatus(l.sku, stockNeeded(qt, l))).filter(Boolean);
+    const statuses = qt.lines.map(l => stockStatus(lineSku(l), stockNeeded(qt, l))).filter(Boolean);
     if (!statuses.length) return '';
     const count = kind => statuses.filter(s => s.kind === kind).length;
-    const parts = [[count('short'), 'not enough'], [count('out'), 'out of stock'], [count('none'), 'not on the stock sheet']]
+    const said = text => statuses.filter(s => s.text === text).length;
+    const parts = [[count('short'), 'not enough'], [count('out'), 'out of stock'], [said('Not on the stock sheet or in Zoho'), 'not on the stock sheet or in Zoho'],
+        [said('No stock figure'), 'with no stock figure'], [said('No SKU'), 'with no SKU']]
         .filter(([n]) => n).map(([n, word]) => `${n} line${n === 1 ? '' : 's'} ${word}`);
     const time = d => new Date(d).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
     const s = pageData.skuPhotoSync || {};
-    const when = s.sheet_synced_at ? ` · stock sheet as of ${time(s.sheet_synced_at)}` : s.synced_at ? ` · Zoho as of ${time(s.synced_at)}` : '';
+    const when = [s.sheet_synced_at && ` · stock sheet as of ${time(s.sheet_synced_at)}`, s.synced_at && ` · Zoho as of ${time(s.synced_at)}`].filter(Boolean).join('');
     const bad = count('short') + count('out');
     return `<p class="text-sm mt-4"><span class="stock-badge ${bad ? STOCK_CLASS.short : STOCK_CLASS.ok}">Stock</span> ${parts.length ? escapeHtml(parts.join(', ')) : 'Everything in stock'}${escapeHtml(when)}</p>`;
 }
@@ -4775,7 +4798,7 @@ function refreshZohoItems() {
 function renderZohoItemRows(list) {
     const words = zohoQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const matches = list.filter(i => words.every(w => `${i.sku} ${i.name} ${i.category}`.toLowerCase().includes(w))
-        && (!zohoInStock || Number((sheetStock(i.sku) || {}).total != null ? sheetStock(i.sku).total : i.available_stock) > 0));
+        && (!zohoInStock || Number((sheetStock(i.sku) || {}).total) > 0 || Number(i.available_stock) > 0));
     const shown = matches.slice(0, ZOHO_ITEMS_SHOWN);
     const inParts = sku => pageData.basis && pageData.basis.items.some(p => p.sku && p.sku === sku);
     if (!matches.length) return '<p class="measure">No Zoho items match.</p>';
@@ -5628,7 +5651,7 @@ function quotationBundleLines(quote, group) {
 
 // A choice the bundles don't have, as the customer made it: no SKU, cost or price until someone adds them
 function missingLine(part, value) {
-    return { sheet_row: null, sku: '', part, option: value, description: value, qty: 1, cost_usd: null, price_php: null, manual: false, missing: true };
+    return { sheet_row: null, sku: lineSku({ option: value }), part, option: value, description: value, qty: 1, cost_usd: null, price_php: null, manual: false, missing: true };
 }
 
 // Body and seat lines are always Qty 1 (2026-11-17): a colour picked is its pair of SKUs (front and rear panel, seat
@@ -5694,7 +5717,7 @@ function quotationTotals(qt) {
 const QUOTATION_GM = 'jamesugarte@sjkguahan.com';
 const QUOTATION_SALES_MANAGER = 'jerusvergara@sjkguahan.com';
 const QUOTATION_LADDER = [[10, QUOTATION_GM, 'James (GM)'], [15, QUOTATION_SALES_MANAGER, 'Jerus'],
-    [20, 'edwardbuenavides@sjkguahan.com', 'Edward'], [20, 'reycubar@sjkguahan.com', 'Rey'], [25, 'katecabrera@sjkguahan.com', 'Kate']];
+    [20, 'edwardbuenavides@sjkguahan.com', 'Edward'], [20, 'edward@golfcarts.ph', 'Edward'], [20, 'reycubar@sjkguahan.com', 'Rey'], [25, 'katecabrera@sjkguahan.com', 'Kate']];
 const QUOTATION_MIN_GP = 10;
 
 function quotationApprovers(exactMargin) {
@@ -5710,6 +5733,18 @@ function selfApproves(margin) {
 
 function approverNames(list) {
     return list.map(e => (QUOTATION_LADDER.find(([, email]) => email === e) || [])[2] || adminName(e)).join(' or ');
+}
+
+// Submit's words: why it can't be pressed yet, if it can't (2026-12-17, the user's report: "Submit for approval" on a
+// quotation with a line's cost empty, switched off, didn't say why it didn't go)
+function submitLabel(qt, t) {
+    const many = (n, one, more) => n === 1 ? one : more.replace('#', n);
+    if (!qt.lines.length) return 'Add a line to submit';
+    if (t.unpriced) return many(t.unpriced, 'Add the missing price to submit', 'Add the # missing prices to submit');
+    if (t.uncosted) return many(t.uncosted, 'Add the missing cost to submit', 'Add the # missing costs to submit');
+    if (t.overDiscount) return 'Lower the discount to submit';
+    if (!quotationApprovers(t.margin).length) return `GP under ${QUOTATION_MIN_GP}%: can't submit`;
+    return selfApproves(t.margin) ? 'Submit (approved straight away)' : 'Submit for approval';
 }
 
 // Whether the signed-in person may approve or return this quotation now
@@ -5745,7 +5780,7 @@ async function prepareQuotation(quoteId) {
         customer: { name: quote.name, email: quote.email, phone: quote.phone, branch: quote.branch },
         // "Golfer 2 · Scratch Golfer": the build as the site names it
         title: [rowValue(quote.rows, 'Model') || quote.model, (b => { const level = Object.values(TEMPO_LINES).flatMap(l => l.levels).find(l => l.name === b); return level ? buildLabel(level) : b; })(rowValue(quote.rows, 'Build'))].filter(Boolean).join(' · '),
-        build_rows: quote.rows || [], build_group: group, units: Math.max(1, parseInt(quote.quantity, 10) || 1), lines: suggested.lines,
+        build_rows: quote.rows || [], build_group: group, units: Math.max(1, parseInt(quote.quantity, 10) || 1), lines: suggested.lines.map(zohoCostLine),
         exchange_rate: pricing.exchange_rate, freight_pct: pricing.freight_pct, margin_pct: pricing.margin_pct, terms: QUOTATION_TERMS,
         notes: quote.notes || '', photo: quotationPhoto(quote)
     });
@@ -5764,6 +5799,13 @@ function openQuotation(id) {
     if (!qt) return;
     quotationOpen = id;
     quotationDraft = JSON.parse(JSON.stringify(qt));
+    // Lines still without a cost take Zoho's, when Zoho has one (saved with the quotation's next save)
+    if (can('quotations.prepare') && (qt.status === 'draft' || qt.status === 'returned')) {
+        quotationDraft.lines = quotationDraft.lines.map(l => {
+            const filled = zohoCostLine(l);
+            return filled === l || filled.manual ? filled : { ...filled, price_php: quotationFormulaPrice(quotationDraft, filled) };
+        });
+    }
     adminTab = 'quotations';
     renderApp();
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
@@ -5871,16 +5913,16 @@ function renderQuotationEditor(data) {
         ${editable && qt.build_group ? `<p class="text-sm mt-3"><button type="button" onclick="rebuildQuotationLines()" class="link">Fill lines from this bundle again</button> <span class="text-mute">(replaces the lines below with the ones the request's build points at)</span></p>` : ''}
 
         <div class="admin-table-wrap mt-6"><table class="admin-table bundle-table">
-            <thead><tr><th>SKU</th><th>Part</th><th>Option</th><th>Description</th><th title="Shown with its own price in the PDF. The other lines are one package price.">Upgrade</th><th class="text-right">Qty</th><th title="Stock on hand on the team's stock sheet (all branches), against qty x number of carts">Stock</th><th class="text-right" title="USD, or pesos for a local part (marked Local ₱)">Cost</th><th class="text-right" title="In pesos: a USD cost x rate x (1 + freight); a local part's as it is">Cost (₱)</th><th class="text-right">Price (₱)</th><th class="text-right">Amount (₱)</th>${editable ? '<th><span class="sr-only">Remove</span></th>' : ''}</tr></thead>
+            <thead><tr><th>SKU</th><th>Part</th><th>Option</th><th>Description</th><th title="Shown with its own price in the PDF. The other lines are one package price.">Upgrade</th><th class="text-right">Qty</th><th title="Stock on the team's stock sheet (all branches) and available in Zoho Inventory, against qty x number of carts">Stock</th><th class="text-right" title="USD, or pesos for a local part (marked Local ₱)">Cost</th><th class="text-right" title="In pesos: a USD cost x rate x (1 + freight); a local part's as it is">Cost (₱)</th><th class="text-right">Price (₱)</th><th class="text-right">Amount (₱)</th>${editable ? '<th><span class="sr-only">Remove</span></th>' : ''}</tr></thead>
             <tbody>${qt.lines.map((l, i) => `<tr>
-                <td class="whitespace-nowrap">${escapeHtml(l.sku)}</td>
+                <td class="whitespace-nowrap">${escapeHtml(lineSku(l))}</td>
                 <td>${escapeHtml(l.part)}</td>
                 <td>${escapeHtml(l.option)}</td>
                 <td>${escapeHtml(l.description)}${l.missing && lineWithoutCost(l) ? '<p class="golfer-error text-xs">Not in the bundles: add its cost</p>' : ''}</td>
                 <td class="text-center">${editable ? `<input type="checkbox" onchange="setQuotationUpgrade(${i}, this.checked)" aria-label="Upgrade"${l.upgrade ? ' checked' : ''}>` : (l.upgrade ? 'Yes' : '')}</td>
                 <td class="text-right">${num(`setQuotationLine(${i}, 'qty', this.value)`, l.qty)}</td>
-                <td class="whitespace-nowrap">${stockBadge(stockStatus(l.sku, stockNeeded(qt, l)))}</td>
-                <td class="text-right whitespace-nowrap">${formatCost(l.cost_usd, l)}${isPesoLine(l) ? LOCAL_MARK : ''}</td>
+                <td class="whitespace-nowrap">${stockBadge(stockStatus(lineSku(l), stockNeeded(qt, l)))}</td>
+                <td class="text-right whitespace-nowrap">${formatCost(l.cost_usd, l)}${isPesoLine(l) ? (l.zoho_cost ? ZOHO_MARK : LOCAL_MARK) : ''}</td>
                 <td class="text-right whitespace-nowrap text-mute">${editable && (l.cost_typed || lineWithoutCost(l)) ? num(`setQuotationCost(${i}, this.value)`, l.cost_usd, 'aria-label="Cost in pesos, before VAT"') : formatPhp(quotationCostPhp(qt, l))}${lineWithoutCost(l) ? '<p class="golfer-error text-xs">No cost</p>' : ''}</td>
                 <td class="text-right whitespace-nowrap">${editable ? num(`setQuotationLine(${i}, 'price_php', this.value)`, l.price_php) : formatPhp(l.price_php)}${l.manual ? `<p class="text-xs text-mute">typed${editable ? ` · <button type="button" onclick="useFormulaPrice(${i})" class="link">use formula</button>` : ''}</p>` : ''}${l.price_php == null ? '<p class="golfer-error text-xs">No price</p>' : ''}</td>
                 <td class="text-right whitespace-nowrap">${formatPhp(Number(l.price_php || 0) * Number(l.qty == null ? 1 : l.qty))}</td>
@@ -5888,11 +5930,11 @@ function renderQuotationEditor(data) {
             </tr>`).join('') || `<tr><td colspan="12" class="text-mute">No lines yet.</td></tr>`}</tbody>
         </table></div>
         ${editable && QUOTATION_ADD_LINES ? `<div class="flex flex-wrap gap-4 items-end mt-4">
-            <div class="field grow max-w-2xl"><label for="qe-add">Add a line from the bundle</label>
+            ${groupLines.some(b => !inQuote.has(b.sheet_row)) ? `<div class="field grid-cols-[minmax(0,1fr)] grow basis-full sm:basis-64 min-w-0 max-w-2xl"><label for="qe-add">Add a line from the bundle</label>
                 <select id="qe-add" onchange="addQuotationLine(this.value)">
                     <option value="">Choose…</option>
                     ${groupLines.filter(b => !inQuote.has(b.sheet_row)).map(b => `<option value="${b.sheet_row}">${escapeHtml([b.part, b.color, b.description].filter(Boolean).join(' · '))}</option>`).join('')}
-                </select></div>
+                </select></div>` : ''}
             <button type="button" onclick="addQuotationLine('blank')" class="btn btn-outline min-h-[3rem] px-4 text-sm">Add a blank line</button>
         </div>` : ''}
 
@@ -5921,7 +5963,7 @@ function renderQuotationEditor(data) {
 
         <div class="quotation-actions mt-8">
             ${editable ? `<button type="button" onclick="saveQuotation()" class="btn btn-outline min-h-[2.75rem] px-5 text-sm"${dirty ? '' : ' disabled'}>Save draft</button>
-                <button type="button" onclick="saveQuotation('submitted')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm"${t.unpriced || t.uncosted || t.overDiscount || !qt.lines.length || !quotationApprovers(t.margin).length ? ' disabled' : ''}>${t.uncosted || t.overDiscount || !selfApproves(t.margin) ? 'Submit for approval' : 'Submit (approved straight away)'}</button>` : ''}
+                <button type="button" onclick="saveQuotation('submitted')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm"${t.unpriced || t.uncosted || t.overDiscount || !qt.lines.length || !quotationApprovers(t.margin).length ? ' disabled' : ''}>${submitLabel(qt, t)}</button>` : ''}
             ${approvesQuotation(qt) ? `
                 <button type="button" onclick="reviewQuotation('approved')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm">Approve</button>
                 <button type="button" onclick="reviewQuotation('returned')" class="btn btn-outline min-h-[2.75rem] px-5 text-sm">Return with a note</button>` : ''}
@@ -5956,8 +5998,8 @@ function quotationApprovalText(qt, t) {
 }
 
 // "Add a line from the bundle" and "Add a blank line" under a quotation's lines: hidden for now (the user's choice,
-// 2026-11-11). true brings them back
-const QUOTATION_ADD_LINES = false;
+// 2026-11-11). Back on 2026-12-17 (the user's request: Shop now quotations have no bundle, so admins add the build's lines)
+const QUOTATION_ADD_LINES = true;
 
 function setQuotationNumber(key, text) {
     const value = parseAmount(text);
@@ -6012,11 +6054,17 @@ function removeQuotationLine(i) {
 function addQuotationLine(value) {
     if (!value) return;
     if (value === 'blank') {
-        const part = prompt('Part (e.g. Add-on)') || '';
-        const description = prompt('Description') || '';
-        if (!part && !description) return;
+        // A Zoho SKU fills in the rest (2026-12-17): its name, and its cost from Zoho's purchase rate
+        const sku = (prompt('SKU from Zoho (e.g. SJK-1363), or leave empty') || '').trim().toUpperCase();
+        const item = sku ? zohoItem(sku) : null;
+        if (sku && !item) showToast(`${sku} isn't in Zoho Inventory: type its cost.`);
+        const part = prompt('Part (e.g. Add-on)', item ? item.category : '') || '';
+        const description = prompt('Description', item ? item.name : '') || '';
+        if (!sku && !part && !description) return;
         // Lines added after the bundle's are upgrades: priced on their own in the PDF
-        quotationDraft.lines.push({ sheet_row: null, sku: '', part, option: '', description, qty: 1, cost_usd: null, price_php: null, manual: true, upgrade: true });
+        const line = zohoCostLine({ sheet_row: null, sku, part, option: '', description, qty: 1, cost_usd: null, price_php: null, manual: false, upgrade: true });
+        line.price_php = quotationFormulaPrice(quotationDraft, line);
+        quotationDraft.lines.push(line);
     } else {
         const b = pageData.bundles.find(x => x.sheet_row === Number(value));
         if (!b) return;

@@ -38,7 +38,7 @@ insert into public.staff (email, role) values
     ('michael.serna@sjkguahan.com', 'marketing'),
     ('carlovaldez@sjkguahan.com', 'marketing'),
     ('albertipong@sjkguahan.com', 'service'),
-    ('edward@golfcarts.ph', 'executive'),
+    ('edward@golfcarts.ph', 'sales'),
     ('edwardbuenavides@sjkguahan.com', 'sales'),
     ('reycubar@sjkguahan.com', 'sales'),
     ('katecabrera@sjkguahan.com', 'executive'),
@@ -343,6 +343,7 @@ language sql immutable as $$
         (10, 'jamesugarte@sjkguahan.com'),          -- James (GM)
         (15, 'jerusvergara@sjkguahan.com'),         -- Jerus
         (20, 'edwardbuenavides@sjkguahan.com'),     -- Edward
+        (20, 'edward@golfcarts.ph'),                -- Edward (his golfcarts.ph account)
         (20, 'reycubar@sjkguahan.com'),             -- Rey
         (25, 'katecabrera@sjkguahan.com')           -- Kate
     ) as v (min_gp, e) where round(margin, 2) >= min_gp order by min_gp, e)
@@ -733,6 +734,14 @@ alter table public.sku_photo_sync add column if not exists items int not null de
 alter table public.zoho_items add column if not exists available_stock numeric;
 alter table public.zoho_items add column if not exists stock_on_hand numeric;
 alter table public.zoho_items add column if not exists reorder_level numeric;
+-- Zoho's rates (2026-12-17): a quotation line the bundles don't have takes its cost from the purchase rate. Apart from
+-- zoho_items, which every staff role reads: only those who see bundle costs read these
+create table if not exists public.zoho_item_rates (
+    sku text primary key,
+    purchase_rate numeric,  -- Zoho's purchase rate, pesos
+    rate numeric,           -- Zoho's selling rate, pesos
+    updated_at timestamptz not null default now()
+);
 
 create or replace function public.save_zoho_items(secret text, items jsonb, complete boolean default false)
 returns void language plpgsql security definer set search_path = public as $$
@@ -749,8 +758,15 @@ begin
     on conflict (sku) do update set item_id = excluded.item_id, name = excluded.name, category = excluded.category,
         unit = excluded.unit, has_photo = excluded.has_photo, available_stock = excluded.available_stock,
         stock_on_hand = excluded.stock_on_hand, reorder_level = excluded.reorder_level, updated_at = now();
+    -- The rates, when the script sends them
+    insert into public.zoho_item_rates (sku, purchase_rate, rate)
+    select distinct on (i->>'sku') i->>'sku', nullif(i->>'purchase_rate', '')::numeric, nullif(i->>'rate', '')::numeric
+    from jsonb_array_elements(coalesce(items, '[]'::jsonb)) i
+    where coalesce(i->>'sku', '') <> '' and (i ? 'purchase_rate' or i ? 'rate')
+    on conflict (sku) do update set purchase_rate = excluded.purchase_rate, rate = excluded.rate, updated_at = now();
     if complete then
         delete from public.zoho_items where sku not in (select i->>'sku' from jsonb_array_elements(coalesce(items, '[]'::jsonb)) i);
+        delete from public.zoho_item_rates where sku not in (select sku from public.zoho_items);
     end if;
     update public.sku_photo_sync set items = (select count(*) from public.zoho_items) where id = 1;
 end $$;
@@ -804,6 +820,10 @@ create policy stock_sheet_read on public.stock_sheet for select to authenticated
 alter table public.zoho_items enable row level security;
 drop policy if exists zoho_items_read on public.zoho_items;
 create policy zoho_items_read on public.zoho_items for select to authenticated using (public.staff_role() is not null);
+alter table public.zoho_item_rates enable row level security;
+drop policy if exists zoho_item_rates_read on public.zoho_item_rates;
+create policy zoho_item_rates_read on public.zoho_item_rates for select to authenticated
+    using (public.staff_role() in ('master', 'pricing', 'sales', 'service', 'executive'));
 
 -- A photo added in the admin for a SKU Zoho Inventory has no photo for (2026-11-12), for the website only. Zoho's
 -- photo shows instead once the item has one; this one is kept, and the Zoho copy never touches it
