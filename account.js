@@ -605,6 +605,13 @@ const ADMIN_ROLES = {
         home: 'New cart requests nobody has taken yet, and your own requests and quotations.',
         can: ['quotes.view', 'quotes.status', 'quotations.view', 'quotations.prepare', 'export.quotes']
     },
+    // Head of Growth (2026-12-17): Marketing's tools, plus every request, quotation and golfer to read (not to prepare,
+    // approve or send), and every new-request email
+    growth: {
+        label: 'Head of Growth',
+        home: 'The pipeline at a glance, the leads and chats, and the site as visitors see it.',
+        can: ['quotes.view', 'quotations.view', 'golfers.view', 'golfers.news', 'export.quotes', 'products.edit', 'content.edit', 'leads.zoho', 'chat.reply']
+    },
     // Keeps the catalog looking right: product photos, text and specs, accessory photos, the homepage event. No
     // customers, quotes, prices or costs
     marketing: {
@@ -1575,7 +1582,7 @@ function pbSaved() {
 function canBuildPages() {
     const admin = currentAdmin();
     // (the Marketing role too, 2026-12-02: the database's page_builder() lets them save)
-    return !PB_PREVIEW && !!(admin && (admin.page_builder || admin.role === 'marketing')) && !PAGE_TEXT_OFF.includes(currentPage);
+    return !PB_PREVIEW && !!(admin && (admin.page_builder || admin.role === 'marketing' || admin.role === 'growth')) && !PAGE_TEXT_OFF.includes(currentPage);
 }
 
 // ---- The sections as visitors see them ----
@@ -3004,6 +3011,28 @@ function renderAdminHome(data) {
                 ${homeList('Approved, ready to send', at('approved').map(qt => quotationRow(qt, mine(qt) ? 'yours' : `by ${who(qt.prepared_by)}`, 'Send')), 'Nothing to send right now.')}
                 ${homeList('Returned with a note', returned.map(qt => quotationRow(qt, escapeHtml(qt.review_note), 'Fix')), 'Nothing returned.')}
                 ${homeList('Drafts', at('draft').map(qt => quotationRow(qt, mine(qt) ? 'yours' : `by ${who(qt.prepared_by)}`)), 'No drafts.')}
+            </div>`;
+    }
+
+    // Head of Growth: the pipeline to read, and Marketing's shortcuts
+    if (role === 'growth') {
+        return `${noTables}
+            ${tiles([
+                homeTile(open.length, 'New requests', '', stage('quotes', 'open'), true),
+                homeTile(at('draft', 'returned', 'submitted', 'approved').length, 'Quotations in progress', '', stage('quotations', 'draft')),
+                homeTile(sentThisMonth.length, 'Sent this month', formatPhp(sentThisMonth.reduce((s, q) => s + quotationTotals(q).total, 0)), stage('quotations', 'sent')),
+                homeTile((data.golfers || []).length, 'Golfers', 'members signed up', tab('golfers'))
+            ])}
+            <div class="adm-home">
+                ${homeList('New requests', open.map(requestRow), 'Every open request has a quotation.')}
+                ${homeList('Sent this month', sentThisMonth.map(qt => quotationRow(qt, `by ${who(qt.sent_by)}`)), 'Nothing sent yet this month.')}
+                ${homeShortcuts([
+                    ['Zoho leads', zohoHomeNote(data.zohoLeads), tab('zoho')],
+                    ['Chat', chatHomeNote(), tab('chat')],
+                    ['Site content', 'The homepage, the Resorts page photos and the utility cart cards', tab('content')],
+                    ['Products', 'Photos, text and specs of each model', tab('products')],
+                    ['View the website', 'See the site as visitors do', 'navigateTo(\'home\')']
+                ])}
             </div>`;
     }
 
@@ -4477,7 +4506,7 @@ function ownPhoto(sku) { return (bySku(pageData && pageData.skuSitePhotos, sku) 
 function zohoItem(sku) { return bySku(pageData && pageData.zohoItems, sku); }
 
 // Who may add a photo for a SKU (as for the site's other photos, plus the price manager)
-function canAddSkuPhotos() { return ['master', 'marketing', 'pricing'].includes((currentAdmin() || {}).role); }
+function canAddSkuPhotos() { return ['master', 'marketing', 'growth', 'pricing'].includes((currentAdmin() || {}).role); }
 
 function bundleLinePhoto(b) {
     return zohoPhoto(b.sku) || ownPhoto(b.sku) || siteSkuPhoto(b.sku) || bundleOptionPhoto(b);
