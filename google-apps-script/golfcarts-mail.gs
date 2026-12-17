@@ -821,7 +821,9 @@ function syncZohoPhotos() {
           items.push({ sku: sku, item_id: item.item_id, name: item.name || '', category: item.category_name || item.cf_item_category_1 || '',
             unit: item.unit || '', has_photo: !!item.image_document_id,
             available_stock: number(item.available_stock != null ? item.available_stock : item.actual_available_stock),
-            stock_on_hand: number(item.stock_on_hand), reorder_level: number(item.reorder_level) });
+            stock_on_hand: number(item.stock_on_hand), reorder_level: number(item.reorder_level),
+            // Its rates in pesos (2026-12-17): a quotation line the bundles don't have takes its cost from these
+            purchase_rate: number(item.purchase_rate), rate: number(item.rate) });
         }
         if (seen[sku] || !item.image_document_id) return;
         const name = sku + '__' + item.image_document_id + '.' + (item.image_type || 'jpg');
