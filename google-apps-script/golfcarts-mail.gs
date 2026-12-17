@@ -44,7 +44,8 @@
 
 const OWNER_EMAIL = 'donnavalonda@sjkguahan.com';
 // The address the emails come from (2026-11-13). It must be a "Send mail as" address of the Google account that
-// deploys this script (Gmail > Settings > Accounts > Send mail as); until it is, the emails come from that account
+// deploys this script (Gmail > Settings > Accounts > Send mail as); until it is, the emails come from that account.
+// Customers' replies go to it too (2026-12-17), so they never see OWNER_EMAIL
 const FROM_EMAIL = 'info@golfcarts.ph';
 // The site's Supabase project and its publishable key (the same as in account.js; safe to share)
 const SUPABASE_URL = 'https://xcmkkvzxstzxqefhhgxa.supabase.co';
@@ -177,7 +178,7 @@ function quoteCreated(q, staff) {
   const rows = requestRows(q);
   if (q.source === 'Service and support') return serviceCreated(q, rows, staff);
   sendMail('request_received', 'quotes', q.id, {
-    to: [q.email], replyTo: OWNER_EMAIL,
+    to: [q.email], replyTo: FROM_EMAIL,
     subject: 'We received your quotation request ' + q.reference,
     html: emailPage('Thank you, ' + esc(q.name) + '!', 'We received your quotation request <b>' + esc(q.reference) + '</b>. Our sales team will prepare your quotation and email it to you.',
       rowsTable([['Model', q.model]].concat(rows.filter(function (r) { return r[0] !== 'Model'; }))) + nextSteps())
@@ -195,7 +196,7 @@ function quoteCreated(q, staff) {
 // Its rows already carry the service, the cart, the branch and the note
 function serviceCreated(q, rows, staff) {
   sendMail('request_received', 'quotes', q.id, {
-    to: [q.email], replyTo: OWNER_EMAIL,
+    to: [q.email], replyTo: FROM_EMAIL,
     subject: 'We received your service request ' + q.reference,
     html: emailPage('Thank you, ' + esc(q.name) + '!', 'We received your service request <b>' + esc(q.reference) + '</b>. Our service team will call you to confirm a schedule.',
       rowsTable(rows))
@@ -240,7 +241,7 @@ function quotationEvent(qt, status, staff) {
 function sendQuotation(qt, replyTo) {
   const c = qt.customer || {}, t = totals(qt);
   return sendMail('quotation_sent', 'quotations', qt.id, {
-    to: [c.email], replyTo: replyTo || OWNER_EMAIL, bcc: [OWNER_EMAIL],
+    to: [c.email], replyTo: replyTo || FROM_EMAIL, bcc: [OWNER_EMAIL],
     subject: 'Your quotation ' + qt.reference + ' from ' + COMPANY.name,
     html: emailPage('Your quotation is ready, ' + esc(c.name || ''),
       'Thank you for your interest in ' + esc(qt.title || 'our carts') + '. Your quotation ' + esc(qt.reference) + ' is attached as a PDF. Reply to this email with any questions, or to confirm your order.',
