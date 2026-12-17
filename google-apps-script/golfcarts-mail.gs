@@ -227,8 +227,8 @@ function quotationEvent(qt, status, staff) {
       to: [qt.submitted_by || qt.prepared_by], replyTo: qt.reviewed_by,
       subject: 'Quotation ' + qt.reference + ' ' + (approved ? 'approved' : 'returned'),
       html: emailPage(approved ? 'Your quotation is approved' : 'Your quotation was returned',
-        approved ? (qt.reviewed_by === qt.submitted_by && !(qt.approvers || []).length
-            ? 'Quotation ' + esc(qt.reference) + ' has a margin over 25%, so it was approved when you submitted it. Its PDF and PSS are ready in the admin, and you can send it to the customer.'
+        approved ? (qt.reviewed_by === qt.submitted_by
+            ? 'You may approve quotation ' + esc(qt.reference) + ' at its gross profit, so it was approved when you submitted it. Its PDF and PSS are ready in the admin, and you can send it to the customer.'
             : esc(qt.reviewed_by) + ' approved quotation ' + esc(qt.reference) + '. Its PDF and PSS are ready in the admin, and you can send it to the customer.')
           : esc(qt.reviewed_by) + ' returned quotation ' + esc(qt.reference) + ': <b>' + esc(qt.review_note) + '</b>',
         summary + adminLink('Open it in the admin'))

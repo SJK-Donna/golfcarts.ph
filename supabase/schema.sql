@@ -18,12 +18,13 @@
 -- ---------- Staff: who can use the admin, and as what ----------
 create table if not exists public.staff (
     email text primary key check (email = lower(email)),
-    role text not null check (role in ('master', 'pricing', 'sales', 'marketing')),
+    role text not null check (role in ('master', 'pricing', 'sales', 'marketing', 'service', 'executive')),
     added_at timestamptz not null default now()
 );
--- Marketing (2026-11-05) and price manager (2026-11-06): a table made before them allowed fewer roles
+-- Marketing (2026-11-05), price manager (2026-11-06), service sales and sales executive (2026-12-17,
+-- add-service-and-executive.sql): a table made before them allowed fewer roles
 alter table public.staff drop constraint if exists staff_role_check;
-alter table public.staff add constraint staff_role_check check (role in ('master', 'pricing', 'sales', 'marketing'));
+alter table public.staff add constraint staff_role_check check (role in ('master', 'pricing', 'sales', 'marketing', 'service', 'executive'));
 
 -- The first staff. Afterwards, super admins change people in the admin's Staff page; running this file again adds
 -- anyone missing and leaves the others' roles as they are.
@@ -35,7 +36,12 @@ insert into public.staff (email, role) values
     ('jerusvergara@sjkguahan.com', 'sales'),
     ('jasperbuiza@sjkguahan.com', 'sales'),
     ('michael.serna@sjkguahan.com', 'marketing'),
-    ('carlovaldez@sjkguahan.com', 'marketing')
+    ('carlovaldez@sjkguahan.com', 'marketing'),
+    ('albertipong@sjkguahan.com', 'service'),
+    ('edward@golfcarts.ph', 'executive'),
+    ('edwardbuenavides@sjkguahan.com', 'sales'),
+    ('reycubar@sjkguahan.com', 'sales'),
+    ('katecabrera@sjkguahan.com', 'executive')
 on conflict (email) do nothing;
 -- 2026-11-06: Matt moves from super admin to price manager. If he is made a super admin again later, delete this
 -- line, or running the file again moves him back.
@@ -293,8 +299,9 @@ create table if not exists public.quotations (
 );
 create index if not exists quotations_quote_id on public.quotations (quote_id);
 
--- Who may approve a submitted quotation, by its margin (2026-11-11, the margin hierarchy for carts): under 15%, the
--- GM; 15 to 25%, the sales manager or the GM; over 25%, the Sales Executive, so submitting approves it. Set when it
+-- Who may approve a submitted quotation, by its GP (2026-12-17, quotation_approvers): James from 10% up, Jerus from
+-- 15%, Edward and Rey from 20%, Kate from 25%. Under 10% it can't be submitted; someone who may approve it submits
+-- it approved. Set when it
 -- is submitted; empty when it was approved on submit. The margin counts to two decimals, as the admin shows it.
 alter table public.quotations add column if not exists approvers text[] not null default '{}';
 
@@ -317,11 +324,14 @@ $$;
 
 create or replace function public.quotation_approvers(margin numeric) returns text[]
 language sql immutable as $$
-    select case
-        when round(margin, 2) < 15 then array['jamesugarte@sjkguahan.com']                                  -- GM
-        when round(margin, 2) <= 25 then array['jerusvergara@sjkguahan.com', 'jamesugarte@sjkguahan.com']   -- sales manager, or the GM
-        else '{}'::text[]                                                                        -- the Sales Executive
-    end
+    -- Each approves from their GP up (2026-12-17); under 10%, nobody, so it can't be submitted
+    select array(select e from (values
+        (10, 'jamesugarte@sjkguahan.com'),          -- James (GM)
+        (15, 'jerusvergara@sjkguahan.com'),         -- Jerus
+        (20, 'edwardbuenavides@sjkguahan.com'),     -- Edward
+        (20, 'reycubar@sjkguahan.com'),             -- Rey
+        (25, 'katecabrera@sjkguahan.com')           -- Kate
+    ) as v (min_gp, e) where round(margin, 2) >= min_gp order by min_gp, e)
 $$;
 
 -- The workflow: draft -> submitted -> approved (by margin, above) -> sent, or submitted -> returned -> draft. Changing
@@ -379,8 +389,11 @@ begin
         new.submitted_by := who; new.submitted_at := now();
         new.review_note := old.review_note;
         new.approvers := public.quotation_approvers(public.quotation_margin(new));
-        -- Over 25%: the Sales Executive's own approval, given by submitting it
         if cardinality(new.approvers) = 0 then
+            raise exception 'Under 10%% gross profit, a quotation can''t be submitted. Raise the price or lower the discount';
+        end if;
+        -- Someone who may approve it at this GP approves their own by submitting it (2026-12-17)
+        if who = any(new.approvers) then
             new.status := 'approved';
             new.reviewed_by := who; new.reviewed_at := now();
             new.review_note := '';
@@ -474,13 +487,14 @@ create trigger quotation_pss_stamp before insert or update on public.quotation_p
 alter table public.quotation_pss enable row level security;
 drop policy if exists quotation_pss_read on public.quotation_pss;
 create policy quotation_pss_read on public.quotation_pss for select to authenticated
-    using (public.staff_role() in ('master', 'pricing', 'sales'));
+    using (exists (select 1 from public.quotations t where t.id = quotation_id));
 drop policy if exists quotation_pss_insert on public.quotation_pss;
 create policy quotation_pss_insert on public.quotation_pss for insert to authenticated
-    with check (public.staff_role() in ('master', 'sales'));
+    with check (public.staff_role() in ('master', 'sales', 'service', 'executive') and exists (select 1 from public.quotations t where t.id = quotation_id));
 drop policy if exists quotation_pss_update on public.quotation_pss;
 create policy quotation_pss_update on public.quotation_pss for update to authenticated
-    using (public.staff_role() in ('master', 'sales')) with check (public.staff_role() in ('master', 'sales'));
+    using (public.staff_role() in ('master', 'sales', 'service', 'executive') and exists (select 1 from public.quotations t where t.id = quotation_id))
+    with check (public.staff_role() in ('master', 'sales', 'service', 'executive'));
 
 
 -- ---------- Emails: sent by the Google Apps Script google-apps-script/golfcarts-mail.gs, from a Google account ----------
@@ -510,6 +524,7 @@ declare
     secret text;
     script_url text;
     rec jsonb;
+    extra text;
 begin
     select decrypted_secret into secret from vault.decrypted_secrets where name = 'notify_secret' limit 1;
     select decrypted_secret into script_url from vault.decrypted_secrets where name = 'mail_script_url' limit 1;
@@ -519,6 +534,8 @@ begin
     else
         select to_jsonb(q) into rec from public.quotations q where q.id = ref_id;
     end if;
+    extra := case when event <> 'quote_created' then null
+        when rec ->> 'source' = 'Service and support' then 'service' else 'executive' end;
     perform net.http_post(
         url := script_url,
         headers := jsonb_build_object('Content-Type', 'application/json'),
@@ -526,7 +543,7 @@ begin
             'staff', jsonb_build_object(
                 -- "master": who approves (super admins and the price manager), so the script asks them
                 'master', coalesce((select jsonb_agg(email order by email) from public.staff where role in ('master', 'pricing')), '[]'::jsonb),
-                'sales', coalesce((select jsonb_agg(email order by email) from public.staff where role = 'sales'), '[]'::jsonb),
+                'sales', coalesce((select jsonb_agg(email order by email) from public.staff where role = 'sales' or role = extra), '[]'::jsonb),
                 -- "admins": the super admins only (2026-11-13: they also get each new quote request and service booking)
                 'admins', coalesce((select jsonb_agg(email order by email) from public.staff where role = 'master'), '[]'::jsonb)))
     );
@@ -925,16 +942,51 @@ drop policy if exists builds_delete_own on public.saved_builds;
 create policy builds_delete_own on public.saved_builds for delete to authenticated
     using (golfer_id = auth.uid());
 
+-- Whether the signed-in staff member may see a quote request. security definer: it reads quotations without going
+-- through their policies (which call staff_sees_quotation, below)
+create or replace function public.staff_sees_quote(q_id bigint, q_source text, q_status text, q_status_by text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare
+    me text := lower(auth.jwt() ->> 'email');
+begin
+    return case public.staff_role()
+        when 'master' then true when 'pricing' then true when 'sales' then true
+        when 'service' then q_source = 'Service and support'
+        -- a cart request nobody has taken (no quotation, still New), one he changed, or one he prepared a quotation for
+        when 'executive' then q_source <> 'Service and support' and (
+            (q_status = 'New' and not exists (select 1 from public.quotations t where t.quote_id = q_id))
+            or q_status_by = me
+            or exists (select 1 from public.quotations t where t.quote_id = q_id and t.prepared_by = me))
+        else false end;
+end $$;
+
+-- The same for a quotation: service sees those it prepared or that were made from a service booking; the executive
+-- only those he prepared
+create or replace function public.staff_sees_quotation(t_prepared_by text, t_quote_id bigint) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare
+    me text := lower(auth.jwt() ->> 'email');
+begin
+    return case public.staff_role()
+        when 'master' then true when 'pricing' then true when 'sales' then true
+        when 'service' then t_prepared_by = me
+            or exists (select 1 from public.quotes q where q.id = t_quote_id and q.source = 'Service and support')
+        when 'executive' then t_prepared_by = me
+        else false end;
+end $$;
+
 -- quotes: anyone may send one (as themselves, or with no account), always starting as New
 drop policy if exists quotes_insert on public.quotes;
 create policy quotes_insert on public.quotes for insert to anon, authenticated
     with check ((golfer_id is null or golfer_id = auth.uid()) and status = 'New' and status_by is null);
 drop policy if exists quotes_read on public.quotes;
 create policy quotes_read on public.quotes for select to authenticated
-    using (golfer_id = auth.uid() or public.staff_role() in ('master', 'pricing', 'sales'));
+    using (golfer_id = auth.uid() or public.staff_sees_quote(id, source, status, status_by));
 drop policy if exists quotes_status on public.quotes;
 create policy quotes_status on public.quotes for update to authenticated
-    using (public.staff_role() in ('master', 'sales')) with check (public.staff_role() in ('master', 'sales'));
+    using (public.staff_role() in ('master', 'sales')
+        or (public.staff_role() in ('service', 'executive') and public.staff_sees_quote(id, source, status, status_by)))
+    with check (public.staff_role() in ('master', 'sales', 'service', 'executive'));
 drop policy if exists quotes_delete on public.quotes;
 create policy quotes_delete on public.quotes for delete to authenticated
     using (public.staff_role() = 'master');
@@ -1004,7 +1056,7 @@ create policy site_photos_upload on storage.objects for insert to authenticated
 -- in the quotations folder (2026-11-12)
 drop policy if exists site_photos_quotations on storage.objects;
 create policy site_photos_quotations on storage.objects for insert to authenticated
-    with check (bucket_id = 'site-photos' and (storage.foldername(name))[1] = 'quotations' and public.staff_role() in ('master', 'sales'));
+    with check (bucket_id = 'site-photos' and (storage.foldername(name))[1] = 'quotations' and public.staff_role() in ('master', 'sales', 'service', 'executive'));
 drop policy if exists site_photos_change on storage.objects;
 create policy site_photos_change on storage.objects for update to authenticated
     using (bucket_id = 'site-photos' and public.staff_role() in ('master', 'marketing'))
@@ -1017,7 +1069,7 @@ create policy site_photos_delete on storage.objects for delete to authenticated
 drop policy if exists bundles_master on public.bundles;
 drop policy if exists bundles_read on public.bundles;
 create policy bundles_read on public.bundles for select to authenticated
-    using (public.staff_role() in ('master', 'pricing', 'sales'));
+    using (public.staff_role() in ('master', 'pricing', 'sales', 'service', 'executive'));
 drop policy if exists bundles_write on public.bundles;
 create policy bundles_write on public.bundles for all to authenticated
     using (public.staff_role() in ('master', 'pricing')) with check (public.staff_role() in ('master', 'pricing'));
@@ -1025,7 +1077,7 @@ create policy bundles_write on public.bundles for all to authenticated
 drop policy if exists sku_usd_master on public.sku_usd;
 drop policy if exists sku_usd_read on public.sku_usd;
 create policy sku_usd_read on public.sku_usd for select to authenticated
-    using (public.staff_role() in ('master', 'pricing', 'sales'));
+    using (public.staff_role() in ('master', 'pricing', 'sales', 'service', 'executive'));
 drop policy if exists sku_usd_write on public.sku_usd;
 create policy sku_usd_write on public.sku_usd for all to authenticated
     using (public.staff_role() in ('master', 'pricing')) with check (public.staff_role() in ('master', 'pricing'));
@@ -1104,7 +1156,7 @@ begin
     foreach t in array array['bundle_items', 'bundle_builds', 'bundle_options', 'bundle_option_items'] loop
         execute format('alter table public.%I enable row level security', t);
         execute format('drop policy if exists %1$s_read on public.%1$s', t);
-        execute format('create policy %1$s_read on public.%1$s for select to authenticated using (public.staff_role() in (''master'', ''pricing'', ''sales''))', t);
+        execute format('create policy %1$s_read on public.%1$s for select to authenticated using (public.staff_role() in (''master'', ''pricing'', ''sales'', ''service'', ''executive''))', t);
         execute format('drop policy if exists %1$s_write on public.%1$s', t);
         execute format('create policy %1$s_write on public.%1$s for all to authenticated using (public.staff_role() in (''master'', ''pricing'')) with check (public.staff_role() in (''master'', ''pricing''))', t);
     end loop;
@@ -1149,7 +1201,7 @@ create table if not exists public.bundle_sync (
 insert into public.bundle_sync (id) values (1) on conflict (id) do nothing;
 alter table public.bundle_sync enable row level security;
 drop policy if exists bundle_sync_read on public.bundle_sync;
-create policy bundle_sync_read on public.bundle_sync for select to authenticated using (public.staff_role() in ('master', 'pricing', 'sales'));
+create policy bundle_sync_read on public.bundle_sync for select to authenticated using (public.staff_role() in ('master', 'pricing', 'sales', 'service', 'executive'));
 
 -- data: { items: [{ sku, description, cost, currency }], options: [{ product, config, type, slot, option, is_default,
 -- sort, parts: [{ sku, description, qty }] }] }, already shaped by the script (defaults, the wheel cover, the light kits)
@@ -1222,7 +1274,7 @@ grant execute on function public.request_bundles_sync() to authenticated;
 -- pricing settings: read by staff who price quotations, changed by super admins and the price manager
 drop policy if exists pricing_read on public.pricing_settings;
 create policy pricing_read on public.pricing_settings for select to authenticated
-    using (public.staff_role() in ('master', 'pricing', 'sales'));
+    using (public.staff_role() in ('master', 'pricing', 'sales', 'service', 'executive'));
 drop policy if exists pricing_write on public.pricing_settings;
 create policy pricing_write on public.pricing_settings for update to authenticated
     using (public.staff_role() = 'pricing') with check (public.staff_role() = 'pricing'); -- accounting (2026-11-11)
@@ -1232,13 +1284,14 @@ create policy pricing_write on public.pricing_settings for update to authenticat
 -- admins delete one
 drop policy if exists quotations_read on public.quotations;
 create policy quotations_read on public.quotations for select to authenticated
-    using (public.staff_role() in ('master', 'pricing', 'sales'));
+    using (public.staff_sees_quotation(prepared_by, quote_id) or lower(auth.jwt() ->> 'email') = any(approvers));
 drop policy if exists quotations_insert on public.quotations;
 create policy quotations_insert on public.quotations for insert to authenticated
-    with check (public.staff_role() in ('master', 'sales'));
+    with check (public.staff_role() in ('master', 'sales', 'service', 'executive'));
 drop policy if exists quotations_update on public.quotations;
 create policy quotations_update on public.quotations for update to authenticated
-    using (public.staff_role() in ('master', 'pricing', 'sales')) with check (public.staff_role() in ('master', 'pricing', 'sales'));
+    using (public.staff_sees_quotation(prepared_by, quote_id) or lower(auth.jwt() ->> 'email') = any(approvers))
+    with check (public.staff_role() in ('master', 'pricing', 'sales', 'service', 'executive'));
 drop policy if exists quotations_delete on public.quotations;
 create policy quotations_delete on public.quotations for delete to authenticated
     using (public.staff_role() = 'master');
@@ -1252,7 +1305,10 @@ revoke insert, update, delete, truncate on public.activity_log from anon, authen
 -- email log: staff read it (to see whether a quotation reached the customer); only the function writes it
 drop policy if exists email_log_read on public.email_log;
 create policy email_log_read on public.email_log for select to authenticated
-    using (public.staff_role() in ('master', 'pricing', 'sales'));
+    using (public.staff_role() in ('master', 'pricing', 'sales')
+        or (public.staff_role() in ('service', 'executive') and (
+            (ref_table = 'quotes' and exists (select 1 from public.quotes q where q.id = ref_id))
+            or (ref_table = 'quotations' and exists (select 1 from public.quotations t where t.id = ref_id)))));
 
 -- ---------- Website chat (2026-12-13) ----------
 -- The chat bubble on every page of the site. A visitor starts a conversation (name, optional email or mobile, their
