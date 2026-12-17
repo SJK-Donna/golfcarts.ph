@@ -592,6 +592,19 @@ const ADMIN_ROLES = {
         home: 'New requests to price, quotations to fix, and approved ones ready to send.',
         can: ['quotes.view', 'quotes.status', 'quotations.view', 'quotations.prepare', 'golfers.view', 'golfers.news', 'export.quotes']
     },
+    // 2026-12-17 (supabase/add-service-and-executive.sql): the database shows each only their part. Service: the
+    // Service and support bookings and their quotations. Sales executive: new cart requests nobody has taken, and
+    // the requests and quotations they took or prepared
+    service: {
+        label: 'Service sales',
+        home: 'New service bookings, and the quotations you make from them.',
+        can: ['quotes.view', 'quotes.status', 'quotations.view', 'quotations.prepare', 'export.quotes']
+    },
+    executive: {
+        label: 'Sales executive',
+        home: 'New cart requests nobody has taken yet, and your own requests and quotations.',
+        can: ['quotes.view', 'quotes.status', 'quotations.view', 'quotations.prepare', 'export.quotes']
+    },
     // Keeps the catalog looking right: product photos, text and specs, accessory photos, the homepage event. No
     // customers, quotes, prices or costs
     marketing: {
@@ -2951,14 +2964,14 @@ function renderAdminHome(data) {
         const bundleLines = (data.bundles || []).length;
         return `${noTables}
             ${tiles([
-                homeTile(waiting.length, 'Waiting for approval', 'by Jerus or James', stage('quotations', 'submitted'), true),
+                homeTile(waiting.length, 'Waiting for approval', 'by GP', stage('quotations', 'submitted'), true),
                 homeTile(at('approved').length, 'Approved, not sent yet', '', stage('quotations', 'approved')),
                 homeTile(sentThisMonth.length, 'Sent this month', '', stage('quotations', 'sent')),
                 homeTile(open.length, 'Requests not priced yet', '', stage('quotes', 'open'))
             ])}
             <div class="adm-home">
                 ${homeList('Waiting for approval', waiting.map(qt => quotationRow(qt, `GP ${quotationTotals(qt).margin.toFixed(1)}% · ${escapeHtml(approverNames(qt.approvers || []))}`, 'Open')),
-                    'Nothing waiting. Jerus or James approve submitted quotations, by margin.')}
+                    'Nothing waiting. Approval goes by GP: James from 10%, Jerus from 15%, Edward and Rey from 20%, Kate from 25%.')}
                 <section class="adm-panel">
                     <div class="adm-panel-head"><h2>Pricing now</h2><button type="button" onclick="${tab('quotations')}" class="link text-sm">Change</button></div>
                     ${p ? `<dl class="adm-facts">
@@ -2975,18 +2988,19 @@ function renderAdminHome(data) {
             </div>`;
     }
 
-    if (role === 'sales') {
+    // Service sales and the sales executive get the same home: the database already shows each only their part
+    if (role === 'sales' || role === 'service' || role === 'executive') {
         const returned = at('returned');
         const mine = q => q.prepared_by === me;
         return `${noTables}
             ${tiles([
-                homeTile(open.length, 'New requests to price', '', stage('quotes', 'open'), true),
+                homeTile(open.length, role === 'service' ? 'New service bookings' : 'New requests to price', '', stage('quotes', 'open'), true),
                 homeTile(returned.length, 'Returned to fix', returned.filter(mine).length ? `${returned.filter(mine).length} yours` : '', stage('quotations', 'draft'), true),
                 homeTile(at('submitted').length, 'Waiting for approval', '', stage('quotations', 'submitted')),
                 homeTile(at('approved').length, 'Approved, ready to send', '', stage('quotations', 'approved'), true)
             ])}
             <div class="adm-home">
-                ${homeList('New requests to price', open.map(requestRow), 'Every open request has a quotation.')}
+                ${homeList(role === 'service' ? 'New service bookings' : 'New requests to price', open.map(requestRow), 'Every open request has a quotation.')}
                 ${homeList('Approved, ready to send', at('approved').map(qt => quotationRow(qt, mine(qt) ? 'yours' : `by ${who(qt.prepared_by)}`, 'Send')), 'Nothing to send right now.')}
                 ${homeList('Returned with a note', returned.map(qt => quotationRow(qt, escapeHtml(qt.review_note), 'Fix')), 'Nothing returned.')}
                 ${homeList('Drafts', at('draft').map(qt => quotationRow(qt, mine(qt) ? 'yours' : `by ${who(qt.prepared_by)}`)), 'No drafts.')}
@@ -5634,20 +5648,28 @@ function quotationTotals(qt) {
         uncosted: qt.lines.filter(lineWithoutCost).length, overDiscount: discount > 0 && exact < 0 };
 }
 
-// Approval by margin (the margin hierarchy for carts, 2026-11-11): under 15%, the GM; 15 to 25%, the sales manager or
-// the GM; over 25%, the Sales Executive, so submitting approves it. The database (quotation_approvers in
-// supabase/schema.sql) sets and enforces it; the admin shows it
+// Approval by GP (2026-12-17): each person approves from their GP up: James 10%, Jerus 15%, Edward and Rey 20%, Kate
+// 25%. Under 10% it can't be submitted; someone who may approve at its GP approves their own by submitting it. The
+// database (quotation_approvers in supabase/schema.sql) sets and enforces it; the admin shows it
 const QUOTATION_GM = 'jamesugarte@sjkguahan.com';
 const QUOTATION_SALES_MANAGER = 'jerusvergara@sjkguahan.com';
+const QUOTATION_LADDER = [[10, QUOTATION_GM, 'James (GM)'], [15, QUOTATION_SALES_MANAGER, 'Jerus'],
+    [20, 'edwardbuenavides@sjkguahan.com', 'Edward'], [20, 'reycubar@sjkguahan.com', 'Rey'], [25, 'katecabrera@sjkguahan.com', 'Kate']];
+const QUOTATION_MIN_GP = 10;
 
 function quotationApprovers(exactMargin) {
     // To two decimals, as shown: centavo rounding made a 25% quotation 25.0001%, over the limit (2026-12-09)
     const margin = Math.round(exactMargin * 100) / 100;
-    return margin < 15 ? [QUOTATION_GM] : margin <= 25 ? [QUOTATION_SALES_MANAGER, QUOTATION_GM] : [];
+    return QUOTATION_LADDER.filter(([min]) => margin >= min).map(([, email]) => email);
+}
+
+// Whether the signed-in person's submitting approves it straight away
+function selfApproves(margin) {
+    return quotationApprovers(margin).includes((currentAdmin() || {}).email);
 }
 
 function approverNames(list) {
-    return list.map(e => e === QUOTATION_GM ? 'James (GM)' : e === QUOTATION_SALES_MANAGER ? 'Jerus (sales manager)' : adminName(e)).join(' or ');
+    return list.map(e => (QUOTATION_LADDER.find(([, email]) => email === e) || [])[2] || adminName(e)).join(' or ');
 }
 
 // Whether the signed-in person may approve or return this quotation now
@@ -5859,7 +5881,7 @@ function renderQuotationEditor(data) {
 
         <div class="quotation-actions mt-8">
             ${editable ? `<button type="button" onclick="saveQuotation()" class="btn btn-outline min-h-[2.75rem] px-5 text-sm"${dirty ? '' : ' disabled'}>Save draft</button>
-                <button type="button" onclick="saveQuotation('submitted')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm"${t.unpriced || t.uncosted || t.overDiscount || !qt.lines.length ? ' disabled' : ''}>${t.uncosted || t.overDiscount || quotationApprovers(t.margin).length ? 'Submit for approval' : 'Submit (approved straight away)'}</button>` : ''}
+                <button type="button" onclick="saveQuotation('submitted')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm"${t.unpriced || t.uncosted || t.overDiscount || !qt.lines.length || !quotationApprovers(t.margin).length ? ' disabled' : ''}>${t.uncosted || t.overDiscount || !selfApproves(t.margin) ? 'Submit for approval' : 'Submit (approved straight away)'}</button>` : ''}
             ${approvesQuotation(qt) ? `
                 <button type="button" onclick="reviewQuotation('approved')" class="btn btn-primary min-h-[2.75rem] px-5 text-sm">Approve</button>
                 <button type="button" onclick="reviewQuotation('returned')" class="btn btn-outline min-h-[2.75rem] px-5 text-sm">Return with a note</button>` : ''}
@@ -5884,10 +5906,12 @@ function quotationApprovalText(qt, t) {
         if (t.uncosted) return 'known once every line has its cost.';
         if (t.overDiscount) return 'known once the discount is fixed.';
         const list = quotationApprovers(t.margin);
-        return list.length ? `at ${t.margin.toFixed(2)}% gross profit, ${approverNames(list)} approves it.` : `over 25% gross profit: approved when you submit it.`;
+        if (!list.length) return `under ${QUOTATION_MIN_GP}% gross profit (${t.margin.toFixed(2)}%), it can't be submitted. Raise the price or lower the discount.`;
+        return selfApproves(t.margin) ? `at ${t.margin.toFixed(2)}% gross profit you may approve it, so it's approved when you submit it.`
+            : `at ${t.margin.toFixed(2)}% gross profit, ${approverNames(list)} approves it.`;
     }
     if (qt.status === 'submitted') return `waiting for ${approverNames(qt.approvers || [])}.`;
-    if (!(qt.approvers || []).length && qt.reviewed_by === qt.submitted_by) return `approved on submit by ${adminName(qt.reviewed_by)} (margin over 25%).`;
+    if (qt.reviewed_by && qt.reviewed_by === qt.submitted_by) return `approved on submit by ${adminName(qt.reviewed_by)}.`;
     return `approved by ${adminName(qt.reviewed_by)}.`;
 }
 
@@ -6387,9 +6411,9 @@ async function writeQuotation(change, message) {
 }
 
 function saveQuotation(status) {
-    const self = status === 'submitted' && !quotationApprovers(quotationTotals(quotationDraft).margin).length;
+    const self = status === 'submitted' && selfApproves(quotationTotals(quotationDraft).margin);
     return writeQuotation({ ...quotationContent(quotationDraft), ...(status ? { status } : {}) },
-        self ? 'Approved: the margin is over 25%. The PDF and PSS are ready.' : status === 'submitted' ? 'Submitted for approval.' : 'Draft saved.');
+        self ? 'Approved: you may approve it at this gross profit. The PDF and PSS are ready.' : status === 'submitted' ? 'Submitted for approval.' : 'Draft saved.');
 }
 
 function reviewQuotation(status) {
@@ -6431,7 +6455,7 @@ async function deleteQuotation() {
 // quotation with this sign-in, so the database decides whether this person may. Its web app address (ends in /exec),
 // the same as the Vault secret "mail_script_url"; empty until the script is deployed.
 const MAIL_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwNA4eL7w0NfTsaZESEoG7b19GssWgHvaZGigk6dEGZLF4fDjlCOW-5g17rh46Bvk6WZA/exec'; // the gcph deployment (2026-11-12)
-const EMAIL_KINDS = { quotation_submitted: 'Approval request to Jerus or James', quotation_approved: 'Approved notice to the sales executive',
+const EMAIL_KINDS = { quotation_submitted: 'Approval request to the approvers', quotation_approved: 'Approved notice to the sales executive',
     quotation_returned: 'Returned notice to the sales executive', quotation_sent: 'Quotation to the customer' };
 const quotationEmails = {}; // quotation id -> its email_log rows
 
@@ -6723,7 +6747,7 @@ async function downloadPss() {
     const day = iso => (iso ? new Date(iso) : null);
     const num = v => { const n = parseAmount(String(v == null ? '' : v)); return n == null || Number.isNaN(n) ? null : n; };
     const person = email => PSS_PEOPLE[email] || adminName(email);
-    const selfApproved = !(qt.approvers || []).length && qt.reviewed_by && qt.reviewed_by === qt.submitted_by;
+    const selfApproved = qt.reviewed_by && qt.reviewed_by === qt.submitted_by;
 
     const book = new ExcelJS.Workbook();
     book.creator = 'Golfcarts.ph admin';
@@ -6866,8 +6890,10 @@ async function downloadPss() {
         dateCell(r.getCell(6), when);
         [2, 5, 6].forEach(n => box(r.getCell(n)));
     };
-    sign('Issued by: Sales Executive', qt.submitted_by || qt.prepared_by, day(qt.submitted_at), selfApproved ? 'approved on submit, margin over 25%' : '');
-    sign('Approved by: Sales Manager', qt.reviewed_by === QUOTATION_SALES_MANAGER ? qt.reviewed_by : '', qt.reviewed_by === QUOTATION_SALES_MANAGER ? day(qt.reviewed_at) : null);
+    sign('Issued by: Sales Executive', qt.submitted_by || qt.prepared_by, day(qt.submitted_at), selfApproved ? 'approved on submit' : '');
+    // Whoever approved it besides the GM (Jerus, Edward, Rey or Kate, by GP: 2026-12-17)
+    const managerApproved = qt.status !== 'submitted' && qt.reviewed_by && qt.reviewed_by !== QUOTATION_GM && !selfApproved;
+    sign('Approved by: Sales Manager', managerApproved ? qt.reviewed_by : '', managerApproved ? day(qt.reviewed_at) : null);
     sign('Approved by: GM', qt.reviewed_by === QUOTATION_GM ? qt.reviewed_by : '', qt.reviewed_by === QUOTATION_GM ? day(qt.reviewed_at) : null);
     sign('Service Manager', '', null);
 
