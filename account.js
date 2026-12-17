@@ -4748,7 +4748,7 @@ function renderZohoItemRows(list) {
     const matches = list.filter(i => words.every(w => `${i.sku} ${i.name} ${i.category}`.toLowerCase().includes(w))
         && (!zohoInStock || Number((sheetStock(i.sku) || {}).total != null ? sheetStock(i.sku).total : i.available_stock) > 0));
     const shown = matches.slice(0, ZOHO_ITEMS_SHOWN);
-    const inUsd = sku => bySku(pageData.skuUsd, sku);
+    const inParts = sku => pageData.basis && pageData.basis.items.some(p => p.sku && p.sku === sku);
     if (!matches.length) return '<p class="measure">No Zoho items match.</p>';
     return `
         <p class="adm-count-line">${matches.length} item${matches.length === 1 ? '' : 's'}${matches.length > shown.length ? `, showing the first ${shown.length}: search to find the rest` : ''}</p>
@@ -4766,30 +4766,26 @@ function renderZohoItemRows(list) {
                     <td>${escapeHtml(i.category)}</td>
                     <td class="whitespace-nowrap">${stockBadge(stockStatus(i.sku))}</td>
                     <td class="whitespace-nowrap">
-                        ${inUsd(i.sku) ? '<span class="text-xs text-mute mr-3">In the USD list</span>' : `<button type="button" data-sku="${sku}" onclick="addZohoItemTo('usd', this.dataset.sku)" class="link text-xs mr-3">Add to USD list</button>`}
-                        <button type="button" data-sku="${sku}" onclick="addZohoItemTo('bundles', this.dataset.sku)" class="link text-xs">Add to bundle</button>
+                        ${inParts(i.sku) ? '<span class="text-xs text-mute">In the Parts list</span>' : `<button type="button" data-sku="${sku}" onclick="addZohoItemToParts(this.dataset.sku)" class="link text-xs">Add to Parts list</button>`}
                     </td>
                 </tr>`;
             }).join('')}</tbody>
         </table></div>`;
 }
 
-// Opens a new USD SKU list row, or a new bundle line (in the build the filters show), filled in with the item
-let skuUsdPrefill = null;
+// Opens a new part in the Parts list, filled in with the Zoho item's SKU and name, for its cost (2026-12-17: before,
+// the Zoho tab added to the old lists, which quotations don't read). From there it's added to a build's option
+let basisPartPrefill = null;
 
-function addZohoItemTo(where, sku) {
+function addZohoItemToParts(sku) {
     const item = zohoItem(sku) || { sku, name: '' };
-    bundleEditing = skuUsdEditing = skuUsdPrefill = null;
-    if (where === 'usd') {
-        bundleView = 'usd';
-        skuUsdEditing = 'new';
-        skuUsdPrefill = { sku: item.sku, description: item.name };
-    } else {
-        bundleView = 'bundles';
-        bundleEditing = { group: { product: bundleFilter.product || '', config: bundleFilter.config || '', type: bundleFilter.type || '', sku: item.sku, description: item.name } };
-    }
+    bundleEditing = skuUsdEditing = null;
+    bundleView = 'parts';
+    basisPartQuery = '';
+    basisPartEditing = 'new';
+    basisPartPrefill = { sku: item.sku, description: item.name };
     renderApp();
-    const next = document.getElementById(where === 'usd' ? 'se-usd' : 'be-product');
+    const next = document.getElementById('bp-cost');
     if (next) { next.scrollIntoView({ block: 'center' }); next.focus(); }
 }
 
@@ -4854,6 +4850,10 @@ function renderBasisBuilds({ basis }) {
         const has = peso => parts.some(p => p.item.cost != null && isPesoLine(p.item) === peso);
         return [has(false) ? formatUsd(sum(false)) : '', has(true) ? formatPhp(sum(true)) : ''].filter(Boolean).join(' + ');
     };
+    // From the sheet (source 'sheet'): changed in the sheet, so shown read-only here (2026-12-17); the hourly copy
+    // would put back any change. A slot whose Included option came from the sheet keeps it too
+    const fromSheet = o => o.source === 'sheet';
+    const sheetDefault = sl => sl.options.some(o => o.is_default && fromSheet(o));
     const included = slots.map(sl => sl.options.find(o => o.is_default)).filter(Boolean);
     const includedParts = included.flatMap(partsOf);
     return `
@@ -4873,22 +4873,22 @@ function renderBasisBuilds({ basis }) {
                     <h3>${escapeHtml(sl.name)}</h3>
                     <span class="basis-tag${sl.options.some(o => o.is_default) ? ' is-included' : ''}">${sl.options.some(o => o.is_default) ? 'Included' : 'Upgrade'}</span>
                     <span class="flex-1"></span>
-                    ${sl.options.some(o => o.is_default) ? `<button type="button" onclick="setBasisDefault(${build.id}, ${escapeHtml(JSON.stringify(sl.name))}, null)" class="link text-xs">Make it an upgrade</button>` : ''}
+                    ${sl.options.some(o => o.is_default) && !sheetDefault(sl) ? `<button type="button" onclick="setBasisDefault(${build.id}, ${escapeHtml(JSON.stringify(sl.name))}, null)" class="link text-xs">Make it an upgrade</button>` : ''}
                     <button type="button" onclick="addBasisOption(${build.id}, ${escapeHtml(JSON.stringify(sl.name))})" class="link text-xs">Add an option</button>
                 </div>
                 <div class="admin-table-wrap"><table class="admin-table basis-table">
                     <thead><tr><th scope="col">Included</th><th scope="col">Option</th><th scope="col">Parts it brings</th><th scope="col" class="text-right">Cost</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>${sl.options.map(o => { const parts = partsOf(o); return `<tr${o.is_default ? ' class="is-default"' : ''}>
-                        <td><input type="radio" name="def-${build.id}-${escapeHtml(sl.name)}" aria-label="Included: ${escapeHtml(o.option)}"${o.is_default ? ' checked' : ''} onchange="setBasisDefault(${build.id}, ${escapeHtml(JSON.stringify(sl.name))}, ${o.id})"></td>
-                        <td class="font-semibold">${escapeHtml(o.option)}</td>
+                        <td><input type="radio" name="def-${build.id}-${escapeHtml(sl.name)}" aria-label="Included: ${escapeHtml(o.option)}"${o.is_default ? ' checked' : ''}${fromSheet(o) || sheetDefault(sl) ? ' disabled' : ''} onchange="setBasisDefault(${build.id}, ${escapeHtml(JSON.stringify(sl.name))}, ${o.id})"></td>
+                        <td class="font-semibold">${escapeHtml(o.option)}${fromSheet(o) ? '<p class="text-xs text-mute font-normal mt-1">From the sheet</p>' : ''}</td>
                         <td>${parts.map(p => `<div class="basis-part">
                                 <span>${escapeHtml(p.item.sku || 'no SKU')} · ${escapeHtml(p.item.description)}</span>
-                                <label class="basis-qty">×<input type="text" inputmode="decimal" value="${Number(p.qty)}" aria-label="Quantity" onchange="setBasisQty(${o.id}, ${p.item_id}, this.value)"></label>
-                                <button type="button" onclick="removeBasisPart(${o.id}, ${p.item_id})" class="link text-xs">Remove</button>
+                                ${fromSheet(o) ? `<span class="basis-qty">×${Number(p.qty)}</span>` : `<label class="basis-qty">×<input type="text" inputmode="decimal" value="${Number(p.qty)}" aria-label="Quantity" onchange="setBasisQty(${o.id}, ${p.item_id}, this.value)"></label>
+                                <button type="button" onclick="removeBasisPart(${o.id}, ${p.item_id})" class="link text-xs">Remove</button>`}
                             </div>`).join('') || '<span class="text-mute text-xs">No parts yet</span>'}
-                            <div class="basis-add"><input type="text" list="basis-items" placeholder="Add a part: SKU or name" aria-label="Add a part to ${escapeHtml(o.option)}" onchange="addBasisPart(${o.id}, this)"></div></td>
+                            ${fromSheet(o) ? '' : `<div class="basis-add"><input type="text" list="basis-items" placeholder="Add a part: SKU or name" aria-label="Add a part to ${escapeHtml(o.option)}" onchange="addBasisPart(${o.id}, this)"></div>`}</td>
                         <td class="text-right whitespace-nowrap">${optionCost(parts)}${parts.some(p => isPesoLine(p.item)) ? LOCAL_MARK : ''}</td>
-                        <td class="whitespace-nowrap"><button type="button" onclick="renameBasisOption(${o.id})" class="link text-xs mr-3">Rename</button><button type="button" onclick="deleteBasisOption(${o.id})" class="link text-xs">Delete</button></td>
+                        <td class="whitespace-nowrap">${fromSheet(o) ? '<span class="text-xs text-mute">Change in the sheet</span>' : `<button type="button" onclick="renameBasisOption(${o.id})" class="link text-xs mr-3">Rename</button><button type="button" onclick="deleteBasisOption(${o.id})" class="link text-xs">Delete</button>`}</td>
                     </tr>`; }).join('')}</tbody>
                 </table></div>
             </div>`).join('')}`;
@@ -4901,7 +4901,7 @@ function renderBundleSync(sync) {
     const when = t => t ? new Date(t).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '';
     return `<div class="bundle-sync">
         <p>${sync.synced_at ? `Read from the Bundles sheet ${when(sync.synced_at)} (${sync.options} options)` : 'Not read from the Bundles sheet yet.'}
-            Changes to the bundles are made in the sheet; it's read every hour when it changes. Options added here (like the paints) are kept.</p>
+            What comes from the sheet ("Bundles and USD sku list.xlsx" in Drive) is changed there, and shows "From the sheet" here; it's read every hour when it changes. Options and parts added here (like the paints, or parts from Zoho items) are edited here and kept.</p>
         ${sync.error ? `<p class="golfer-error">${escapeHtml(sync.error)}</p>` : ''}
         ${can('bundles.view') ? '<button type="button" onclick="syncBundlesNow(this)" class="btn btn-outline min-h-[2.25rem] px-4 text-sm">Sync from the sheet now</button>' : ''}
     </div>`;
@@ -4980,8 +4980,7 @@ async function removeBasisPart(optionId, itemId) {
 // --- Parts list ---
 function renderBasisParts({ basis }) {
     if (!basis) return '<p class="measure">The new bundles aren\'t in the database yet. Run supabase/schema.sql in the Supabase SQL Editor, then supabase/private/bundles-v2-data.sql.</p>';
-    const used = new Map();
-    basis.links.forEach(l => used.set(l.item_id, (used.get(l.item_id) || 0) + 1));
+    const used = basisPartsUsed(basis);
     const q = basisPartQuery.toLowerCase();
     const shown = basis.items.filter(i => !q || `${i.sku} ${i.description}`.toLowerCase().includes(q));
     const form = i => `<tr class="bundle-editing"><td colspan="6">
@@ -4993,7 +4992,7 @@ function renderBasisParts({ basis }) {
             <p class="text-xs text-mute sm:col-span-3 lg:col-span-6">Cost is per unit. A PHP cost goes into quotations as it is; a USD cost is converted with the exchange rate and freight.${i.id != null && used.get(i.id) ? ` Used in ${used.get(i.id)} option${used.get(i.id) === 1 ? '' : 's'}: a change here changes them all.` : ''}</p>
             <div class="flex gap-4 items-center sm:col-span-3 lg:col-span-6">
                 <button type="submit" class="btn btn-primary min-h-[2.5rem] px-4 text-sm">${i.id == null ? 'Add part' : 'Save'}</button>
-                <button type="button" onclick="basisPartEditing = null; renderApp()" class="link text-sm">Cancel</button>
+                <button type="button" onclick="basisPartEditing = basisPartPrefill = null; renderApp()" class="link text-sm">Cancel</button>
             </div>
         </form></td></tr>`;
     return `
@@ -5004,16 +5003,25 @@ function renderBasisParts({ basis }) {
         <div id="basis-parts">${renderBasisPartRows(shown, used, form)}</div>`;
 }
 
+// How many options use each part, and the parts the sheet's options use (their cost comes from the sheet: shown
+// read-only, 2026-12-17)
+function basisPartsUsed(basis) {
+    const used = new Map(), sheet = new Set(basis.options.filter(o => o.source === 'sheet').map(o => o.id));
+    used.sheet = new Set();
+    basis.links.forEach(l => { used.set(l.item_id, (used.get(l.item_id) || 0) + 1); if (sheet.has(l.option_id)) used.sheet.add(l.item_id); });
+    return used;
+}
+
 function renderBasisPartRows(shown, used, form) {
     return `<p class="adm-count-line">${shown.length} part${shown.length === 1 ? '' : 's'}</p>
         <div class="admin-table-wrap"><table class="admin-table">
             <thead><tr><th scope="col">SKU</th><th scope="col">Description</th><th scope="col" class="text-right">Cost</th><th scope="col">Used in</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody>${basisPartEditing === 'new' ? form({}) : ''}${shown.map(i => basisPartEditing === i.id ? form(i) : `<tr>
+            <tbody>${basisPartEditing === 'new' ? form(basisPartPrefill || {}) : ''}${shown.map(i => basisPartEditing === i.id ? form(i) : `<tr>
                 <td class="whitespace-nowrap">${escapeHtml(i.sku || '—')}</td>
                 <td>${escapeHtml(i.description)}${i.updated_by ? `<p class="text-xs text-mute mt-1">edited by ${escapeHtml(adminName(i.updated_by))}</p>` : ''}</td>
                 <td class="text-right whitespace-nowrap">${formatCost(i.cost, i)}${isPesoLine(i) ? LOCAL_MARK : ''}</td>
                 <td class="text-xs text-mute">${used.get(i.id) ? `${used.get(i.id)} option${used.get(i.id) === 1 ? '' : 's'}` : 'not used'}</td>
-                <td class="whitespace-nowrap"><button type="button" onclick="basisPartEditing = ${i.id}; renderApp()" class="link text-xs mr-3">Edit</button><button type="button" onclick="deleteBasisPart(${i.id})" class="link text-xs">Delete</button></td>
+                <td class="whitespace-nowrap">${used.sheet.has(i.id) ? '<span class="text-xs text-mute">From the sheet</span>' : `<button type="button" onclick="basisPartEditing = ${i.id}; renderApp()" class="link text-xs mr-3">Edit</button><button type="button" onclick="deleteBasisPart(${i.id})" class="link text-xs">Delete</button>`}</td>
             </tr>`).join('')}</tbody>
         </table></div>`;
 }
@@ -5023,8 +5031,7 @@ function refreshBasisParts() {
     const box = document.getElementById('basis-parts');
     if (!box) return;
     const basis = pageData.basis, q = basisPartQuery.toLowerCase();
-    const used = new Map();
-    basis.links.forEach(l => used.set(l.item_id, (used.get(l.item_id) || 0) + 1));
+    const used = basisPartsUsed(basis);
     box.innerHTML = renderBasisPartRows(basis.items.filter(i => !q || `${i.sku} ${i.description}`.toLowerCase().includes(q)), used, () => '');
 }
 
@@ -5036,7 +5043,7 @@ async function saveBasisPart(e, id) {
     const part = { sku: String(data.get('sku') || '').trim(), description: String(data.get('description') || '').trim(), cost,
         currency: data.get('currency') === 'PHP' ? 'PHP' : 'USD' };
     if (!part.description) { showToast('A part needs a description.'); return; }
-    basisPartEditing = null;
+    basisPartEditing = basisPartPrefill = null;
     await basisWrite(id == null ? sb.from('bundle_items').insert(part) : sb.from('bundle_items').update(part).eq('id', id), id == null ? 'Part added.' : 'Part saved.');
 }
 
@@ -5047,7 +5054,10 @@ async function deleteBasisPart(id) {
 }
 
 function renderAdminBundles(data) {
-    const views = [['builds', 'Builds'], ['parts', 'Parts list'], ['bundles', 'Old bundles'], ['usd', 'USD SKU list'], ['zoho', 'Zoho items']];
+    // Old bundles and the USD SKU list (the first setup) are hidden (2026-12-17): quotations price from Builds and the
+    // Parts list, and the old lines cover the same 15 builds, so they're never used. Still one click away, below
+    const views = [['builds', 'Builds'], ['parts', 'Parts list'], ['zoho', 'Zoho items']];
+    const old = bundleView === 'bundles' || bundleView === 'usd';
     const counts = { builds: data.basis && data.basis.builds.length, parts: data.basis && data.basis.items.length, bundles: data.bundles && data.bundles.length, usd: data.skuUsd && data.skuUsd.length, zoho: data.zohoItems && data.zohoItems.length };
     return `
         ${renderSkuPhotoSync(data)}
@@ -5056,12 +5066,14 @@ function renderAdminBundles(data) {
         <div class="bundle-parts mb-5" role="group" aria-label="Show">
             ${views.map(([id, label]) => `<button type="button" aria-pressed="${bundleView === id}" onclick="showBundleView('${id}')">${label}${counts[id] != null ? `<small>${counts[id].toLocaleString('en-PH')}</small>` : ''}</button>`).join('')}
         </div>
-        ${bundleView === 'builds' ? renderBasisBuilds(data) : bundleView === 'parts' ? renderBasisParts(data) : bundleView === 'usd' ? renderSkuUsd(data) : bundleView === 'zoho' ? renderZohoItems(data) : renderBundles(data)}`;
+        ${old ? `<p class="quotation-note mb-5">The old lists, from before the Builds tab. Quotations don't use them. <button type="button" onclick="showBundleView('builds')" class="link">Back to Builds</button></p>` : ''}
+        ${bundleView === 'builds' ? renderBasisBuilds(data) : bundleView === 'parts' ? renderBasisParts(data) : bundleView === 'usd' ? renderSkuUsd(data) : bundleView === 'zoho' ? renderZohoItems(data) : renderBundles(data)}
+        ${old ? '' : `<p class="text-xs text-mute mt-8">The old lists: <button type="button" onclick="showBundleView('bundles')" class="link text-xs">Old bundles</button> · <button type="button" onclick="showBundleView('usd')" class="link text-xs">USD SKU list</button> (not used by quotations)</p>`}`;
 }
 
 function showBundleView(view) {
     bundleView = view;
-    bundleEditing = skuUsdEditing = skuUsdPrefill = null;
+    bundleEditing = skuUsdEditing = basisPartPrefill = null;
     renderApp();
 }
 
@@ -5098,7 +5110,7 @@ function renderSkuUsdRows(list) {
         ${shown.length || skuUsdEditing === 'new' ? `<div class="admin-table-wrap"><table class="admin-table bundle-table">
             <thead><tr><th>Photo</th><th>SKU</th><th>Description</th><th class="text-right">USD</th><th><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
-                ${skuUsdEditing === 'new' ? renderSkuUsdForm(skuUsdPrefill || {}) : ''}
+                ${skuUsdEditing === 'new' ? renderSkuUsdForm({}) : ''}
                 ${shown.map(s => skuUsdEditing === s.sheet_row ? renderSkuUsdForm(s) : `<tr>
                     <td>${zohoPhoto(s.sku) || ownPhoto(s.sku) ? linePhotoThumb(zohoPhoto(s.sku) || ownPhoto(s.sku)) : (st => linePhotoThumb(st.photo, st.swatch))(skuStandIn(s.sku))}</td>
                     <td class="whitespace-nowrap">${escapeHtml(s.sku)}</td>
@@ -5130,7 +5142,6 @@ function renderSkuUsdForm(s) {
 }
 
 function editSkuUsd(sheetRow) {
-    if (sheetRow !== 'new') skuUsdPrefill = null;
     skuUsdEditing = sheetRow;
     refreshSkuUsd();
     const first = document.getElementById('se-sku');
@@ -5154,7 +5165,7 @@ async function saveSkuUsd(e, sheetRow) {
     if (error) { document.getElementById('sku-usd-error').textContent = `Not saved: ${error.message}`; return; }
     if (sheetRow == null) pageData.skuUsd.unshift(saved);
     else pageData.skuUsd = pageData.skuUsd.map(s => s.sheet_row === sheetRow ? saved : s);
-    skuUsdEditing = skuUsdPrefill = null;
+    skuUsdEditing = null;
     refreshSkuUsd();
     showToast(sheetRow == null ? 'SKU added.' : 'SKU saved.');
 }
