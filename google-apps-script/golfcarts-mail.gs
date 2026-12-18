@@ -43,6 +43,9 @@
 //   c. Deploy > Manage deployments > Edit > Version: New version, so the admin's "Get photos from Zoho now" works.
 
 const OWNER_EMAIL = 'donnavalonda@sjkguahan.com';
+// Also on every new quote and service request, whatever the database sends (2026-12-19, the user's ask: James and John,
+// the other super admins, weren't getting them)
+const REQUEST_EMAILS = ['jamesugarte@sjkguahan.com', 'jrowel_algo@sjkguahan.com'];
 // The address the emails come from (2026-11-13). It must be a "Send mail as" address of the Google account that
 // deploys this script (Gmail > Settings > Accounts > Send mail as); until it is, the emails come from that account.
 // Customers' replies go to it too (2026-12-17), so they never see OWNER_EMAIL
@@ -184,7 +187,7 @@ function quoteCreated(q, staff) {
       rowsTable([['Model', q.model]].concat(rows.filter(function (r) { return r[0] !== 'Model'; }))) + nextSteps())
   });
   sendMail('request_staff', 'quotes', q.id, {
-    to: [OWNER_EMAIL].concat(staff.sales || [], staff.admins || []), replyTo: q.email,
+    to: [OWNER_EMAIL].concat(REQUEST_EMAILS, staff.sales || [], staff.admins || []), replyTo: q.email,
     subject: 'New quotation request ' + q.reference + ' from ' + q.name,
     html: emailPage('New quotation request', 'From the website (' + esc(q.source) + '). Reply to this email to answer ' + esc(q.name) + ' directly, or prepare the quotation in the admin.',
       rowsTable([['Name', q.name], ['Email', q.email], ['Mobile', q.phone], ['Model', q.model]].concat(rows.filter(function (r) { return r[0] !== 'Model'; }))) + adminLink('Open the admin'))
@@ -202,7 +205,7 @@ function serviceCreated(q, rows, staff) {
       rowsTable(rows))
   });
   sendMail('request_staff', 'quotes', q.id, {
-    to: [OWNER_EMAIL].concat(staff.sales || [], staff.admins || []), replyTo: q.email,
+    to: [OWNER_EMAIL].concat(REQUEST_EMAILS, staff.sales || [], staff.admins || []), replyTo: q.email,
     subject: 'New service request ' + q.reference + ' from ' + q.name,
     html: emailPage('New service request', 'From the Service and support page. Reply to this email to answer ' + esc(q.name) + ' directly.',
       rowsTable([['Name', q.name], ['Email', q.email], ['Mobile', q.phone]].concat(rows)) + adminLink('Open the admin'))
