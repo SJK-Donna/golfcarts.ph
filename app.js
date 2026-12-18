@@ -4455,8 +4455,8 @@ const HOME_COMPARE_ROWS = [
     ['Colors', 'colors'],
     ['Canopy', [[null, '2 Pass Canopy: white or beige'], [null, '2 Pass Canopy: white, beige or black'], [null, '2 Pass Canopy: white, beige or black']]],
     ['Battery', [[OPT('battery-trojan-8v'), 'Lead-acid'], [OPT('battery-trojan-8v'), 'Lead-acid'], [OPT('battery-battlite'), 'Lithium']]],
-    ['Rims & tires', [[OPT('wheel-8-steel'), '8" steel rims with cover'],
-        [OPT('wheel-8-steel'), '8" steel rims with cover, 12" Triton Machined Black (215/35-12 tires) or 12" Hela Bright Chrome (Kruizer 205/40-R12 tires)'],
+    ['Rims & tires', [[OPT('wheel-8-steel-swatch'), '8" steel rims with cover'],
+        [OPT('wheel-8-steel-swatch'), '8" steel rims with cover, 12" Triton Machined Black (215/35-12 tires) or 12" Hela Bright Chrome (Kruizer 205/40-R12 tires)'],
         [OPT('wheel-10-5spoke-gunmetal'), '10" 5 Spoke Alloy Wheel in Gunmetal, 12" Triton Machined Black (215/35-12 tires) or 12" Hela Bright Chrome (Kruizer 205/40-R12 tires)']]],
     ['Rims upgrade', [null,
         [OPT('wheel-14-gridlock-machined-225'), '14" Gridlock Machined Black or Gloss Black, 14" Talon (225/30-14); 12" Triton Machined Black (23x10.5-12)'],
@@ -7706,7 +7706,7 @@ const OPTION_PHOTOS = {
     '12v Deluxe Club Car Tempo Light Kit': 'light-cc-deluxe',
     floorMat: 'floor-mat-gc',
     // Wheels and tires
-    '8" steel rims with cover': 'wheel-8-steel',
+    '8" steel rims with cover': 'wheel-8-steel-swatch',
     '12" Triton Machined Black, 215/35-12 tires': 'wheel-12-triton-215',
     '12" Hela Bright Chrome, 215/35-12 tires': 'wheel-12-hela-215',
     '10" Club Car premium wheels': 'wheel-10-5spoke-gunmetal',
@@ -7723,8 +7723,8 @@ const OPTION_PHOTOS = {
     '14" Mercury, Kraken 23x10-14 tires': 'wheel-14-mercury-kraken',
     '12" Hela Bright Chrome, 23x10.5-12 tires': 'wheel-12-hela-23105',
     // The bundle names (TEMPO_MATRIX)
-    '8" steel rims with wheel cover': 'wheel-8-steel',
-    '8" steel rims': 'wheel-8-steel',
+    '8" steel rims with wheel cover': 'wheel-8-steel-swatch',
+    '8" steel rims': 'wheel-8-steel-swatch',
     '14" Aerion Gloss Black, Kraken tires': 'wheel-14-aerion-gloss-kraken',
     '14" Aerion PVD Black, Kraken tires': 'wheel-14-aerion-chrome-kraken',
     '14" Zeus Gloss Black, Kraken tires': 'wheel-14-zeus-kraken',
@@ -7973,7 +7973,7 @@ function optionGroupHint(g) {
 // Wheels as rims and tires (VERSIONS_WHEELS): the standard wheels, then 12" and 14" rims; under the chosen rim, its
 // tires. 14" rims need the lift kit
 const WHEEL_PHOTO_BY_RIM = [
-    [/^8"/, 'wheel-8-steel'], [/^10"/, 'wheel-10-5spoke-gunmetal'],
+    [/^8"/, 'wheel-8-steel-swatch'], [/^10"/, 'wheel-10-5spoke-gunmetal'],
     // The Triton on street tires has its own photo (2026-11-27): the rim alone showed the off-road tire
     [/^12" Triton.*215\/35/, 'wheel-12-triton-215'],
     [/^12" Triton/, 'wheel-12-triton-23105'], [/^12" Hela/, 'wheel-12-hela-215'],
@@ -8120,7 +8120,9 @@ function liftRimLayer(lift) {
     const tire = (WHEEL_TIRE_KEYS.find(([re]) => re.test(String(o.wheels).replace(/^.+? with /, ''))) || [])[1];
     // (a street tire on a 12" rim is drawn whole instead: the renders are on the off-road tires)
     // (a Morpheus with no render of its own, the Gridlock Gloss: its 225/30 one, a street tire too, 2026-12-10)
-    const pick = !(face && face.whole) && [`${rim}-${tire}`, tire === 'morpheus' && `${rim}-225`, rim].find(k => rim && k && LIFT_RIM_RENDERS.has(k));
+    // (the off-road renders, <rim>.jpg, are of 12" rims: a 14" one on an off-road tire isn't shown as its 12" render,
+    // 2026-12-17, the user's check: the rim looked small; it's drawn on the chassis's tire instead, buildPanelWheels)
+    const pick = !(face && face.whole) && [`${rim}-${tire}`, tire === 'morpheus' && `${rim}-225`, /^12-/.test(face.key) && rim].find(k => rim && k && LIFT_RIM_RENDERS.has(k));
     return pick ? lift.chassis.replace(/-chassis\..*$/, `-rim-${pick}.png`) : null;
 }
 const LIFT_RIMS = {
@@ -8215,6 +8217,14 @@ const PAIR_FACES = {
     '14-gridlock-machined-kraken': [512, 204, 104, 179, 642, 425, [364, 25, 616, 383]], '14-mercury-kraken': [450, 157, 89, 153, 544, 322, [283, 4, 539, 310]], '14-nokken-carbon-kraken': [570, 208, 105, 181, 703, 436, [377, 27, 675, 389]],
     '14-nokken-chrome': [488, 162, 93, 160, 586, 335, [317, 2, 581, 321]], '14-talon-kraken': [551, 226, 115, 199, 694, 468, [380, 27, 666, 424]], '14-triton-kraken': [577, 229, 117, 202, 723, 476, [396, 27, 694, 430]],
     '14-zeus-kraken': [472, 159, 92, 159, 565, 332, [286, 0, 564, 317]] };
+// The 12" rims on the 23x10.5-12 tire's photos (wheel-12-<rim>-23105.jpg, shot nearer face-on than the 215/35 ones): the
+// tire's face [cx, cy, rx, ry], the photo's size and the wheel's outline box (printed by scripts/cut-wheels.mjs)
+const FACES_23105 = {
+    '12-athena-chrome-23105': [518, 449, 381, 443, 900, 894, [0, 6, 899, 892]], '12-athena-gloss-23105': [518, 450, 380, 442, 900, 894, [0, 8, 898, 891]],
+    '12-athena-machined-23105': [516, 446, 383, 446, 900, 894, [0, 0, 899, 891]], '12-gridlock-gloss-23105': [518, 450, 380, 442, 900, 894, [0, 8, 898, 891]],
+    '12-gridlock-machined-23105': [525, 453, 359, 418, 919, 919, [34, 35, 884, 870]], '12-hela-23105': [394, 340, 269, 313, 691, 693, [27, 27, 663, 652]],
+    '12-mercury-23105': [518, 450, 380, 442, 900, 894, [0, 8, 898, 891]], '12-talon-23105': [525, 453, 359, 418, 919, 919, [34, 35, 884, 870]],
+    '12-triton-23105': [391, 340, 287, 334, 680, 675, [0, 6, 678, 673]] };
 function rimFace(name) {
     if (/^8/.test(name)) return { key: 'steel', src: 'image/Options/wheel-8-steel.jpg', at: [277, 307, 54, 56], w: 500, h: 448, fill: 0.58 };
     if (/^10"/.test(name)) return { key: 'gunmetal', src: 'image/Options/wheel-10-5spoke-gunmetal.jpg', at: [403, 363, 148, 208], w: 653, h: 722, fill: 0.61 };
@@ -8246,7 +8256,12 @@ function rimFace(name) {
     const kz = whole.whole && /Kruizer/.test(p.tire) && PAIR_FACES[`12-${rim}-kruizer`];
     if (kz) return { key: `${p.size}-${rim}-kruizer`, src: `image/Options/wheel-12-${rim}-kruizer.jpg`, at: [kz[0], kz[1], kz[2] * 155 / 249 / (191 / 335), kz[3]],
         w: kz[4], h: kz[5], fill, whole: kz.slice(0, 4), box: kz[6], under: { src, w: 626, h: 725, ...whole } };
-    return { key: `${p.size}-${rim}`, src, ...shot, fill, ...whole };
+    // (a 12" rim on the 23x10.5-12 off-road tire, not lifted: drawn whole from its own photo, `notLifted`, 2026-12-17, the
+    // user's ask: only the rim changed, on the cart's own smooth tire. Lifted, the renders show it: liftRimLayer)
+    const t23 = p.size === 12 && /^23x10\.5-12$/.test(p.tire) && FACES_23105[`12-${rim}-23105`];
+    const notLifted = t23 ? { notLifted: { key: `12-${rim}-23105`, src: `image/Options/wheel-12-${rim}-23105.jpg`, at: t23.slice(0, 4), w: t23[4], h: t23[5],
+        fill, whole: t23.slice(0, 4), box: t23[6], offroad: true } } : {};
+    return { key: `${p.size}-${rim}`, src, ...shot, fill, ...whole, ...notLifted };
 }
 let buildPanelWheelsDrawn = 0;
 function buildPanelWheels(product) {
@@ -8255,7 +8270,7 @@ function buildPanelWheels(product) {
     // (lifted, on the chassis layer's wheels: it is also what tells the wheel from the backdrop)
     const lift = cfg && buildPanelLift(product);
     const spot = cfg && (lift ? liftWheelSpot(lift) : WHEEL_SPOTS[cfg.base.split('/').pop().split('.')[0]]);
-    const face = spot && rimFace(o.wheels);
+    const named = spot && rimFace(o.wheels), face = named && !lift && named.notLifted ? named.notLifted : named;
     if (!face || face.key === spot.stock || (lift && liftRimLayer(lift))) return '';
     const [fx, fy, frx, fry] = face.at;
     const k = face.fill / spot.fill;
@@ -8282,20 +8297,56 @@ function buildPanelWheels(product) {
         <image href="${cut}" width="${g.w}" height="${g.h}" transform="translate(${x1.toFixed(1)} ${y0.toFixed(1)}) scale(${(-(x1 - x0) / (gx1 - gx0)).toFixed(4)} ${((y1 - y0) / (gy1 - gy0)).toFixed(4)}) translate(${-gx0} ${-gy0})"/>`;
         }).join('');
         const LIFT_TIRES = [[-1.08, -1.81, 1.94, 1.67], [-0.88, -2.12, 1.86, 1.38]];
-        return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">${spot.wheels.map(([cx, cy, rx, ry], n) => {
-            if (lift) return fit(LIFT_TIRES[n].map((v, k) => (k % 2 ? cy : cx) + v * ry));
+        // (2026-12-17, the user's ask: tires that look real) each wheel's outline on the cart, from where put() places the
+        // photo's wheel: the layers' outlines together
+        const putBox = (x, y, hw, hh) => {
+            const bs = layers.map(({ g }) => [x - hw / g.whole[2] * (g.box[2] - g.whole[0]), y + hh / g.whole[3] * (g.box[1] - g.whole[1]),
+                x - hw / g.whole[2] * (g.box[0] - g.whole[0]), y + hh / g.whole[3] * (g.box[3] - g.whole[1])]);
+            return [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))];
+        };
+        // A wheel as it sits on the cart: a soft shadow where its tire meets the floor, the photo's wheel a little softer and
+        // flatter in contrast (product photos are crisper than the cart's), and its top shaded where the fender hides the light;
+        // the far wheel darker still, in the cart's shade (`far`)
+        let wheelN = 0;
+        const seat = (wheel, [x0, y0, x1, y1], far) => {
+            const n = wheelN++, w = x1 - x0, h = y1 - y0;
+            return `
+        <ellipse cx="${((x0 + x1) / 2).toFixed(1)}" cy="${(y1 - h * 0.015).toFixed(1)}" rx="${(w * 0.4).toFixed(1)}" ry="${(h * 0.04).toFixed(1)}" fill="#000" opacity="0.5" filter="url(#${id}-shadow)"/>
+        <g filter="url(#${id}-${far ? 'shade' : 'match'})">${wheel}</g>
+        <mask id="${id}-m${n}" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="1200"><g filter="url(#${id}-white)">${wheel}</g></mask>
+        <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="url(#${id}-arch)" mask="url(#${id}-m${n})"/>`;
+        };
+        const putSeated = (x, y, hw, hh, far, over = '') => seat(put(x, y, hw, hh) + over, putBox(x, y, hw, hh), far);
+        return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">
+        <filter id="${id}-match" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.8"/>
+            <feComponentTransfer><feFuncR type="linear" slope="0.86" intercept="0.05"/><feFuncG type="linear" slope="0.86" intercept="0.05"/><feFuncB type="linear" slope="0.86" intercept="0.05"/></feComponentTransfer></filter>
+        <filter id="${id}-shade" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.8"/>
+            <feComponentTransfer><feFuncR type="linear" slope="0.66" intercept="0.03"/><feFuncG type="linear" slope="0.66" intercept="0.03"/><feFuncB type="linear" slope="0.66" intercept="0.03"/></feComponentTransfer></filter>
+        <filter id="${id}-white"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>
+        <filter id="${id}-shadow" x="-50%" y="-300%" width="200%" height="700%"><feGaussianBlur stdDeviation="7"/></filter>
+        <linearGradient id="${id}-arch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.5"/><stop offset="0.42" stop-color="#000" stop-opacity="0"/></linearGradient>
+        ${spot.wheels.map(([cx, cy, rx, ry], n) => {
+            if (lift) { const box = LIFT_TIRES[n].map((v, k) => (k % 2 ? cy : cx) + v * ry); return seat(fit(box), box); }
             const sy = ry / spot.fill / wry;
             const reach = n ? spot.rearTire || 0 : 0;
             const sx = Math.max(sy * (rx / ry) / (prx / pry), reach / wrx);
-            return put(cx, cy, sx * wrx, sy * wry);
-        }).join('')}${lift && spot.far ? put(spot.far[0], spot.far[1], spot.far[2], spot.far[3]) : ''}${!lift && spot.farFront ? (() => {
+            return putSeated(cx, cy, sx * wrx, sy * wry);
+        }).join('')}${lift && spot.far ? putSeated(spot.far[0], spot.far[1], spot.far[2], spot.far[3], true) : ''}${!lift && spot.farFront ? (() => {
             // (not lifted: the far front wheel on its rim's lip, as tall as the old tire, top to bottom, so none of it shows
-            // above the new one, as wide as its rim's shape says, and clipped where the bumper and body hide it)
-            const [cx, , rx, ry] = spot.farFront, [bx, by, bt, tx, ty, bottom] = spot.farHid;
-            const hh = (bottom - ty + 4) / 2, hw = hh * (rx / ry) / (prx / pry) * (wrx / wry);
+            // above the new one, as wide as its rim's shape says, and clipped where the bumper and body hide it; the cut's
+            // corner rounded as the bumper's is, 2026-12-17: a square one left a dark notch beside the wheel)
+            const [cx, cy, rx, ry] = spot.farFront, [bx, by, bt, tx, ty, bottom] = spot.farHid;
+            const hh = (bottom - ty + 4) / 2, hw = hh * (rx / ry) / (prx / pry) * (wrx / wry), y = (ty - 4 + bottom) / 2;
+            // (2026-12-18, the user's report: its spokes showed, a wheel pasted on) this wheel is seen from its inner side:
+            // no spokes, the rim's dark barrel, as big as the new rim, and in it the photo's own hub and inner lip
+            const f = face.fill, inner = `
+            <ellipse cx="${cx}" cy="${y.toFixed(1)}" rx="${(hw * f).toFixed(1)}" ry="${(hh * f).toFixed(1)}" fill="url(#${id}-barrel)"/>
+            <image href="${cfg.base}" width="1600" height="1200" clip-path="url(#${id}-lip)"/>`;
             return `
-        <clipPath id="${id}-far"><path d="M0 1200V${by}H${bx}V${bt}L${tx} ${ty}H1600V1200Z"/></clipPath>
-        <g clip-path="url(#${id}-far)">${put(cx, (ty - 4 + bottom) / 2, hw, hh)}</g>`;
+        <clipPath id="${id}-far"><path d="M0 1200V${by}H${bx - 24}Q${bx} ${by - 6} ${bx} ${by - 30}V${bt}L${tx} ${ty}H1600V1200Z"/></clipPath>
+        <clipPath id="${id}-lip"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath>
+        <radialGradient id="${id}-barrel"><stop offset="0" stop-color="#2b2b29"/><stop offset="0.78" stop-color="#181817"/><stop offset="0.93" stop-color="#2f2f2d"/><stop offset="1" stop-color="#4a4a46"/></radialGradient>
+        <g clip-path="url(#${id}-far)">${putSeated(cx, y, hw, hh, true, inner)}</g>`;
         })() : ''}
     </svg>`;
     }
@@ -8306,6 +8357,8 @@ function buildPanelWheels(product) {
         <filter id="${id}-dark" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-.333 -.333 -.333 0 1 -.333 -.333 -.333 0 1 -.333 -.333 -.333 0 1 0 0 0 1 0"/>
             <feComponentTransfer><feFuncR type="discrete" tableValues="0 1 1 1 1 1 1 1"/><feFuncG type="discrete" tableValues="0 1 1 1 1 1 1 1"/><feFuncB type="discrete" tableValues="0 1 1 1 1 1 1 1"/></feComponentTransfer></filter>
         <filter id="${id}-soft"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="${id}-match" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.8"/>
+            <feComponentTransfer><feFuncR type="linear" slope="0.86" intercept="0.05"/><feFuncG type="linear" slope="0.86" intercept="0.05"/><feFuncB type="linear" slope="0.86" intercept="0.05"/></feComponentTransfer></filter>
         <mask id="${id}-wheel" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="1200">
             <image href="${lift ? lift.chassis : cfg.base}" width="1600" height="1200" filter="url(#${id}-dark)"/>
             ${spot.wheels.map(([cx, cy, rx, ry]) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#fff"/>`).join('')}
@@ -8313,8 +8366,8 @@ function buildPanelWheels(product) {
         <clipPath id="${id}-rim"><ellipse cx="${fx}" cy="${fy}" rx="${frx}" ry="${fry}"/></clipPath>
         <g mask="url(#${id}-wheel)">${spot.wheels.map(([cx, cy, rx, ry]) => `
             <ellipse cx="${cx}" cy="${cy}" rx="${rx * 1.12}" ry="${ry * 1.1}" fill="${spot.tire}" filter="url(#${id}-soft)"/>
-            <image href="${face.src}" width="${face.w}" height="${face.h}" clip-path="url(#${id}-rim)"
-                transform="translate(${cx} ${cy}) scale(${(-rx * k / frx).toFixed(4)} ${(ry * k / fry).toFixed(4)}) translate(${-fx} ${-fy})"/>`).join('')}
+            <g filter="url(#${id}-match)"><image href="${face.src}" width="${face.w}" height="${face.h}" clip-path="url(#${id}-rim)"
+                transform="translate(${cx} ${cy}) scale(${(-rx * k / frx).toFixed(4)} ${(ry * k / fry).toFixed(4)}) translate(${-fx} ${-fy})"/></g>`).join('')}
         </g>
     </svg>`;
 }
@@ -10725,7 +10778,7 @@ function partsTireGroup() {
     return { group: 'Tires and rims', items: [...names].map(n => {
         const w = parseWheel(n);
         const name = w ? `${w.size}" ${w.rim} rims, ${w.tire} tires` : n === WHEEL_STEEL_8 ? '8" steel rims with cover, standard tires' : n === WHEEL_ALLOY_10 ? '10" 5-spoke gunmetal alloy rims, standard tires' : n;
-        return { id: 'wheel:' + n, name, image: wheelPhoto(n) || (n === WHEEL_STEEL_8 ? 'image/Options/wheel-8-steel.jpg' : n === WHEEL_ALLOY_10 ? 'image/Options/wheel-10-5spoke-gunmetal.jpg' : ''),
+        return { id: 'wheel:' + n, name, image: wheelPhoto(n) || (n === WHEEL_STEEL_8 ? 'image/Options/wheel-8-steel-swatch.jpg' : n === WHEEL_ALLOY_10 ? 'image/Options/wheel-10-5spoke-gunmetal.jpg' : ''),
             fits: ['tempo', 'onward'], note: w && (w.size === 14 || /kraken 23x10-12/i.test(w.tire)) ? 'Needs a lift kit' : 'Set of 4' };
     }) };
 }

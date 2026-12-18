@@ -4550,7 +4550,7 @@ const SKU_SITE_PHOTOS = {
     'SJK-0880': 'overhead-storage-console',
     'SJK-1506': 'windshield-clear', 'SJK-1854': 'windshield-tinted',
     'SJK-1507': 'battery-trojan-agm', 'SJK-1813': 'battery-trojan-8v', 'SJK-1597': 'battery-battlite',
-    'SJK-1770': 'wheel-8-steel', 'SJK-1939': 'wheel-8-steel', 'SJK-0259': 'wheel-10-5spoke-gunmetal',
+    'SJK-1770': 'wheel-8-steel-swatch', 'SJK-1939': 'wheel-8-steel-swatch', 'SJK-0259': 'wheel-10-5spoke-gunmetal',
     'SJK-1540': 'wheel-12-triton-23105', 'SJK-1541': 'wheel-12-triton-215', 'SJK-1890': 'wheel-12-hela-215', 'SJK-1893': 'wheel-12-hela-215',
     'SJK-1895': 'wheel-14-zeus-kraken', 'SJK-1896': 'wheel-14-aerion-chrome-kraken', 'SJK-1897': 'wheel-14-nokken-chrome',
     'SJK-1898': 'wheel-14-aerion-gloss-kraken', 'SJK-1899': 'wheel-14-athena-gloss-kraken',

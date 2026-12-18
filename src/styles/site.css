@@ -1180,6 +1180,12 @@
         /* four cards to a row */
         .options-fit #detail-options .opt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     }
+    /* Wheels: taller photo tiles (2026-12-17, the user's report: the rims were too small to tell apart); the zoom
+       button over the photo follows it */
+    .opt-card[data-opt-key^="wheels:"] .opt-card-media, .opt-card-wrap:has(> [data-opt-key^="wheels:"]) .opt-card-zoom { aspect-ratio: 4 / 3; }
+    @media (min-width: 1024px) {
+        .opt-card[data-opt-key^="wheels:"] .opt-card-media, .opt-card-wrap:has(> [data-opt-key^="wheels:"]) .opt-card-zoom { aspect-ratio: auto; height: 9rem; }
+    }
     .build-panel-change { margin-left: 0.75rem; font-family: var(--font-text); font-size: 0.8125rem; vertical-align: middle; }
     .options-fit.home-section { padding-top: 1rem; }
     /* the section uses the page's full width on desktop (2026-12-02, the user's choice) */
@@ -2146,6 +2152,10 @@
         #detail-options .opt-card { flex-direction: row; align-items: center; min-height: 3.25rem; border-radius: 1.625rem; }
         #detail-options .opt-card .opt-card-media { flex: none; width: 2.5rem; height: 2.5rem; margin-left: 0.3125rem; padding: 0; aspect-ratio: auto; border-radius: 50%; overflow: hidden; }
         #detail-options .opt-card .opt-card-media img { inset: 0.1875rem; width: calc(100% - 0.375rem); height: calc(100% - 0.375rem); }
+        /* wheels: a bigger round photo (2026-12-17), so the rims can be told apart */
+        #detail-options .opt-card[data-opt-key^="wheels:"] { min-height: 4.75rem; border-radius: 2.375rem; }
+        #detail-options .opt-card[data-opt-key^="wheels:"] .opt-card-media { width: 4rem; height: 4rem; }
+        #detail-options .opt-card-wrap:has(> [data-opt-key^="wheels:"]) .opt-card-zoom { width: 4.375rem; border-radius: 2.375rem 0 0 2.375rem; }
         #detail-options .opt-card .opt-card-body { display: flex; flex: 1; flex-direction: column; justify-content: center; align-self: stretch; min-width: 0; margin-left: 0.3125rem; padding: 0.375rem 0.625rem 0.375rem 0.5rem; }
         #detail-options .opt-card .opt-card-name { font-size: 0.8125rem; line-height: 1.25; overflow-wrap: anywhere; }
         #detail-options .opt-card :is(.opt-card-detail, .opt-card-note) { font-size: 0.6875rem; line-height: 1.3; }
