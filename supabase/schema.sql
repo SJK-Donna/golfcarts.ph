@@ -168,6 +168,39 @@ drop trigger if exists quotes_stamp_status on public.quotes;
 create trigger quotes_stamp_status before update on public.quotes
     for each row execute function public.stamp_quote_status();
 
+-- A request's reference that no request has yet (2026-12-19: the pages made them up at random, so two requests could
+-- share one): QT, SRV or PRT and six digits, as before. The pages ask for one (account.js quoteReference); a request
+-- saved with a taken one (a page loaded before this, or offline) gets a free one instead, and its emails show that one
+create or replace function public.new_quote_reference(prefix text) returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare
+    candidate text;
+begin
+    if prefix is null or prefix not in ('QT', 'SRV', 'PRT') then prefix := 'QT'; end if;
+    loop
+        candidate := prefix || '-' || (100000 + floor(random() * 900000))::int;
+        exit when not exists (select 1 from public.quotes where reference = candidate);
+    end loop;
+    return candidate;
+end $$;
+revoke execute on function public.new_quote_reference(text) from public;
+grant execute on function public.new_quote_reference(text) to anon, authenticated;
+
+create or replace function public.quote_unique_reference() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+    -- One request at a time here, so two sent together can't both take the same free reference
+    perform pg_advisory_xact_lock(hashtext('quote_reference'));
+    if coalesce(new.reference, '') = '' or exists (select 1 from public.quotes where reference = new.reference) then
+        new.reference := public.new_quote_reference(split_part(coalesce(new.reference, ''), '-', 1));
+    end if;
+    return new;
+end $$;
+
+drop trigger if exists quotes_unique_reference on public.quotes;
+create trigger quotes_unique_reference before insert on public.quotes
+    for each row execute function public.quote_unique_reference();
+
 -- ---------- Site edits: product text/prices ('product:<slug>') and the homepage event ('event') ----------
 create table if not exists public.site_edits (
     key text primary key,
