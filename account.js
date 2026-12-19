@@ -446,6 +446,20 @@ function quoteSavedBuild(id) {
 
 // --- Quotes: every request from the site, for the admin and the golfer's history. Saving it is what sends the
 // customer's acknowledgement and the staff's notice (the database calls the email script). Resolves { error } ---
+// A request's reference (QT, SRV or PRT and six digits) that no request has yet, from the database (2026-12-19: made up
+// at random on the page, two requests could share one). Offline or before the database has new_quote_reference, a random
+// one as before; the database swaps a taken one for a free one when it's saved (quotes_unique_reference)
+async function quoteReference(prefix) {
+    const random = `${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+    if (!sb) return random;
+    try {
+        const { data, error } = await sb.rpc('new_quote_reference', { prefix });
+        return !error && typeof data === 'string' && data ? data : random;
+    } catch (e) {
+        return random;
+    }
+}
+
 async function recordQuote(fields, slug) {
     if (!sb) return { error: new Error('Requests can\'t be sent from this page') };
     let quoteRows = [];

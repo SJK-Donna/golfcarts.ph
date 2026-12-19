@@ -13,17 +13,13 @@
 @layer base {
     html {
         -webkit-text-size-adjust: 100%;
-        /* Section by section (2026-12-01, the user's choice): scrolling settles at the top of the nearest section, below the
-           fixed 4rem header; tall sections still scroll freely. Links jump straight to a section, no glide */
-        scroll-snap-type: y proximity;
+        /* Free scrolling (2026-12-19, the user's ask): section-by-section snapping pulled the page back when a reader
+           stopped inside a section taller than the screen; links now glide to their section (scrollBehavior in app.js) */
     }
 
-    /* Each section stops below the fixed header; a section with its own scroll-mt (a model page's, below its sticky
-       tabs too) keeps that, so the room isn't counted twice */
-    /* (2026-12-05) a page-builder section (a div) is a stop too: without it a short banner at the top of a page was
-       skipped, and the page settled on the heading below it */
+    /* A section a link scrolls to stops below the fixed 4rem header; a section with its own scroll-mt (a model page's,
+       below its sticky tabs too) keeps that, so the room isn't counted twice */
     :where(#app-viewport > section, #app-viewport > .pb-section) {
-        scroll-snap-align: start;
         scroll-margin-top: 4rem;
     }
 
@@ -1230,7 +1226,7 @@
     .svc-path-card.is-picked { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
     .parts-cart-btn { position: fixed; right: 1rem; bottom: 1rem; z-index: 60; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
     /* The cart (2026-12-09): a page, its items as a table with the summary at the right */
-    #app-viewport > .parts-cart-panel { min-height: 60vh; background: var(--paper); scroll-snap-align: none; }
+    #app-viewport > .parts-cart-panel { min-height: 60vh; background: var(--paper); }
     .cart-page { max-width: 64rem; margin: 0 auto; padding: 3.5rem 1.25rem 4rem; }
     .cart-title { text-align: center; font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: var(--ink); margin-bottom: 1.5rem; outline: none; }
     /* Build Carts and Parts & Accessories, each with its own carts */

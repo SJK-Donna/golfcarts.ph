@@ -2350,7 +2350,7 @@ async function handleHomeQuoteSubmit(e) {
     const modelName = model ? model.options[model.selectedIndex].textContent : '';
     const rows = [['Model', modelName]];
     if (!await offerLiftKit(model && model.value, rows, [])) return;
-    const reference = 'QT-' + Math.floor(100000 + Math.random() * 900000);
+    const reference = await quoteReference('QT');
     const sent = await sendQuoteRequest(form, {
         reference, source: 'Home form', name: data.get('name'), email: data.get('email'), phone: data.get('phone'),
         model: modelName, quantity: data.get('quantity'), branch: data.get('branch'), notes: data.get('notes'),
@@ -3034,10 +3034,10 @@ function showToast(message) {
     }
 }
 
-// Smooth scrolling, unless the visitor asked for reduced motion
+// Smooth scrolling, unless the visitor asked for reduced motion (2026-12-19, the user's ask: the page scrolls freely
+// now, and links glide to their place)
 function scrollBehavior() {
-    // Jump straight to the place, no gliding scroll (2026-12-01, the user's choice)
-    return 'instant';
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
 }
 
 function navigateTo(page, slug = null, options = {}) {
@@ -3051,7 +3051,8 @@ function navigateTo(page, slug = null, options = {}) {
         if (url !== location.pathname + location.search) history.pushState({ page, slug }, '', url);
     }
     applyPageMeta(page, slug);
-    window.scrollTo({ top: 0, behavior: options.fromHistory ? 'auto' : scrollBehavior() });
+    // A new page starts at its top at once (a glide up over the old page's length would show the new page sliding by)
+    window.scrollTo({ top: 0, behavior: 'instant' });
     
     toggleMobileMenu(false);
     updateNavState();
@@ -3526,7 +3527,7 @@ function closeQuoteModal() {
 
 async function handleModalQuoteSubmit(e) {
     e.preventDefault();
-    const refCode = 'QT-' + Math.floor(100000 + Math.random() * 900000);
+    const refCode = await quoteReference('QT');
     const select = document.getElementById('modal-product-select');
     const rows = getQuoteSummaryRows();
     const ids = [...(quoteBuild && select && select.value === quoteBuild.slug ? quoteBuild.bundleOptions || [] : [])];
@@ -8217,14 +8218,6 @@ const PAIR_FACES = {
     '14-gridlock-machined-kraken': [512, 204, 104, 179, 642, 425, [364, 25, 616, 383]], '14-mercury-kraken': [450, 157, 89, 153, 544, 322, [283, 4, 539, 310]], '14-nokken-carbon-kraken': [570, 208, 105, 181, 703, 436, [377, 27, 675, 389]],
     '14-nokken-chrome': [488, 162, 93, 160, 586, 335, [317, 2, 581, 321]], '14-talon-kraken': [551, 226, 115, 199, 694, 468, [380, 27, 666, 424]], '14-triton-kraken': [577, 229, 117, 202, 723, 476, [396, 27, 694, 430]],
     '14-zeus-kraken': [472, 159, 92, 159, 565, 332, [286, 0, 564, 317]] };
-// The 12" rims on the 23x10.5-12 tire's photos (wheel-12-<rim>-23105.jpg, shot nearer face-on than the 215/35 ones): the
-// tire's face [cx, cy, rx, ry], the photo's size and the wheel's outline box (printed by scripts/cut-wheels.mjs)
-const FACES_23105 = {
-    '12-athena-chrome-23105': [518, 449, 381, 443, 900, 894, [0, 6, 899, 892]], '12-athena-gloss-23105': [518, 450, 380, 442, 900, 894, [0, 8, 898, 891]],
-    '12-athena-machined-23105': [516, 446, 383, 446, 900, 894, [0, 0, 899, 891]], '12-gridlock-gloss-23105': [518, 450, 380, 442, 900, 894, [0, 8, 898, 891]],
-    '12-gridlock-machined-23105': [525, 453, 359, 418, 919, 919, [34, 35, 884, 870]], '12-hela-23105': [394, 340, 269, 313, 691, 693, [27, 27, 663, 652]],
-    '12-mercury-23105': [518, 450, 380, 442, 900, 894, [0, 8, 898, 891]], '12-talon-23105': [525, 453, 359, 418, 919, 919, [34, 35, 884, 870]],
-    '12-triton-23105': [391, 340, 287, 334, 680, 675, [0, 6, 678, 673]] };
 function rimFace(name) {
     if (/^8/.test(name)) return { key: 'steel', src: 'image/Options/wheel-8-steel.jpg', at: [277, 307, 54, 56], w: 500, h: 448, fill: 0.58 };
     if (/^10"/.test(name)) return { key: 'gunmetal', src: 'image/Options/wheel-10-5spoke-gunmetal.jpg', at: [403, 363, 148, 208], w: 653, h: 722, fill: 0.61 };
@@ -8256,12 +8249,7 @@ function rimFace(name) {
     const kz = whole.whole && /Kruizer/.test(p.tire) && PAIR_FACES[`12-${rim}-kruizer`];
     if (kz) return { key: `${p.size}-${rim}-kruizer`, src: `image/Options/wheel-12-${rim}-kruizer.jpg`, at: [kz[0], kz[1], kz[2] * 155 / 249 / (191 / 335), kz[3]],
         w: kz[4], h: kz[5], fill, whole: kz.slice(0, 4), box: kz[6], under: { src, w: 626, h: 725, ...whole } };
-    // (a 12" rim on the 23x10.5-12 off-road tire, not lifted: drawn whole from its own photo, `notLifted`, 2026-12-17, the
-    // user's ask: only the rim changed, on the cart's own smooth tire. Lifted, the renders show it: liftRimLayer)
-    const t23 = p.size === 12 && /^23x10\.5-12$/.test(p.tire) && FACES_23105[`12-${rim}-23105`];
-    const notLifted = t23 ? { notLifted: { key: `12-${rim}-23105`, src: `image/Options/wheel-12-${rim}-23105.jpg`, at: t23.slice(0, 4), w: t23[4], h: t23[5],
-        fill, whole: t23.slice(0, 4), box: t23[6], offroad: true } } : {};
-    return { key: `${p.size}-${rim}`, src, ...shot, fill, ...whole, ...notLifted };
+    return { key: `${p.size}-${rim}`, src, ...shot, fill, ...whole };
 }
 let buildPanelWheelsDrawn = 0;
 function buildPanelWheels(product) {
@@ -8270,7 +8258,7 @@ function buildPanelWheels(product) {
     // (lifted, on the chassis layer's wheels: it is also what tells the wheel from the backdrop)
     const lift = cfg && buildPanelLift(product);
     const spot = cfg && (lift ? liftWheelSpot(lift) : WHEEL_SPOTS[cfg.base.split('/').pop().split('.')[0]]);
-    const named = spot && rimFace(o.wheels), face = named && !lift && named.notLifted ? named.notLifted : named;
+    const face = spot && rimFace(o.wheels);
     if (!face || face.key === spot.stock || (lift && liftRimLayer(lift))) return '';
     const [fx, fy, frx, fry] = face.at;
     const k = face.fill / spot.fill;
@@ -10553,9 +10541,9 @@ async function handleServiceRequestSubmit(e) {
     const form = e.target;
     if (form.querySelector('#sr-review').hidden) { showServiceReview(true); return; }
     const { item, cart, rows, value } = serviceRequestRows(form);
-    const reference = 'SRV-' + Math.floor(100000 + Math.random() * 900000);
     const send = form.querySelector('#sr-review button[type="submit"]');
     send.disabled = true;
+    const reference = await quoteReference('SRV');
     const sent = await sendQuoteRequest(form, {
         reference, source: 'Service and support', name: value('name'), email: value('email'), phone: value('phone'),
         model: item.cart ? cart.model : '', quantity: item.cart ? cart.count : value('carts'), branch: value('branch'),
@@ -11632,7 +11620,7 @@ async function sendCart(e) {
     if (kind === 'build') {
         const done = new Set();
         for (const b of list) {
-            const reference = 'QT-' + Math.floor(100000 + Math.random() * 900000);
+            const reference = await quoteReference('QT');
             sent = await sendQuoteRequest(form, { ...who, reference, source: 'Cart: Build Carts', model: b.title, quantity: String(b.qty || 1),
                 rows: JSON.stringify(b.rows), bundle_options: b.bundleOptions || [] }, b.slug);
             if (!sent) break;
@@ -11645,7 +11633,7 @@ async function sendCart(e) {
         setBuildCart(getBuildCart().filter(b => !done.has(b.id)));
     } else {
         const cart = serviceCart();
-        const reference = 'PRT-' + Math.floor(100000 + Math.random() * 900000);
+        const reference = await quoteReference('PRT');
         const rows = [['Request', 'Parts and accessories'], ...list.map(x => ['Item', `${x.qty} × ${x.name}${x.sku ? ` (${x.sku})` : ''}`])];
         if (cart.model) rows.push(['Cart', serviceCartSummary(cart)]);
         if (cart.lifted) rows.push(['Lifted', cart.lifted]);
@@ -12180,10 +12168,24 @@ function renderAboutPage() {
     `;
 }
 
-function handleContactSubmit(e) {
+// (2026-12-19: it only showed "Message sent" with a made-up reference, and the message went nowhere) saved as a request,
+// as the other forms are, so staff are emailed and it shows in the admin
+async function handleContactSubmit(e) {
     e.preventDefault();
-    e.target.reset();
-    showToast(`Message sent. Your reference is QT-${Math.floor(100000 + Math.random() * 900000)}.`);
+    const form = e.target, value = id => (form.querySelector('#' + id) || {}).value || '';
+    const model = form.querySelector('#ct-model'), slug = model ? model.value : '';
+    const modelName = slug ? model.options[model.selectedIndex].textContent : '';
+    const rows = [['Request', 'Message from the Contact page']];
+    if (value('ct-company').trim()) rows.push(['Company', value('ct-company').trim()]);
+    if (modelName) rows.push(['Model', modelName]);
+    const reference = await quoteReference('QT');
+    const sent = await sendQuoteRequest(form, {
+        reference, source: 'Contact page', name: value('ct-name'), email: value('ct-email'), phone: value('ct-phone'),
+        model: modelName, notes: value('ct-message'), rows: JSON.stringify(rows)
+    }, slug || null);
+    if (!sent) return;
+    form.reset();
+    showRequestSent(reference, 'Our team will get back to you.');
 }
 
 function renderContactPage() {
