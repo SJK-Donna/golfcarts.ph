@@ -2674,13 +2674,15 @@ async function signOutAdmin() {
     await loadAccount(null);
 }
 
-// The admin's sections, grouped as the sidebar shows them: [id, label, permission]. Home (no permission) is every
-// role's own start page
+// The admin's sections, grouped as the sidebar shows them: [group, who uses it, [[id, label, permission]]]. Home (no
+// permission) is every role's own start page. Grouped by the team whose work it is (2026-12-21, the user's ask: "Work,
+// Catalog, Team" was confusing for a super admin, who sees them all); the "who" line shows to super admins only
 const ADMIN_SECTIONS = [
-    ['', [['home', 'Home']]],
-    ['Work', [['quotes', 'Quote requests', 'quotes.view'], ['quotations', 'Quotations', 'quotations.view'], ['golfers', 'Golfers', 'golfers.view'], ['chat', 'Chat', 'chat.reply'], ['zoho', 'Zoho leads', 'leads.zoho']]],
-    ['Catalog', [['bundles', 'Bundles', 'bundles.view'], ['products', 'Products', 'products.edit'], ['content', 'Site content', 'content.edit'], ['stories', 'Stories and guides', 'content.edit']]],
-    ['Team', [['users', 'Staff', 'users.manage'], ['activity', 'Activity log', 'log.view']]]
+    ['', '', [['home', 'Home']]],
+    ['Sales', 'Sales team, service and executives', [['quotes', 'Quote requests', 'quotes.view'], ['quotations', 'Quotations', 'quotations.view'], ['golfers', 'Golfers', 'golfers.view']]],
+    ['Pricing', 'Price manager (accounting)', [['bundles', 'Bundles', 'bundles.view']]],
+    ['Website and marketing', 'Marketing and Head of Growth', [['products', 'Products', 'products.edit'], ['content', 'Site content', 'content.edit'], ['stories', 'Stories and guides', 'content.edit'], ['chat', 'Chat', 'chat.reply'], ['zoho', 'Zoho leads', 'leads.zoho']]],
+    ['Super admin only', '', [['users', 'Staff', 'users.manage'], ['activity', 'Activity log', 'log.view']]]
 ];
 
 // The quotation pipeline across the top of Quote requests and Quotations: each stage's count; a click filters to it
@@ -2832,8 +2834,8 @@ function renderAdminPage() {
         ]);
         return { quotes, golfers, builds, staff, bundles, skuUsd, quotations, pricing, activity, zohoLeads, skuPhotos, skuPhotoSync, zohoItems, skuSitePhotos, stockSheet, basis, zohoRates };
     });
-    const sections = ADMIN_SECTIONS.map(([group, items]) => [group, items.filter(([, , p]) => !p || can(p))]).filter(([, items]) => items.length);
-    const allowed = sections.flatMap(([, items]) => items.map(([id]) => id));
+    const sections = ADMIN_SECTIONS.map(([group, who, items]) => [group, who, items.filter(([, , p]) => !p || can(p))]).filter(([, , items]) => items.length);
+    const allowed = sections.flatMap(([, , items]) => items.map(([id]) => id));
     if (!allowed.includes(adminTab)) adminTab = allowed[0];
     const needsData = ['home', 'quotes', 'quotations', 'golfers', 'bundles', 'users', 'activity', 'zoho'].includes(adminTab);
     const ready = data && !data.error;
@@ -2865,8 +2867,8 @@ function renderAdminPage() {
                 </button>
                 <div class="adm-menu-panel" id="adm-menu-panel">
                 <nav class="adm-nav" aria-label="Admin sections">
-                    ${sections.map(([group, items]) => `
-                        ${group ? `<p class="adm-nav-group">${group}</p>` : ''}
+                    ${sections.map(([group, who, items]) => `
+                        ${group ? `<p class="adm-nav-group">${group}${who && admin.role === 'master' ? `<span>${who}</span>` : ''}</p>` : ''}
                         ${items.map(([id, label]) => `<button type="button" data-tab="${id}" onclick="showAdminTab('${id}')"${adminTab === id ? ' aria-current="page"' : ''}>
                             <span>${label}</span>${counts[id] ? `<span class="adm-count" aria-label="${counts[id]} need attention">${counts[id]}</span>` : ''}
                         </button>`).join('')}`).join('')}
