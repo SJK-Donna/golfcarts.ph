@@ -46,6 +46,8 @@ const OWNER_EMAIL = 'donnavalonda@sjkguahan.com';
 // Also on every new quote and service request, whatever the database sends (2026-12-19, the user's ask: James and John,
 // the other super admins, weren't getting them)
 const REQUEST_EMAILS = ['jamesugarte@sjkguahan.com', 'jrowel_algo@sjkguahan.com'];
+// Copied (cc) on every quotation emailed to a customer (2026-12-21, the user's ask: Jerus, Joel and James)
+const QUOTATION_CC = ['jerusvergara@sjkguahan.com', 'joelpalapal@sjkguahan.com', 'jamesugarte@sjkguahan.com'];
 // The address the emails come from (2026-11-13). It must be a "Send mail as" address of the Google account that
 // deploys this script (Gmail > Settings > Accounts > Send mail as); until it is, the emails come from that account.
 // Customers' replies go to it too (2026-12-17), so they never see OWNER_EMAIL
@@ -70,7 +72,7 @@ const COMPANY = {
 const C = { ink: '#151714', green: '#749E35', greenText: '#4F6E22', stone: '#ECECE6', line: '#D6D6CE', mute: '#6B6C64' };
 const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Which copy of this script answered: the admin shows it after a PDF preview. Change it with each edit
-const SCRIPT_VERSION = '2026-12-19 James and John on requests';
+const SCRIPT_VERSION = '2026-12-21 quotations cc Jerus, Joel, James';
 // What the last PDF's page 3 was made from, for that same message (set by quotationPdf)
 let lastPage3 = '';
 
@@ -140,11 +142,13 @@ function supabase(path, token, method, payload) {
 // Sends one email and logs it in the database (email_log), whether it went out or not
 function sendMail(kind, refTable, refId, mail) {
   const to = mail.to.filter(function (a, i, all) { return a && VALID_EMAIL.test(a) && all.indexOf(a) === i; });
+  const cc = (mail.cc || []).filter(function (a, i, all) { return a && VALID_EMAIL.test(a) && all.indexOf(a) === i && to.indexOf(a) < 0; });
   let status = 'sent', error = '';
   try {
     if (!to.length) throw new Error('No one to send to');
     const options = { name: COMPANY.name, htmlBody: mail.html };
     if (mail.replyTo && VALID_EMAIL.test(mail.replyTo)) options.replyTo = mail.replyTo;
+    if (cc.length) options.cc = cc.join(',');
     if (mail.bcc && mail.bcc.length) options.bcc = mail.bcc.join(',');
     if (mail.attachments) options.attachments = mail.attachments;
     deliver(to.join(','), mail.subject, options);
@@ -153,7 +157,7 @@ function sendMail(kind, refTable, refId, mail) {
     error = String(err && err.message || err);
   }
   try {
-    supabase('/rest/v1/rpc/log_mail', null, 'post', { secret: secret(), kind: kind, ref_table: refTable, ref_id: refId, to_addresses: to.join(', '), status: status, error: error });
+    supabase('/rest/v1/rpc/log_mail', null, 'post', { secret: secret(), kind: kind, ref_table: refTable, ref_id: refId, to_addresses: to.concat(cc.map(function (a) { return 'cc ' + a; })).join(', '), status: status, error: error });
   } catch (err) {
     console.error('Not logged: ' + err);
   }
@@ -244,7 +248,7 @@ function quotationEvent(qt, status, staff) {
 function sendQuotation(qt, replyTo) {
   const c = qt.customer || {}, t = totals(qt);
   return sendMail('quotation_sent', 'quotations', qt.id, {
-    to: [c.email], replyTo: replyTo || FROM_EMAIL, bcc: [OWNER_EMAIL],
+    to: [c.email], replyTo: replyTo || FROM_EMAIL, cc: QUOTATION_CC, bcc: [OWNER_EMAIL],
     subject: 'Your quotation ' + qt.reference + ' from ' + COMPANY.name,
     html: emailPage('Your quotation is ready, ' + esc(c.name || ''),
       'Thank you for your interest in ' + esc(qt.title || 'our carts') + '. Your quotation ' + esc(qt.reference) + ' is attached as a PDF. Reply to this email with any questions, or to confirm your order.',
