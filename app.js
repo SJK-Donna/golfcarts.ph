@@ -7274,10 +7274,11 @@ function syncBuildPanelPhoto() {
             img.src = preview.getAttribute('src');
             // and the chosen rims, for the photo now shown
             const product = currentDetailProduct();
-            const old = img.parentElement.querySelector('.build-panel-wheels');
-            if (old) old.remove();
-            // (lifted, over the chassis layer)
-            if (product) (img.parentElement.querySelector('.build-panel-chassis') || img).insertAdjacentHTML('afterend', buildPanelWheels(product));
+            img.parentElement.querySelectorAll(':scope > .build-panel-wheels').forEach(el => el.remove());
+            // (lifted, over the chassis layer and its rims, with the far front wheel's inner side)
+            const lift = product && buildPanelLift(product);
+            const under = [...img.parentElement.querySelectorAll(':scope > .build-panel-chassis')].pop() || img;
+            if (product) under.insertAdjacentHTML('afterend', (lift && liftRimLayer(lift) ? '' : buildPanelWheels(product)) + (lift ? liftFarInner(lift) : ''));
         });
         else updateBuildPanel();
     });
@@ -8064,6 +8065,37 @@ Object.entries({ 'golfer-2-golfer': [[1169, 932, 39, 55], [1163, 962, 852, 1213,
     'lifestyle-4-2-elite': [[1334, 933, 56, 72], [1350, 975, 848, 1398, 800, 1049]] }).forEach(([photo, [far, hid]]) => {
     if (WHEEL_SPOTS[photo]) Object.assign(WHEEL_SPOTS[photo], { farFront: far, farHid: hid });
 });
+// Each build photo's own tires (2026-12-26, measured by scripts/measure-tires.mjs): their outlines [left, top, right,
+// bottom], near front, near rear, far front. A whole new wheel is drawn at least that big (buildPanelWheels), so none of
+// the old tire shows past it
+const WHEEL_TIRE_BOXES = {
+    'golfer-2-golfer': [[730, 851, 975, 1110], [342, 763, 511, 958], [1094, 805, 1303, 1038]],
+    'golfer-2-scratch-right': [[831, 902, 1085, 1172], [280, 804, 479, 1038], [1189, 836, 1431, 1091]],
+    'golfer-2-pro': [[769, 836, 1045, 1114], [264, 746, 454, 980], [1116, 779, 1339, 1033]],
+    'golfer-2-2-golfer': [[730, 840, 989, 1116], [312, 736, 517, 951], [1126, 789, 1353, 1037]],
+    'golfer-2-2-scratch': [[730, 841, 985, 1115], [312, 743, 486, 950], [1124, 791, 1351, 1036]],
+    'golfer-2-2-pro': [[827, 868, 1103, 1145], [317, 783, 539, 1015], [1179, 823, 1412, 1071]],
+    'lifestyle-2-essential': [[673, 860, 940, 1132], [134, 794, 315, 1001], [1001, 823, 1222, 1055]],
+    'lifestyle-2-2-essential': [[728, 857, 969, 1111], [342, 766, 508, 959], [1094, 805, 1303, 1038]],
+    'lifestyle-4-essential-cream': [[878, 781, 1123, 1032], [279, 731, 460, 914], [1165, 769, 1362, 974]],
+    'lifestyle-4-signature-green': [[899, 831, 1181, 1116], [173, 758, 370, 970], [1241, 806, 1481, 1052]],
+    'lifestyle-4-elite': [[855, 817, 1180, 1127], [110, 751, 305, 976], [1217, 801, 1489, 1061]],
+    'golfer-4-golf-cream': [[878, 781, 1123, 1032], [279, 735, 455, 914], [1165, 769, 1362, 975]],
+    'golfer-4-scratch-green': [[898, 824, 1185, 1116], [172, 753, 381, 970], [1241, 806, 1481, 1052]],
+    'golfer-4-pro-orange': [[885, 839, 1174, 1115], [172, 758, 361, 970], [1249, 806, 1479, 1052]],
+    'golfer-4-pro-aligned': [[896, 841, 1187, 1129], [138, 752, 364, 981], [1276, 802, 1519, 1063]],
+    'lifestyle-4-essential': [[868, 837, 1166, 1129], [111, 756, 309, 977], [1244, 802, 1492, 1064]],
+    'golfer-4-pro-striped': [[891, 847, 1166, 1114], [175, 770, 350, 967], [1249, 806, 1479, 1052]],
+    'lifestyle-4-signature-plain': [[899, 834, 1179, 1116], [172, 757, 370, 970], [1240, 805, 1481, 1052]],
+    'lifestyle-4-2-essential': [[905, 832, 1201, 1128], [172, 745, 394, 977], [1242, 796, 1483, 1056]],
+    'lifestyle-4-2-signature': [[906, 834, 1187, 1118], [174, 763, 363, 971], [1240, 805, 1480, 1052]],
+    'lifestyle-4-2-elite': [[886, 838, 1173, 1115], [174, 760, 364, 971], [1235, 806, 1480, 1052]],
+    'golfer-2-2-pro-golfer': [[827, 868, 1103, 1145], [317, 783, 539, 1015], [1179, 823, 1412, 1071]],
+    'golfer-2-2-pro-striped': [[827, 868, 1103, 1145], [317, 783, 539, 1015], [1179, 823, 1412, 1071]],
+    'golfer-2-2-pro-golfer-striped': [[827, 868, 1103, 1145], [317, 783, 539, 1015], [1179, 823, 1412, 1071]],
+    'lifestyle-4-2-signature-plain': [[906, 834, 1187, 1117], [175, 763, 363, 971], [1240, 805, 1480, 1052]],
+    'lifestyle-4-2-elite-striped': [[886, 838, 1173, 1115], [174, 760, 364, 972], [1235, 806, 1480, 1052]]
+};
 // The same carts and cameras (to the pixel)
 ['golfer-2-2-pro-golfer', 'golfer-2-2-pro-striped', 'golfer-2-2-pro-golfer-striped'].forEach(n => { WHEEL_SPOTS[n] = WHEEL_SPOTS['golfer-2-2-pro']; });
 WHEEL_SPOTS['lifestyle-4-2-signature-plain'] = WHEEL_SPOTS['lifestyle-4-2-signature'];
@@ -8181,7 +8213,7 @@ function buildPanelPhoto(product, photo) {
     const chassis = face && face.whole && !face.offroad ? lift.chassis.replace(/-chassis\./, '-chassis-street.') : lift.chassis;
     const layers = (img) => `
         <img src="${attrText(photo)}" ${img} style="-webkit-mask-image:url('${lift.cut}'); mask-image:url('${lift.cut}')">
-        <img class="build-panel-chassis" src="${chassis}" alt="">${liftRimLayer(lift) ? `<img class="build-panel-chassis build-panel-rims" src="${liftRimLayer(lift)}" alt="">` : buildPanelWheels(product)}
+        <img class="build-panel-chassis" src="${chassis}" alt="">${liftRimLayer(lift) ? `<img class="build-panel-chassis build-panel-rims" src="${liftRimLayer(lift)}" alt="">` : buildPanelWheels(product)}${liftFarInner(lift)}
         ${addOns.includes('GC Brush Guard') ? `<img class="build-panel-add-on" src="${lift.guard}" alt="">` : ''}
         ${addOns.includes('Nerf Bar') ? `<img class="build-panel-add-on" src="${lift.step}" alt="">` : ''}`;
     const style = `--lift:${(lift.lift / 24).toFixed(3)}%`;
@@ -8252,6 +8284,44 @@ function rimFace(name) {
     return { key: `${p.size}-${rim}`, src, ...shot, fill, ...whole };
 }
 let buildPanelWheelsDrawn = 0;
+// A far wheel's inner side, as it is seen from the cart's near side (2026-12-26, the user's report: lifted, the far front
+// wheel showed its rim's design, as if facing the camera): no spokes, the rim's dark barrel [cx, cy, rx, ry] and in it a
+// plain hub, its mounting face
+// (ring: only the barrel's ring, from the hub out, so the hub and the suspension in front of it stay as photographed)
+function wheelInnerSide(id, cx, cy, rx, ry, ring) {
+    const e = (k, fill, more = '') => `<ellipse cx="${(+cx).toFixed(1)}" cy="${(+cy).toFixed(1)}" rx="${(rx * k).toFixed(1)}" ry="${(ry * k).toFixed(1)}" fill="${fill}"${more}/>`;
+    if (ring) {
+        const arc = k => `M${(cx - rx * k).toFixed(1)} ${(+cy).toFixed(1)}a${(rx * k).toFixed(1)} ${(ry * k).toFixed(1)} 0 1 0 ${(2 * rx * k).toFixed(1)} 0a${(rx * k).toFixed(1)} ${(ry * k).toFixed(1)} 0 1 0 ${(-2 * rx * k).toFixed(1)} 0Z`;
+        return `
+            <radialGradient id="${id}-barrel"><stop offset="0" stop-color="#2b2b29"/><stop offset="0.78" stop-color="#181817"/><stop offset="0.93" stop-color="#2f2f2d"/><stop offset="1" stop-color="#4a4a46"/></radialGradient>
+            <path d="${arc(1)}${arc(0.36)}" fill="url(#${id}-barrel)" fill-rule="evenodd"/>`;
+    }
+    return `
+            <radialGradient id="${id}-barrel"><stop offset="0" stop-color="#2b2b29"/><stop offset="0.78" stop-color="#181817"/><stop offset="0.93" stop-color="#2f2f2d"/><stop offset="1" stop-color="#4a4a46"/></radialGradient>
+            <radialGradient id="${id}-hub" cx="0.42" cy="0.4"><stop offset="0" stop-color="#5b5b57"/><stop offset="0.7" stop-color="#363634"/><stop offset="1" stop-color="#242423"/></radialGradient>
+            ${e(1, `url(#${id}-barrel)`)}
+            ${e(0.5, 'none', ' stroke="#3a3a37" stroke-width="2"')}
+            ${e(0.3, `url(#${id}-hub)`)}`;
+}
+// Lifted, the far front wheel's inner side over the chassis's own, a rim render's, or what of the chassis's shows past a
+// whole wheel's: on the chassis's far rim (where a whole wheel's rim shows too), measured in its photo: right of its tire's face (LIFT_FAR_TIRES) by a third
+// of the face's width, 0.61 of the face's size (the chassis's 12" rims on 23" tires); a ring, the hub and the suspension
+// arm in front of it as photographed
+function liftFarInner(lift) {
+    const camera = lift.chassis.split('/').pop().replace(/-chassis\..*$/, '');
+    const far = LIFT_FAR_TIRES[camera];
+    if (!far) return '';
+    // (a whole wheel, drawn there over the chassis's: its rim sits a little left of the chassis's and is bigger: the whole
+    // barrel there, with a hub, as its own rim's face would show otherwise)
+    // (an off-road whole wheel, a Kraken, isn't drawn there: the chassis's own off-road tire stays, seen from behind it's
+    // the same; only a street tire's whole wheel is, buildPanelWheels)
+    const o = detailBuild.options || {}, face = o.wheels && rimFace(o.wheels), fill = face ? face.fill : 0.55;
+    const drawn = !liftRimLayer(lift) && face && face.whole && !face.offroad;
+    const [cx, cy, rx, ry] = far, id = `build-panel-f${++buildPanelWheelsDrawn}`;
+    // (bigger for a bigger rim: a 14" fills more of its tire than a 12")
+    const [dx, k] = drawn ? [0.13 - (fill - 0.55) * 0.6, 0.76 * Math.sqrt(fill / 0.55)] : [0.32, 0.61];
+    return `<svg class="build-panel-wheels build-panel-far" viewBox="0 0 1600 1200" aria-hidden="true">${wheelInnerSide(id, cx + rx * dx, cy + ry * 0.05, rx * k, ry * k, !drawn)}</svg>`;
+}
 function buildPanelWheels(product) {
     const o = detailBuild.options || {};
     const cfg = o.wheels && COLOR_PREVIEW[detailPreviewKey(product)];
@@ -8305,7 +8375,25 @@ function buildPanelWheels(product) {
         <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="url(#${id}-arch)" mask="url(#${id}-m${n})"/>`;
         };
         const putSeated = (x, y, hw, hh, far, over = '') => seat(put(x, y, hw, hh) + over, putBox(x, y, hw, hh), far);
+        // (2026-12-26, the user's report: the old tire showed past the new one, layered) a wheel grown, wider or taller,
+        // to the old tire's outline (WHEEL_TIRE_BOXES) wherever the old one reaches past it; never made smaller
+        const oldTires = WHEEL_TIRE_BOXES[cfg.base.split('/').pop().split('.')[0]] || [];
+        const cover = (x, y, hw, hh, old) => {
+            if (!old) return [x, y, hw, hh];
+            const [l, t, r, b] = putBox(x, y, hw, hh), [ol, ot, or, ob] = old;
+            const L = Math.min(l, ol + 2), R = Math.max(r, or - 2), T = Math.min(t, ot + 2), B = Math.max(b, ob - 2);
+            const kx = (R - L) / (r - l), ky = (B - T) / (b - t);
+            return [L + (x - l) * kx, T + (y - t) * ky, hw * kx, hh * ky];
+        };
+        // (not lifted, 2026-12-25, the user's ask: the new wheels looked laid over the cart) the cart itself over the new
+        // wheels (its cut-out, as lifted), so the fenders and bumper come in front of the new tires as they would; tinted as
+        // the photo is (it's multiplied onto the panel's #ECECE6, site.css; this layer isn't)
+        const photoKey = cfg.base.split('/').pop().split('.')[0];
+        const cut = !lift && LIFT_SPOTS[photoKey] && LIFT_SPOTS[photoKey].cut;
+        const shownEl = document.getElementById('detail-color-img');
+        const shown = (shownEl && shownEl.getAttribute('src')) || cfg.base;
         return `<svg class="build-panel-wheels" viewBox="0 0 1600 1200" aria-hidden="true">
+        ${cut ? `<filter id="${id}-paper" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.925 0 0 0 0 0 0.925 0 0 0 0 0 0.902 0 0 0 0 0 1 0"/></filter>` : ''}
         <filter id="${id}-match" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.8"/>
             <feComponentTransfer><feFuncR type="linear" slope="0.86" intercept="0.05"/><feFuncG type="linear" slope="0.86" intercept="0.05"/><feFuncB type="linear" slope="0.86" intercept="0.05"/></feComponentTransfer></filter>
         <filter id="${id}-shade" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.8"/>
@@ -8318,24 +8406,24 @@ function buildPanelWheels(product) {
             const sy = ry / spot.fill / wry;
             const reach = n ? spot.rearTire || 0 : 0;
             const sx = Math.max(sy * (rx / ry) / (prx / pry), reach / wrx);
-            return putSeated(cx, cy, sx * wrx, sy * wry);
-        }).join('')}${lift && spot.far ? putSeated(spot.far[0], spot.far[1], spot.far[2], spot.far[3], true) : ''}${!lift && spot.farFront ? (() => {
+            const [x, y, hw, hh] = lift ? [cx, cy, sx * wrx, sy * wry] : cover(cx, cy, sx * wrx, sy * wry, oldTires[n]);
+            return putSeated(x, y, hw, hh);
+        }).join('')}${lift && spot.far && !face.offroad ? putSeated(spot.far[0], spot.far[1], spot.far[2], spot.far[3], true) : ''}${!lift && spot.farFront ? (() => {
             // (not lifted: the far front wheel on its rim's lip, as tall as the old tire, top to bottom, so none of it shows
             // above the new one, as wide as its rim's shape says, and clipped where the bumper and body hide it; the cut's
             // corner rounded as the bumper's is, 2026-12-17: a square one left a dark notch beside the wheel)
             const [cx, cy, rx, ry] = spot.farFront, [bx, by, bt, tx, ty, bottom] = spot.farHid;
             const hh = (bottom - ty + 4) / 2, hw = hh * (rx / ry) / (prx / pry) * (wrx / wry), y = (ty - 4 + bottom) / 2;
             // (2026-12-18, the user's report: its spokes showed, a wheel pasted on) this wheel is seen from its inner side:
-            // no spokes, the rim's dark barrel, as big as the new rim, and in it the photo's own hub and inner lip
-            const f = face.fill, inner = `
-            <ellipse cx="${cx}" cy="${y.toFixed(1)}" rx="${(hw * f).toFixed(1)}" ry="${(hh * f).toFixed(1)}" fill="url(#${id}-barrel)"/>
-            <image href="${cfg.base}" width="1600" height="1200" clip-path="url(#${id}-lip)"/>`;
+            // no spokes, the rim's dark barrel, as big as the new rim, and in it a plain hub (2026-12-26: the photo's own
+            // hub and lip showed the old rim's face)
+            const f = face.fill, inner = wheelInnerSide(id, cx, y, hw * f, hh * f);
             return `
         <clipPath id="${id}-far"><path d="M0 1200V${by}H${bx - 24}Q${bx} ${by - 6} ${bx} ${by - 30}V${bt}L${tx} ${ty}H1600V1200Z"/></clipPath>
-        <clipPath id="${id}-lip"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath>
-        <radialGradient id="${id}-barrel"><stop offset="0" stop-color="#2b2b29"/><stop offset="0.78" stop-color="#181817"/><stop offset="0.93" stop-color="#2f2f2d"/><stop offset="1" stop-color="#4a4a46"/></radialGradient>
-        <g clip-path="url(#${id}-far)">${putSeated(cx, y, hw, hh, true, inner)}</g>`;
-        })() : ''}
+        <g clip-path="url(#${id}-far)">${putSeated(...cover(cx, y, hw, hh, oldTires[2]), true, inner)}</g>`;
+        })() : ''}${cut ? `
+        <mask id="${id}-body" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="1200" style="mask-type:alpha"><image href="${cut}" width="1600" height="1200"/></mask>
+        <image href="${shown}" width="1600" height="1200" mask="url(#${id}-body)" filter="url(#${id}-paper)"/>` : ''}
     </svg>`;
     }
     // All of it stays on the photo's wheel: inside the old rim, or on a pixel of the photo that isn't the white backdrop
