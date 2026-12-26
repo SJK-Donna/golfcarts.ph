@@ -3102,6 +3102,31 @@
         .banner-cta-over .btn::after { inset: -0.5rem 0; }
         .banner-cta-over .banner-cta-2 { background: transparent; color: var(--ink); border-color: var(--ink); }
     }
+    /* (2026-12-26, the user's choice) A banner's phone picture (1080 x 1920, words and buttons drawn in): on a phone the
+       carousel fills the screen under the 64px header. A screen taller than the picture crops its sides a little; a
+       wider one (most, with the browser's bars) shows it whole, with dark edges, so its words and buttons never crop.
+       A banner with no phone picture shows whole in it */
+    .banner-slide picture { display: contents; }
+    .banner-phone { display: none; }
+    @media (max-width: 767px) {
+        .home-banners.has-phone .banner-stage { height: calc(100svh - 64px); min-height: 26rem; container-type: size; background: #111; }
+        @container (min-aspect-ratio: 1080 / 1920) {
+            .banner-slide.is-phone img { object-fit: contain; }
+        }
+        .home-banners.has-phone .banner-slide { bottom: 0; }
+        .home-banners.has-phone .banner-slide:not(.is-phone) img, .home-banners.has-phone .banner-slide:not(.is-phone) video { object-fit: contain; }
+        .banner-slide.is-phone video, .banner-slide.is-phone .banner-words { display: none; }
+        .banner-slide.is-phone .banner-phone { display: block; }
+        /* The buttons drawn on the picture: the real links lie over them, unseen. The first covers the picture, as a
+           tap on the picture already goes there; a second sits over the lower drawn button */
+        .home-banners .banner-cta-over .banner-cta-group.is-phone { inset: 0; translate: none; max-width: none; }
+        .home-banners .banner-cta-over .banner-cta-group.is-phone .btn { position: absolute; inset: 0; min-height: 0; padding: 0; opacity: 0; }
+        .home-banners .banner-cta-over .banner-cta-group.is-phone .banner-cta-2 { inset: 88.5% 20% 2.5%; }
+        .home-banners .banner-cta-over .banner-cta-group.is-phone .btn:focus-visible { opacity: 1; background: transparent; color: transparent; border-color: transparent; outline: 3px solid #fff; outline-offset: -3px; }
+        /* While the phone picture fills the screen, the chat bubble and Build your cart step aside (they covered its drawn
+           buttons); they come back once it scrolls away */
+        body.hero-on-screen:has(.home-banners.has-phone) :is(.chat-fab, .build-float) { visibility: hidden; opacity: 0; pointer-events: none; }
+    }
     /* Words on a banner's picture (2026-12-09): sized in cqw, hundredths of the banner's width, so a phone shows the
        desktop's layout, smaller (the user's choice). Clicks go through to the picture */
     .home-banners .banner-stage { container-type: inline-size; }
@@ -4061,6 +4086,10 @@
     .admin-banner-img img, .admin-banner-img video { width: 100%; height: 100%; object-fit: cover; }
     .admin-banner-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
     .admin-banner-bar button:disabled { opacity: 0.4; cursor: not-allowed; }
+    /* (2026-12-26) The banner's phone picture, small beside its upload */
+    .admin-banner-phone { display: flex; align-items: flex-start; gap: 0.75rem; }
+    .admin-banner-phone img { flex: none; width: 3.5rem; aspect-ratio: 1080 / 1920; object-fit: cover; border-radius: 4px; background: var(--stone); }
+    .admin-banner-phone .admin-photo-size { display: inline; margin: 0 0 0 0.5rem; }
 
     /* Admin, Zoho leads: a filter row and a status per lead (the chips are shared with the Site content preview) */
     .zoho-filter { margin-bottom: 1.25rem; }

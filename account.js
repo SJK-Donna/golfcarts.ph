@@ -3365,6 +3365,7 @@ const PHOTO_SIZES = {
     gallery: '1080 × 1080 px, square',
     accessory: '1080 × 1080 px, square',
     banner: '2880 × 864 px',
+    bannerPhone: '1080 × 1920 px, tall (9:16)',
     eventHeader: '1920 × 350 px, a wide strip',
     eventPhoto: '750 × 1000 px, portrait (3:4)',
     storyMain: '1600 × 1200 px (4:3)',
@@ -3582,13 +3583,25 @@ function renderBannerEditor() {
                             <button type="button" onclick="removeBanner(${i})" class="link text-xs"${slides.length === 1 ? ' disabled' : ''}>Remove</button>
                         </span>
                     </div>
+                    <div class="admin-banner-phone">
+                        ${b.phone ? `<img src="${escapeHtml(b.phone)}" alt="" loading="lazy">` : ''}
+                        <div class="grid gap-1">
+                            <span class="text-sm font-semibold text-ink">Phone picture ${photoSize('bannerPhone')}</span>
+                            <span class="text-xs text-mute">${b.phone ? 'Phones show this picture, filling the screen.' : 'None yet: phones show the banner above, small.'} Draw its words and buttons in; the buttons work where they are drawn, near the bottom.</span>
+                            <span class="admin-photo-actions">
+                                <label for="ab-phone-${i}" class="link text-xs">${photoBusy === `banner-phone:${i}` ? 'Uploading…' : b.phone ? 'Replace phone picture' : 'Add phone picture'}</label>
+                                <input id="ab-phone-${i}" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" onchange="chooseBannerPhone(${i}, this)">
+                                ${b.phone ? `<button type="button" onclick="removeBannerPhone(${i})" class="link text-xs">Remove phone picture</button>` : ''}
+                            </span>
+                        </div>
+                    </div>
                     <div class="grid sm:grid-cols-2 gap-4">
                         <div class="field"><label for="ab-cta-${i}">Button text (empty: no button)</label><input id="ab-cta-${i}" type="text" value="${escapeHtml(b.cta)}" oninput="setBannerField(${i}, 'cta', this.value)"></div>
                         <div class="field"><label for="ab-link-${i}">Button goes to</label>
                             <select id="ab-link-${i}" onchange="setBannerLink(${i}, this.value)">${destinations.map(([route, slug, label]) => `<option value="${route}|${slug}"${route === b.route && slug === (b.slug || '') ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></div>
                         <div class="field"><label for="ab-place-${i}">Button place</label>
                             <select id="ab-place-${i}" onchange="setBannerPlace(${i}, this.value)">${[['', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['center', 'Centre, under a centred headline'], ['free', 'Where you dragged it']].map(([v, label]) => `<option value="${v}"${(bannerCtaFree(b) ? 'free' : b.ctaPlace || '') === v ? ' selected' : ''}${v === 'free' && !bannerCtaFree(b) ? ' disabled' : ''}>${label}</option>`).join('')}</select>
-                            <p class="text-xs text-mute mt-1">Or drag the buttons anywhere on the banner. On phones they stay under the picture.</p></div>
+                            <p class="text-xs text-mute mt-1">Or drag the buttons anywhere on the banner. On phones they stay under the picture, or with a phone picture, work where it draws them.</p></div>
                         <div class="field sm:col-span-2"><label for="ab-alt-${i}">What the banner shows or says</label><input id="ab-alt-${i}" type="text" value="${escapeHtml(b.alt)}" oninput="setBannerField(${i}, 'alt', this.value)">
                             <p class="text-xs text-mute mt-1">For people using screen readers, and for search engines. Type out any words drawn into the photo (the words typed below are read out already).</p></div>
                         <details class="sm:col-span-2"${b.head1 || b.head2 || b.sub || b.logos || b.cta2 || (b.labels || []).some(l => l.big || l.small) ? ' open' : ''}>
@@ -3644,6 +3657,29 @@ async function chooseBannerPhoto(i, input) {
         showToast(`Not uploaded: ${err.message}.`);
     }
     photoBusy = '';
+    renderApp();
+}
+
+// (2026-12-26) A banner's phone picture, 1080 x 1920: phones show it filling the screen instead of the wide photo
+async function chooseBannerPhone(i, input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const slide = bannerSlides()[i];
+    previewFocus = { section: 'banners', slide: i };
+    photoBusy = `banner-phone:${i}`;
+    renderApp();
+    try {
+        slide.phone = await uploadSitePhoto(file, 'banners', { max: 1920, jpeg: true });
+        showToast('Phone picture uploaded. Save the carousel to put it on the site.');
+    } catch (err) {
+        showToast(`Not uploaded: ${err.message}.`);
+    }
+    photoBusy = '';
+    renderApp();
+}
+
+function removeBannerPhone(i) {
+    delete bannerSlides()[i].phone;
     renderApp();
 }
 

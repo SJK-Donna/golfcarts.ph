@@ -3904,20 +3904,21 @@ function renderBannerWords(b) {
 function renderHomeBanners() {
     const total = HOME_BANNERS.length;
     return `
-        <section class="home-banners" aria-roledescription="carousel" aria-label="Golfcarts.ph highlights">
+        <section class="home-banners${HOME_BANNERS.some(b => b.phone) ? ' has-phone' : ''}" aria-roledescription="carousel" aria-label="Golfcarts.ph highlights">
             <h1 class="sr-only">Golfcarts.ph: low-speed electric vehicles for private roads</h1>
             <div id="home-banners" class="banner-stage">
                 ${HOME_BANNERS.map((b, i) => `
-                    <div class="banner-slide ${i === 0 ? 'is-active' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${total}" ${i === 0 ? '' : 'aria-hidden="true" inert'}>
+                    <div class="banner-slide ${i === 0 ? 'is-active' : ''}${b.phone ? ' is-phone' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${total}" ${i === 0 ? '' : 'aria-hidden="true" inert'}>
+                        <!-- (2026-12-26) A banner's phone picture (1080 x 1920, its words and buttons drawn in) fills a phone's screen -->
                         ${b.video
-                            ? `<video src="${attrText(b.video)}" poster="${attrText(b.image)}" muted playsinline preload="${i === 0 ? 'auto' : 'metadata'}" width="2880" height="864" aria-label="${attrText(b.alt)}"></video>`
-                            : `<img src="${attrText(b.image)}" alt="${attrText(b.alt)}" width="2880" height="864" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`}
+                            ? `<video src="${attrText(b.video)}" poster="${attrText(b.image)}" muted playsinline preload="${i === 0 ? 'auto' : 'metadata'}" width="2880" height="864" aria-label="${attrText(b.alt)}"></video>${b.phone ? `<img class="banner-phone" src="${attrText(b.phone)}" alt="${attrText(b.alt)}" width="1080" height="1920" loading="lazy" decoding="async">` : ''}`
+                            : `${b.phone ? `<picture><source media="(max-width: 767px)" srcset="${attrText(b.phone)}" width="1080" height="1920">` : ''}<img src="${attrText(b.image)}" alt="${attrText(b.alt)}" width="2880" height="864" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">${b.phone ? '</picture>' : ''}`}
                         ${renderBannerWords(b)}
                     </div>
                 `).join('')}
                 <!-- Each banner's button, on its picture (2026-12-02, the user's choice) -->
                 <div id="home-banner-ctas" class="banner-cta-over" data-txt-keep>
-                        ${HOME_BANNERS.map((b, i) => `<div class="banner-cta-group${i === 0 ? '' : ' hidden'}${bannerCtaPlace(b)}" data-banner-group="${i}" data-txt-keep><a ${bannerLink(b.route, b.slug)} class="btn btn-primary${String(b.cta || '').trim() ? '' : ' banner-cta-off'}" data-banner-cta="${i}">${attrText(String(b.cta || '').trim() || 'Learn more')}</a>${String(b.cta2 || '').trim() ? `<a ${bannerLink(b.route2, b.slug2)} class="btn banner-cta-2">${attrText(b.cta2.trim())}</a>` : ''}</div>`).join('')}
+                        ${HOME_BANNERS.map((b, i) => `<div class="banner-cta-group${i === 0 ? '' : ' hidden'}${b.phone ? ' is-phone' : ''}${bannerCtaPlace(b)}" data-banner-group="${i}" data-txt-keep><a ${bannerLink(b.route, b.slug)} class="btn btn-primary${String(b.cta || '').trim() ? '' : ' banner-cta-off'}" data-banner-cta="${i}">${attrText(String(b.cta || '').trim() || 'Learn more')}</a>${String(b.cta2 || '').trim() ? `<a ${bannerLink(b.route2, b.slug2)} class="btn banner-cta-2">${attrText(b.cta2.trim())}</a>` : ''}</div>`).join('')}
                     </div>
             </div>
             <div class="banner-bar">
@@ -3949,7 +3950,8 @@ function initHomeBanners() {
     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const state = { index: 0, paused: reduceMotion, hovered: false, focused: false, onScreen: true, timer: 0 };
     // How long a slide shows: a video slide, as long as its video (2026-11-18); a photo, HOME_BANNER_MS
-    const videoOf = i => slides[i] && slides[i].querySelector('video');
+    // (2026-12-26) not a video a phone picture hides on a phone: it doesn't play there
+    const videoOf = i => { const v = slides[i] && slides[i].querySelector('video'); return v && v.offsetParent ? v : null; };
     const slideMs = i => {
         const v = videoOf(i);
         if (!v) return HOME_BANNER_MS;
@@ -3957,8 +3959,8 @@ function initHomeBanners() {
     };
     // The showing slide's video plays from the start (not when motion is turned down: its first frame stays); the
     // others stop, so only one video uses the phone's data and battery at a time
-    const syncVideos = () => slides.forEach((s, k) => {
-        const v = s.querySelector('video');
+    const syncVideos = () => slides.forEach((_, k) => {
+        const v = videoOf(k);
         if (!v) return;
         if (k === state.index && !reduceMotion && state.onScreen && !document.hidden) {
             if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
@@ -4023,7 +4025,8 @@ function initHomeBanners() {
     const onVisibility = () => restart();
     document.addEventListener('visibilitychange', onVisibility);
     const observer = 'IntersectionObserver' in window
-        ? new IntersectionObserver(([entry]) => { state.onScreen = entry.isIntersecting; restart(); }, { threshold: 0.3 })
+        // (2026-12-26) and, while it shows, the chat bubble and Build your cart step aside on a phone (site.css)
+        ? new IntersectionObserver(([entry]) => { state.onScreen = entry.isIntersecting; document.body.classList.toggle('hero-on-screen', entry.isIntersecting); restart(); }, { threshold: 0.3 })
         : null;
     if (observer) observer.observe(stage);
 
@@ -4036,6 +4039,7 @@ function initHomeBanners() {
             clearTimeout(state.timer);
             slides.forEach(s => { const v = s.querySelector('video'); if (v) v.pause(); });
             if (observer) observer.disconnect();
+            document.body.classList.remove('hero-on-screen');
             document.removeEventListener('visibilitychange', onVisibility);
             section.removeEventListener('click', onClick);
         }
