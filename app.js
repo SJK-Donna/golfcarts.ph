@@ -3398,41 +3398,42 @@ let PH_LOCATIONS = null;
 const PH_BARANGAYS = {};
 const QUOTE_LOCATION_KEY = 'gcph-quote-location';
 
-async function loadQuoteLocations() {
-    const region = document.getElementById('modal-region');
+async function loadQuoteLocations(p = 'modal') {
+    const region = document.getElementById(`${p}-region`);
     if (!region) return;
     if (!PH_LOCATIONS) {
         try { PH_LOCATIONS = await (await fetch('data/ph-locations.json')).json(); } catch (e) { PH_LOCATIONS = null; }
-        if (PH_LOCATIONS && region.options.length <= 1) region.insertAdjacentHTML('beforeend', PH_LOCATIONS.map(([r]) => `<option>${attrText(r)}</option>`).join(''));
     }
+    // (each form fills its own list: the quote pop-up, and the service booking since 2026-12-29)
+    if (PH_LOCATIONS && region.options.length <= 1) region.insertAdjacentHTML('beforeend', PH_LOCATIONS.map(([r]) => `<option>${attrText(r)}</option>`).join(''));
     // Filled in from last time, when the form is empty
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(QUOTE_LOCATION_KEY) || 'null'); } catch (e) { /* private mode */ }
     if (saved && !region.value && PH_LOCATIONS && PH_LOCATIONS.some(([r]) => r === saved.region)) {
         region.value = saved.region;
-        onQuoteRegionChange();
-        document.getElementById('modal-city').value = saved.city || '';
-        await onQuoteCityChange();
-        const barangay = document.getElementById('modal-barangay');
-        if (!barangay.disabled && [...document.getElementById('modal-barangay-list').options].some(o => o.value === saved.barangay)) barangay.value = saved.barangay;
+        onQuoteRegionChange(p);
+        document.getElementById(`${p}-city`).value = saved.city || '';
+        await onQuoteCityChange(p);
+        const barangay = document.getElementById(`${p}-barangay`);
+        if (!barangay.disabled && [...document.getElementById(`${p}-barangay-list`).options].some(o => o.value === saved.barangay)) barangay.value = saved.barangay;
     }
 }
 
-function onQuoteRegionChange() {
-    const region = document.getElementById('modal-region'), city = document.getElementById('modal-city');
-    const list = document.getElementById('modal-city-list');
+function onQuoteRegionChange(p = 'modal') {
+    const region = document.getElementById(`${p}-region`), city = document.getElementById(`${p}-city`);
+    const list = document.getElementById(`${p}-city-list`);
     const cities = ((PH_LOCATIONS || []).find(([r]) => r === region.value) || [, []])[1];
     list.innerHTML = cities.map(c => `<option value="${attrText(c)}"></option>`).join('');
     city.disabled = !region.value;
     city.placeholder = region.value ? 'Start typing, then pick from the list' : 'Choose a region first';
     if (city.value && !cities.includes(city.value)) city.value = '';
-    onQuoteCityChange();
+    onQuoteCityChange(p);
 }
 
 // Shows the barangays once the city matches one on the list
-async function onQuoteCityChange() {
-    const region = document.getElementById('modal-region'), city = document.getElementById('modal-city');
-    const barangay = document.getElementById('modal-barangay'), list = document.getElementById('modal-barangay-list');
+async function onQuoteCityChange(p = 'modal') {
+    const region = document.getElementById(`${p}-region`), city = document.getElementById(`${p}-city`);
+    const barangay = document.getElementById(`${p}-barangay`), list = document.getElementById(`${p}-barangay-list`);
     if (!barangay) return;
     const i = (PH_LOCATIONS || []).findIndex(([r]) => r === region.value);
     const wanted = city.value.trim();
@@ -3455,9 +3456,9 @@ async function onQuoteCityChange() {
 }
 
 // "Alabang, Muntinlupa City, NCR – National Capital Region" for the request; also kept for next time
-function quoteLocationText() {
-    const region = document.getElementById('modal-region'), city = document.getElementById('modal-city');
-    const barangay = document.getElementById('modal-barangay');
+function quoteLocationText(p = 'modal') {
+    const region = document.getElementById(`${p}-region`), city = document.getElementById(`${p}-city`);
+    const barangay = document.getElementById(`${p}-barangay`);
     if (!region || !region.value) return '';
     const b = barangay ? barangay.value.trim() : '';
     try { localStorage.setItem(QUOTE_LOCATION_KEY, JSON.stringify({ region: region.value, city: city.value.trim(), barangay: b })); } catch (e) { /* private mode */ }
@@ -10498,6 +10499,7 @@ function initServiceStage() {
 
 // After the page renders: the cards, summary and form match the (empty) cart step
 function initServicePage() {
+    loadQuoteLocations('sr');
     serviceAudience = 'owner';
     serviceChosen = null;
     serviceQuery = '';
@@ -10569,6 +10571,9 @@ function serviceRequestRows(form) {
         rows.push(['Preferred date', value('date') ? formatServiceDate(value('date')) : 'Any day']);
     }
     const atSite = item.onsite || value('where') === 'site';
+    // The location, as the quote pop-up sends it: "barangay, city, region" (2026-12-29)
+    const location = [value('barangay'), value('city'), value('region')].filter(Boolean).join(', ');
+    if (location) rows.push(['Location', location]);
     rows.push(['Where', atSite ? 'At the customer\'s home or site' : 'Customer brings it to the branch']);
     if (atSite) rows.push(['Address', value('address')]);
     return { item, cart, rows, value };
@@ -10644,6 +10649,7 @@ async function handleServiceRequestSubmit(e) {
     send.disabled = false;
     if (!sent) return;
     form.reset();
+    onQuoteRegionChange('sr'); // the city and barangay wait for a region again
     serviceChosen = null;
     const cards = document.getElementById('svc-cards');
     if (cards) cards.innerHTML = renderServiceCards();
@@ -11902,6 +11908,18 @@ function renderServicePage() {
                     <div class="field"><label for="sr-email">Email</label><input id="sr-email" name="email" required type="email" autocomplete="email"></div>
                     <div class="field"><label for="sr-branch">Nearest branch</label>
                         <select id="sr-branch" name="branch">${BRANCHES.map(b => `<option>${b.name}</option>`).join('')}</select>
+                    </div>
+                    <!-- Where the customer is (2026-12-29): the quote pop-up's region, city and barangay lists, for the sales dashboard -->
+                    <div class="field"><label for="sr-region">Region</label>
+                        <select id="sr-region" name="region" required autocomplete="address-level1" onchange="onQuoteRegionChange('sr')"><option value="">Choose a region</option></select>
+                    </div>
+                    <div class="field"><label for="sr-city">City or municipality</label>
+                        <input id="sr-city" name="city" required type="text" list="sr-city-list" autocomplete="address-level2" placeholder="Choose a region first" disabled oninput="onQuoteCityChange('sr')">
+                        <datalist id="sr-city-list"></datalist>
+                    </div>
+                    <div class="field"><label for="sr-barangay">Barangay</label>
+                        <input id="sr-barangay" name="barangay" required type="text" list="sr-barangay-list" autocomplete="address-level3" placeholder="Choose a city first" disabled>
+                        <datalist id="sr-barangay-list"></datalist>
                     </div>
                     <fieldset id="sr-where" class="sm:col-span-2">
                         <legend class="text-sm text-ink mb-2">Where should we do the work?</legend>

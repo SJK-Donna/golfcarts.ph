@@ -590,7 +590,7 @@ const ADMIN_ROLES = {
     master: {
         label: 'Super admin',
         home: 'Everything across the business: the pipeline, what is waiting on approval, and the team.',
-        can: ['quotes.view', 'quotes.status', 'quotes.delete', 'quotations.view', 'quotations.prepare', 'golfers.view', 'golfers.news', 'products.edit', 'content.edit', 'leads.zoho', 'chat.reply', 'bundles.view', 'export.quotes', 'export.all', 'users.manage', 'log.view']
+        can: ['dashboard.view', 'quotes.view', 'quotes.status', 'quotes.delete', 'quotations.view', 'quotations.prepare', 'golfers.view', 'golfers.news', 'products.edit', 'content.edit', 'leads.zoho', 'chat.reply', 'bundles.view', 'export.quotes', 'export.all', 'users.manage', 'log.view']
     },
     // Accounting: owns the costs, the bundles, the exchange rate, freight and warranty. Reads the quote requests and
     // quotations; doesn't prepare, approve or send them (approval goes by margin: quotationApprovers)
@@ -604,7 +604,7 @@ const ADMIN_ROLES = {
     sales: {
         label: 'Sales manager',
         home: 'New requests to price, quotations to fix, and approved ones ready to send.',
-        can: ['quotes.view', 'quotes.status', 'quotations.view', 'quotations.prepare', 'golfers.view', 'golfers.news', 'export.quotes']
+        can: ['dashboard.view', 'quotes.view', 'quotes.status', 'quotations.view', 'quotations.prepare', 'golfers.view', 'golfers.news', 'export.quotes']
     },
     // 2026-12-17 (supabase/add-service-and-executive.sql): the database shows each only their part. Service: the
     // Service and support bookings and their quotations. Sales executive: new cart requests nobody has taken, and
@@ -2679,7 +2679,7 @@ async function signOutAdmin() {
 // Catalog, Team" was confusing for a super admin, who sees them all); the "who" line shows to super admins only
 const ADMIN_SECTIONS = [
     ['', '', [['home', 'Home']]],
-    ['Sales', 'Sales team, service and executives', [['quotes', 'Quote requests', 'quotes.view'], ['quotations', 'Quotations', 'quotations.view'], ['golfers', 'Golfers', 'golfers.view']]],
+    ['Sales', 'Sales team, service and executives', [['dashboard', 'Sales dashboard', 'dashboard.view'], ['quotes', 'Quote requests', 'quotes.view'], ['quotations', 'Quotations', 'quotations.view'], ['golfers', 'Golfers', 'golfers.view']]],
     ['Pricing', 'Price manager (accounting)', [['bundles', 'Bundles', 'bundles.view']]],
     ['Website and marketing', 'Marketing and Head of Growth', [['products', 'Products', 'products.edit'], ['content', 'Site content', 'content.edit'], ['stories', 'Stories and guides', 'content.edit'], ['chat', 'Chat', 'chat.reply'], ['zoho', 'Zoho leads', 'leads.zoho']]],
     ['Super admin only', '', [['users', 'Staff', 'users.manage'], ['activity', 'Activity log', 'log.view']]]
@@ -2701,6 +2701,29 @@ function adminPipeline(data) {
         { id: 'sent', label: 'Sent', n: count(['sent']), tab: 'quotations' }
     ];
 }
+
+// Line icons for the phone admin (2026-12-29): the tab bar, the header, the dashboard tiles and the quotation cards
+const ADM_ICONS = {
+    home: '<path d="M3 9.5 10 4l7 5.5V17h-4.5v-4.5h-5V17H3z"/>',
+    quotes: '<path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3M8 10h4M8 13h4"/>',
+    quotations: '<path d="M4 4h12v13H4z"/><path d="M7 8h6M7 11h6M7 14h3"/>',
+    golfers: '<circle cx="8" cy="7" r="3"/><path d="M2.5 17a5.5 5.5 0 0 1 11 0M13 4.5a3 3 0 0 1 0 5.5M15 12.5a5.5 5.5 0 0 1 2.5 4.5"/>',
+    more: '<circle cx="4.5" cy="10" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>',
+    bell: '<path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13z"/><path d="M8.5 17.5a1.5 1.5 0 0 0 3 0"/>',
+    all: '<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>',
+    carts: '<path d="M2.5 4h2l2 8h8.5l2-6H5.5"/><circle cx="8" cy="15.5" r="1.25"/><circle cx="14" cy="15.5" r="1.25"/>',
+    service: '<path d="M12.5 3.5a3.5 3.5 0 0 0-3.3 4.6L3.5 13.8a1.5 1.5 0 0 0 2.1 2.1l5.7-5.7a3.5 3.5 0 0 0 4.6-3.3l-2.1 2.1-2-.5-.5-2z"/>',
+    parts: '<path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5z"/><path d="M3 6.5 10 10l7-3.5M10 10v7"/>',
+    sent: '<path d="M17 3 3 9l5 2 2 5z"/><path d="m8 11 9-8"/>',
+    sold: '<circle cx="10" cy="10" r="7"/><path d="m7 10 2 2 4-4"/>',
+    win: '<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/>',
+    days: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2"/>',
+    calendar: '<rect x="3" y="4.5" width="14" height="12" rx="1.5"/><path d="M3 8h14M7 3v3M13 3v3"/>',
+    tag: '<path d="M3 3h6l8 8-6 6-8-8z"/><circle cx="6.5" cy="6.5" r="1"/>',
+    search: '<circle cx="9" cy="9" r="5"/><path d="m13 13 4 4"/>',
+    chevron: '<path d="m6 8 4 4 4-4"/>'
+};
+const admIcon = (name, cls = 'adm-ico') => `<svg class="${cls}" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ADM_ICONS[name]}</svg>`;
 
 function renderAdminPipeline(data) {
     if (!can('quotations.view') || !data.quotations) return '';
@@ -2765,6 +2788,7 @@ function adminHeading(data) {
     const hour = new Date().getHours();
     const headings = {
         home: [`Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}, ${escapeHtml(adminName(admin.email))}`, ADMIN_ROLES[admin.role].home, ''],
+        dashboard: ['Sales dashboard', 'How sales are doing: requests, quotations sent, sales and who made them. From the requests and quotations in the admin.', ''],
         quotes: ['Quote requests', data ? `${plural(quotes.length, 'request')}, ${quotes.filter(q => q.status === 'New').length} new` : '',
             `${can('export.quotes') ? '<button type="button" onclick="exportAdminQuotes()" class="adm-btn">Export quotes</button>' : ''}`],
         quotations: ['Quotations', data ? `${plural(quotations.length, 'quotation')}, ${quotations.filter(q => q.status === 'submitted').length} waiting for approval` : '', ''],
@@ -2837,11 +2861,11 @@ function renderAdminPage() {
     const sections = ADMIN_SECTIONS.map(([group, who, items]) => [group, who, items.filter(([, , p]) => !p || can(p))]).filter(([, , items]) => items.length);
     const allowed = sections.flatMap(([, , items]) => items.map(([id]) => id));
     if (!allowed.includes(adminTab)) adminTab = allowed[0];
-    const needsData = ['home', 'quotes', 'quotations', 'golfers', 'bundles', 'users', 'activity', 'zoho'].includes(adminTab);
+    const needsData = ['home', 'dashboard', 'quotes', 'quotations', 'golfers', 'bundles', 'users', 'activity', 'zoho'].includes(adminTab);
     const ready = data && !data.error;
     const body = data && data.error ? renderLoadError(data.error)
         : needsData && !data ? '<p class="text-mute" role="status">Loading…</p>'
-        : { home: renderAdminHome, quotes: renderAdminQuotes, quotations: renderAdminQuotations, golfers: renderAdminGolfers, products: renderAdminProducts,
+        : { home: renderAdminHome, dashboard: renderSalesDashboard, quotes: renderAdminQuotes, quotations: renderAdminQuotations, golfers: renderAdminGolfers, products: renderAdminProducts,
             content: renderAdminContent, stories: renderAdminStories, bundles: renderAdminBundles, users: renderAdminUsers, activity: renderAdminActivity, zoho: renderAdminZoho, chat: renderAdminChat }[adminTab](data);
     startChatAdmin();
     // Counts beside the sidebar items: new requests, and quotations waiting on this person
@@ -2862,9 +2886,13 @@ function renderAdminPage() {
                     <span>Admin</span>
                 </div>
                 <button type="button" class="adm-menu" onclick="toggleAdminMenu()" aria-expanded="false" aria-controls="adm-menu-panel">
-                    ${waiting ? `<span class="adm-count" aria-label="${waiting} need attention">${waiting}</span>` : ''}Menu
+                    ${waiting ? `<span class="adm-count" aria-label="${waiting} need attention">${waiting}</span>` : ''}<span class="adm-menu-word">Menu</span>
                     <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg>
                 </button>
+                <div class="adm-top-icons">
+                    <button type="button" class="adm-avatar" onclick="toggleAdminMenu()" aria-label="${escapeHtml(adminName(admin.email))}: account">${escapeHtml(adminName(admin.email).split(/[\s._-]+/).map(w => w[0] || '').slice(0, 2).join('').toUpperCase())}</button>
+                    <button type="button" class="adm-bell" onclick="showAdminTab('home')" aria-label="${waiting ? `${waiting} need attention` : 'Nothing waiting'}: home">${admIcon('bell')}${waiting ? `<span class="adm-count">${waiting}</span>` : ''}</button>
+                </div>
                 <div class="adm-menu-panel" id="adm-menu-panel">
                 <nav class="adm-nav" aria-label="Admin sections">
                     ${sections.map(([group, who, items]) => `
@@ -2895,6 +2923,11 @@ function renderAdminPage() {
                 ${ready && (adminTab === 'quotes' || adminTab === 'quotations') ? renderAdminPipeline(data) : ''}`}
                 <div class="adm-body">${body}</div>
             </div>
+            <nav class="adm-tabbar" aria-label="Admin shortcuts">
+                ${[['home', 'Home'], ['quotes', 'Requests'], ['quotations', 'Quotations'], ['golfers', 'Golfers']].filter(([id]) => allowed.includes(id)).map(([id, label]) => `
+                    <button type="button" onclick="showAdminTab('${id}')"${adminTab === id ? ' aria-current="page"' : ''}>${admIcon(id)}<span>${label}</span>${counts[id] ? `<span class="adm-count" aria-label="${counts[id]} need attention">${counts[id]}</span>` : ''}</button>`).join('')}
+                <button type="button" onclick="event.stopPropagation(); toggleAdminMenu()">${admIcon('more')}<span>More</span></button>
+            </nav>
         </div>`;
 }
 
@@ -2925,6 +2958,180 @@ function homeShortcuts(items) {
             <span class="adm-links-label">${label}</span><span class="adm-links-text">${text}</span>
         </button></li>`).join('')}</ul>
     </section>`;
+}
+
+// --- Sales dashboard (2026-12-29, the user's request): how sales are doing, from the requests and quotations here.
+// Super admins and sales managers (their sign-in reads every request and quotation, so the numbers are whole) ---
+let salesPeriod = '3m';
+const SALES_PERIODS = [['month', 'This month'], ['3m', 'Last 3 months'], ['year', 'This year'], ['all', 'All time']];
+// The buttons' words, shorter on a phone (the hidden part in sales-long)
+const SALES_BUTTON_WORDS = { '3m': '<span class="sales-long">Last&nbsp;</span>3 months', parts: 'Parts<span class="sales-long">&nbsp;and accessories</span>' };
+
+function salesPeriodStart(period) {
+    const now = new Date();
+    if (period === 'month') return new Date(now.getFullYear(), now.getMonth(), 1);
+    if (period === '3m') return new Date(now.getFullYear(), now.getMonth() - 2, 1);
+    if (period === 'year') return new Date(now.getFullYear(), 0, 1);
+    return null;
+}
+
+// What a request is for (2026-12-29): a cart, a service booking, or parts and accessories, by the form it came from
+let salesType = 'all';
+const SALES_TYPES = [['all', 'Everything'], ['carts', 'Carts'], ['service', 'Service'], ['parts', 'Parts and accessories']];
+const salesTypeOf = q => !q ? 'carts' : q.source === 'Service and support' ? 'service' : q.source === 'Parts and accessories' ? 'parts' : 'carts';
+
+function setSalesType(type) {
+    salesType = type;
+    renderApp();
+}
+
+function setSalesPeriod(period) {
+    salesPeriod = period;
+    renderApp();
+}
+
+// A month's bars, one series: thin bars from the baseline, the value in a tooltip on hover or focus, and only the
+// highest and the latest labelled (dataviz). `months` is [{ label, value, text }]
+function salesBars(title, months, format) {
+    const max = Math.max(...months.map(m => m.value), 0);
+    const last = months.length - 1, top = months.findIndex(m => m.value === max && max > 0);
+    return `<figure class="sales-chart">
+        <figcaption>${title}</figcaption>
+        <div class="sales-bars" role="list">${months.map((m, i) => `<div class="sales-bar" role="listitem" tabindex="0" aria-label="${escapeHtml(`${m.label}: ${m.text}`)}">
+            <span class="sales-bar-fill" style="height: ${max ? Math.max(m.value ? 2 : 0, m.value / max * 100) : 0}%"></span>
+            ${(i === top || i === last) && m.value ? `<span class="sales-bar-value" style="bottom: ${max ? m.value / max * 100 : 0}%">${escapeHtml(format(m.value))}</span>` : ''}
+            <span class="sales-tip" aria-hidden="true">${escapeHtml(m.label)}<b>${escapeHtml(m.text)}</b></span>
+            <span class="sales-bar-label" aria-hidden="true">${escapeHtml(m.label.slice(0, 3))}</span>
+        </div>`).join('')}</div>
+    </figure>`;
+}
+
+function salesTable(title, head, rows, empty, wide, foot) {
+    return `<section class="adm-panel${wide ? ' adm-panel-wide' : ''}">
+        <div class="adm-panel-head"><h2>${title}</h2></div>
+        ${rows.length ? `<div class="sales-table-wrap"><table class="sales-table">
+            <thead><tr>${head.map((h, i) => `<th scope="col"${i ? ' class="num"' : ''}>${h}</th>`).join('')}</tr></thead>
+            <tbody>${rows.map(r => `<tr>${r.map((c, i) => i ? `<td class="num">${c}</td>` : `<th scope="row">${c}</th>`).join('')}</tr>`).join('')}</tbody>
+        </table></div>${foot ? `<p class="adm-panel-foot">${foot}</p>` : ''}` : `<p class="adm-panel-empty">${empty}</p>`}
+    </section>`;
+}
+
+function renderSalesDashboard(data) {
+    const allQuotes = data.quotes || [], allQuotations = data.quotations || [];
+    const quoteById = new Map(allQuotes.map(q => [q.id, q]));
+    const typeOfQt = qt => salesTypeOf(quoteById.get(qt.quote_id));
+    const quotes = salesType === 'all' ? allQuotes : allQuotes.filter(q => salesTypeOf(q) === salesType);
+    const quotations = salesType === 'all' ? allQuotations : allQuotations.filter(qt => typeOfQt(qt) === salesType);
+    const start = salesPeriodStart(salesPeriod);
+    const inPeriod = d => !!d && (!start || new Date(d) >= start);
+    const pct = (n, of) => of ? `${Math.round(n / of * 100)}%` : '–';
+    const peso = n => '₱' + Math.round(n).toLocaleString('en-PH');
+    const short = n => n >= 1e6 ? `₱${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `₱${Math.round(n / 1e3)}k` : peso(n);
+    const total = qt => quotationTotals(qt).total;
+    // A request's quotation: the one sent, else the latest
+    const byQuote = new Map();
+    quotations.forEach(qt => {
+        if (qt.quote_id == null) return;
+        const had = byQuote.get(qt.quote_id);
+        if (!had || (qt.status === 'sent' && had.status !== 'sent') || (qt.status === had.status && qt.created_at > had.created_at)) byQuote.set(qt.quote_id, qt);
+    });
+
+    const requests = quotes.filter(q => inPeriod(q.created_at));
+    const made = quotations.filter(qt => inPeriod(qt.created_at));
+    const sent = quotations.filter(qt => qt.status === 'sent' && inPeriod(qt.sent_at));
+    const sentValue = sent.reduce((s, qt) => s + total(qt), 0);
+    const sold = quotes.filter(q => q.status === 'Sold' && inPeriod(q.status_at || q.created_at));
+    const lost = quotes.filter(q => q.status === 'Lost' && inPeriod(q.status_at || q.created_at));
+    const soldValue = sold.reduce((s, q) => s + (byQuote.get(q.id) ? total(byQuote.get(q.id)) : 0), 0);
+    // How long a request waits for its quotation to be sent, in days (the median, so one old request doesn't skew it)
+    const waits = sent.map(qt => { const q = quotes.find(x => x.id === qt.quote_id); return q ? (new Date(qt.sent_at) - new Date(q.created_at)) / 864e5 : null; })
+        .filter(d => d != null && d >= 0).sort((a, b) => a - b);
+    const median = waits.length ? waits[Math.floor(waits.length / 2)] : null;
+
+    // By type (shown with Everything): each type's requests, quotations sent and their value, and sales
+    const typeRows = SALES_TYPES.slice(1).map(([id, label]) => {
+        const s = sent.filter(qt => typeOfQt(qt) === id), v = s.reduce((a, qt) => a + total(qt), 0);
+        return [label, requests.filter(q => salesTypeOf(q) === id).length, s.length, v ? peso(v) : '–', sold.filter(q => salesTypeOf(q) === id).length];
+    });
+
+    // The funnel, for the requests that came in this period
+    const withQt = requests.filter(q => byQuote.has(q.id));
+    const withSent = requests.filter(q => quotations.some(qt => qt.quote_id === q.id && qt.status === 'sent'));
+    const won = requests.filter(q => q.status === 'Sold');
+    const funnel = [['Requests', requests.length], ['Got a quotation', withQt.length], ['Quotation sent', withSent.length], ['Sold', won.length]];
+
+    // The last 12 months, whatever the period
+    const now = new Date();
+    const months = Array.from({ length: 12 }, (_, k) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + k, 1); return { key: d.toISOString().slice(0, 7), label: d.toLocaleString('en-PH', { month: 'long', year: 'numeric' }) }; });
+    const monthOf = d => { if (!d) return ''; const x = new Date(d); return new Date(x.getFullYear(), x.getMonth(), 1).toISOString().slice(0, 7); };
+    const reqMonths = months.map(m => { const n = quotes.filter(q => monthOf(q.created_at) === m.key).length; return { label: m.label, value: n, text: `${n} request${n === 1 ? '' : 's'}` }; });
+    const sentMonths = months.map(m => { const v = quotations.filter(qt => qt.status === 'sent' && monthOf(qt.sent_at) === m.key).reduce((s, qt) => s + total(qt), 0); return { label: m.label, value: v, text: peso(v) }; });
+
+    // By salesperson: the quotations each prepared
+    const people = new Map();
+    const person = email => { const k = email || ''; if (!people.has(k)) people.set(k, { made: 0, sent: 0, value: 0, gp: 0, net: 0, sold: 0 }); return people.get(k); };
+    made.forEach(qt => person(qt.prepared_by).made++);
+    sent.forEach(qt => { const p = person(qt.prepared_by), t = quotationTotals(qt); p.sent++; p.value += t.total; p.gp += t.gp; p.net += t.net; });
+    sold.forEach(q => { const qt = byQuote.get(q.id); if (qt) person(qt.prepared_by).sold++; });
+    const peopleRows = [...people.entries()].sort((a, b) => b[1].value - a[1].value || b[1].made - a[1].made)
+        .map(([email, p]) => [escapeHtml(email ? adminName(email) : 'Not recorded'), p.made, p.sent, p.value ? peso(p.value) : '–', p.net ? `${(p.gp / p.net * 100).toFixed(1)}%` : '–', p.sold]);
+
+    // By model and by branch: the requests, and how many were sold
+    const tally = (key, list = requests) => { const m = new Map(); list.forEach(q => { const k = key(q) || 'Not given'; const r = m.get(k) || { n: 0, sold: 0 }; r.n++; if (q.status === 'Sold') r.sold++; m.set(k, r); }); return [...m.entries()].sort((a, b) => b[1].n - a[1].n); };
+    const modelRows = tally(q => q.model || q.source).slice(0, 10).map(([k, r]) => [escapeHtml(k), r.n, r.sold]);
+    const branchRows = tally(q => q.branch).map(([k, r]) => [escapeHtml(k), r.n, r.sold]);
+    // Where the customers are (2026-12-29): the Location of the quote pop-up and the service booking, "barangay, city, region"
+    const place = q => { const parts = String(rowValue(q.rows, 'Location') || '').split(',').map(p => p.trim()).filter(Boolean); return { region: parts[parts.length - 1] || '', city: parts.length > 1 ? parts[parts.length - 2] : '' }; };
+    const located = requests.filter(q => place(q).region);
+    const regionRows = tally(q => place(q).region).map(([k, r]) => [escapeHtml(k), r.n, r.sold]);
+    const cityRows = tally(q => `${place(q).city} (${place(q).region.split(' – ')[0]})`, requests.filter(q => place(q).city)).slice(0, 10).map(([k, r]) => [escapeHtml(k), r.n, r.sold]);
+    const marked = quotes.filter(q => q.status === 'Sold' || q.status === 'Lost').length;
+    const periodName = SALES_PERIODS.find(([id]) => id === salesPeriod)[1].toLowerCase();
+    // Requests against the period just before, of the same length (not for All time)
+    const prevStart = start && new Date(start - (now - start));
+    const prevRequests = prevStart ? quotes.filter(q => q.created_at && new Date(q.created_at) >= prevStart && new Date(q.created_at) < start).length : 0;
+    const change = prevRequests ? Math.round((requests.length - prevRequests) / prevRequests * 100) : null;
+    // A tile: the icon and the label show above the number on phones (site.css)
+    const tile = (icon, n, label, note, onclick, cls = '') => `<li${cls ? ` class="${cls}"` : ''}><button type="button" onclick="${onclick}" class="adm-tile">
+        <span class="sales-tile-label">${admIcon(icon)}<span class="adm-tile-label">${label}</span></span><span class="adm-tile-n">${n}</span>${note ? `<span class="adm-tile-note">${note}</span>` : ''}
+    </button></li>`;
+
+    return `
+        <div class="sales-periods sales-types" role="group" aria-label="What to show">${SALES_TYPES.map(([id, label]) => `<button type="button" class="adm-btn" aria-pressed="${id === salesType}" onclick="setSalesType('${id}')">${admIcon(id)}${SALES_BUTTON_WORDS[id] || label}</button>`).join('')}</div>
+        <div class="sales-periods sales-period-buttons" role="group" aria-label="Period">${SALES_PERIODS.map(([id, label]) => `<button type="button" class="adm-btn" aria-pressed="${id === salesPeriod}" onclick="setSalesPeriod('${id}')">${SALES_BUTTON_WORDS[id] || label}</button>`).join('')}</div>
+        <label class="sales-period-pick">${admIcon('calendar')}<select onchange="setSalesPeriod(this.value)" aria-label="Period">${SALES_PERIODS.map(([id, label]) => `<option value="${id}"${id === salesPeriod ? ' selected' : ''}>${label}</option>`).join('')}</select>${admIcon('chevron')}</label>
+        <ul class="adm-tiles sales-tiles">
+            ${tile('quotes', requests.length, 'Requests', change == null ? periodName : `<span class="sales-change${change < 0 ? ' is-down' : ''}">${change > 0 ? '+' : ''}${change}%</span> vs the period before`, `showAdminTab('quotes')`)}
+            ${tile('sent', sent.length, 'Quotations sent', sentValue ? `<span class="sales-pill">${peso(sentValue)}</span> total quoted value` : periodName, `filterPipeline('quotations', 'sent')`)}
+            ${tile('sold', sold.length, 'Sold', soldValue ? `<span class="sales-pill">${peso(soldValue)}</span> closed won` : 'marked Sold on the request', `showAdminTab('quotes')`)}
+            ${tile('win', sold.length + lost.length ? pct(sold.length, sold.length + lost.length) : '–', 'Win rate', `${sold.length} sold · ${lost.length} lost`, `showAdminTab('quotes')`, 'sales-tile-win')}
+            ${tile('days', median == null ? '–' : `${median < 1 ? '<1' : Math.round(median)}<small class="sales-unit"> ${median != null && median >= 1 && Math.round(median) === 1 ? 'day' : 'days'}</small>`, 'Days to send a quotation', 'typical, from the request', `filterPipeline('quotations', 'sent')`, 'sales-tile-wide')}
+        </ul>
+        ${marked < 5 ? '<p class="quotation-note mb-6">Few requests are marked Sold or Lost yet, so the win rate and sold numbers are low. Mark each request Sold or Lost in Quote requests to keep them right.</p>' : ''}
+        <div class="adm-home sales-grid">
+            <section class="adm-panel adm-panel-wide">
+                <div class="adm-panel-head"><h2>The last 12 months</h2></div>
+                <div class="sales-charts">
+                    ${salesBars('Requests each month', reqMonths, n => String(n))}
+                    ${salesBars('Value of quotations sent each month', sentMonths, short)}
+                </div>
+            </section>
+            ${salesType === 'all' ? salesTable('By type', ['Type', 'Requests', 'Sent', 'Value sent', 'Sold'], typeRows, `No requests ${periodName}.`, true) : ''}
+            ${salesTable('By salesperson', ['Prepared by', 'Made', 'Sent', 'Value sent', 'GP', 'Sold'], peopleRows, `No quotations ${periodName}.`, true)}
+            <section class="adm-panel">
+                <div class="adm-panel-head"><h2>From request to sale</h2></div>
+                <ol class="sales-funnel">${funnel.map(([label, n], i) => `<li>
+                    <span class="sales-funnel-label">${label}</span>
+                    <span class="sales-funnel-track"><span style="width: ${requests.length ? n / requests.length * 100 : 0}%"></span></span>
+                    <span class="sales-funnel-n">${n}${i ? ` <small>${pct(n, requests.length)}</small>` : ''}</span>
+                </li>`).join('')}</ol>
+                <p class="adm-panel-foot">Requests that came in ${periodName}, and how far each has got.</p>
+            </section>
+            ${salesTable('Requests by model', ['Model', 'Requests', 'Sold'], modelRows, `No requests ${periodName}.`)}
+            ${salesTable('Requests by branch', ['Branch', 'Requests', 'Sold'], branchRows, `No requests ${periodName}.`)}
+            ${salesTable('Customers by region', ['Region', 'Requests', 'Sold'], regionRows, `No requests ${periodName}.`, false, `${located.length} of ${requests.length} requests give a location: the quote pop-up and the service booking ask for one.`)}
+            ${salesTable('Top cities', ['City', 'Requests', 'Sold'], cityRows, `No request ${periodName} gives a city.`)}
+        </div>`;
 }
 
 function renderAdminHome(data) {
@@ -5877,8 +6084,13 @@ function renderAdminQuotations(data) {
     const p = data.pricing;
     // The pipeline's filter: Draft includes the returned ones
     const list = data.quotations.filter(qt => !quotationFilter || qt.status === quotationFilter || (quotationFilter === 'draft' && qt.status === 'returned'));
+    const updated = qt => qt.updated_at ? `${formatShortDate(qt.updated_at)} · ${escapeHtml(adminName(qt.updated_by))}` : '';
+    const hide = qt => quotationMatches(qt, quotationSearch) ? '' : ' hidden';
     return `
-        <form data-no-prefill onsubmit="savePricingSettings(event)" class="adm-pricing admin-card grid sm:grid-cols-4 gap-5 items-end max-w-4xl mb-10">
+        <button type="button" class="adm-pricing-toggle" aria-expanded="${pricingOpen}" aria-controls="adm-pricing-form" onclick="togglePricingPanel(this)">
+            <span><b>Pricing settings</b><small>₱${Number(p.exchange_rate)} / $1 · ${Number(p.freight_pct)}% freight${'warranty' in p ? ` · ${p.warranty ? 'Warranty included' : 'No warranty set'}` : ''}</small></span>${admIcon('chevron')}
+        </button>
+        <form id="adm-pricing-form" data-no-prefill onsubmit="savePricingSettings(event)" class="adm-pricing${pricingOpen ? ' is-open' : ''} admin-card grid sm:grid-cols-4 gap-5 items-end max-w-4xl mb-10">
             <div class="sm:col-span-4">
                 <h2 class="type-md text-ink">Pricing</h2>
                 <p class="text-sm text-mute mt-1">A line's price is USD cost × exchange rate × (1 + freight) ÷ (1 − GP%) × 1.12 (VAT). A local part's peso cost is used as it is. The price per cart is rounded up to the next ₱100. Accounting sets the rate and freight; new quotations take them and keep them. The salesman chooses each quotation's GP%.${p.updated_by ? ` Last changed by ${escapeHtml(adminName(p.updated_by))}.` : ''}</p>
@@ -5890,19 +6102,47 @@ function renderAdminQuotations(data) {
                 <p class="text-xs text-mute mt-1">A quotation picks this up when it's next saved.</p></div>` : ''}
             ${can('pricing.edit') ? '<button type="submit" class="btn btn-primary min-h-[3rem] px-5 text-sm">Save pricing</button>' : '<p class="text-xs text-mute">Set by accounting (the price manager).</p>'}
         </form>
-        <h2 class="type-md text-ink mb-4">Quotations</h2>
-        ${list.length ? `<div class="admin-table-wrap"><table class="admin-table">
+        <div class="qt-list-head">
+            <h2 class="type-md text-ink">Quotations</h2>
+            ${list.length ? `<label class="qt-search">${admIcon('search')}<input type="search" value="${escapeHtml(quotationSearch)}" oninput="searchQuotations(this.value)" placeholder="Search reference or customer…" aria-label="Search quotations by reference or customer"></label>` : ''}
+        </div>
+        ${list.length ? `<p class="measure qt-none"${list.some(qt => quotationMatches(qt, quotationSearch)) ? ' hidden' : ''}>No quotation matches that search.</p>
+        <ul class="qt-cards">${list.map(qt => `<li data-qt-search="${escapeHtml(`${qt.reference} ${(qt.customer || {}).name || ''}`.toLowerCase())}"${hide(qt)}>
+            <div class="qt-card-top"><p class="qt-card-ref">${escapeHtml(qt.reference)}</p><span class="quotation-status quotation-${qt.status}">${QUOTATION_STATUS_LABELS[qt.status]}</span></div>
+            <p class="qt-card-name">${escapeHtml((qt.customer || {}).name)}</p>
+            <div class="qt-card-row"><p class="qt-card-build">${admIcon('tag')}<span>${escapeHtml(qt.title)}</span></p><p class="qt-card-meta">${updated(qt)}</p></div>
+            <div class="qt-card-row"><p class="qt-card-total">${formatPhp(quotationTotals(qt).total)}</p><button type="button" onclick="openQuotation(${qt.id})" class="qt-card-open">Open <span aria-hidden="true">→</span></button></div>
+        </li>`).join('')}</ul>
+        <div class="admin-table-wrap qt-table"><table class="admin-table">
             <thead><tr><th>Reference</th><th>Customer</th><th>Build</th><th class="text-right">Total</th><th>Status</th><th>Updated</th><th><span class="sr-only">Open</span></th></tr></thead>
-            <tbody>${list.map(qt => `<tr>
+            <tbody>${list.map(qt => `<tr data-qt-search="${escapeHtml(`${qt.reference} ${(qt.customer || {}).name || ''}`.toLowerCase())}"${hide(qt)}>
                 <td class="whitespace-nowrap">${escapeHtml(qt.reference)}</td>
                 <td>${escapeHtml((qt.customer || {}).name)}</td>
                 <td>${escapeHtml(qt.title)}</td>
                 <td class="text-right whitespace-nowrap">${formatPhp(quotationTotals(qt).total)}</td>
                 <td><span class="quotation-status quotation-${qt.status}">${QUOTATION_STATUS_LABELS[qt.status]}</span></td>
-                <td class="text-xs text-mute whitespace-nowrap">${qt.updated_at ? `${formatShortDate(qt.updated_at)} · ${escapeHtml(adminName(qt.updated_by))}` : ''}</td>
+                <td class="text-xs text-mute whitespace-nowrap">${updated(qt)}</td>
                 <td><button type="button" onclick="openQuotation(${qt.id})" class="link text-xs">Open</button></td>
             </tr>`).join('')}</tbody>
         </table></div>` : (quotationFilter ? '<p class="measure">No quotations at this stage.</p>' : `<p class="measure">No quotations yet.${can('quotations.prepare') ? ' In Quote requests, choose <b>Prepare quotation</b> on a request.' : ' Sales managers prepare them from the quote requests.'}</p>`)}`;
+}
+
+// Phones (2026-12-29): the pricing form folds into a one-line summary; the search hides the quotations that don't match
+let pricingOpen = false;
+let quotationSearch = '';
+function togglePricingPanel(button) {
+    pricingOpen = !pricingOpen;
+    button.setAttribute('aria-expanded', String(pricingOpen));
+    document.getElementById('adm-pricing-form').classList.toggle('is-open', pricingOpen);
+}
+const quotationMatches = (qt, text) => `${qt.reference} ${(qt.customer || {}).name || ''}`.toLowerCase().includes(text.trim().toLowerCase());
+function searchQuotations(text) {
+    quotationSearch = text;
+    const want = text.trim().toLowerCase();
+    let any = false;
+    document.querySelectorAll('[data-qt-search]').forEach(el => { el.hidden = !el.dataset.qtSearch.includes(want); any = any || !el.hidden; });
+    const none = document.querySelector('.qt-none');
+    if (none) none.hidden = any;
 }
 
 async function savePricingSettings(e) {
