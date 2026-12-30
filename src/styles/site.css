@@ -4819,6 +4819,13 @@
     .quotation-approved { background: var(--adm-good); color: var(--adm-on-good); }
     .quotation-returned { background: var(--adm-bad); color: var(--adm-on-bad); }
     .quotation-sent { background: var(--ink); color: var(--paper); }
+    /* The fill-in row under a quotation's lines (account.js newLineRow) */
+    .qt-new-line td { background: var(--adm-hover); vertical-align: middle; }
+    .qt-new-line input[type="text"] { width: 100%; min-width: 5.5rem; border: 1px solid var(--field-border); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 0.375rem 0.5rem; font-size: 0.8125rem; }
+    .qt-new-line input.quotation-num { width: 6rem; min-width: 0; text-align: right; }
+    .qt-new-line #nl-desc { min-width: 12rem; }
+    .qt-new-line #nl-sku { min-width: 7.5rem; }
+    .qt-new-line #nl-note { min-width: 8rem; }
     .quotation-num { width: 7.5rem; text-align: right; border: 1px solid var(--field-border); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 0.375rem 0.5rem; }
     .quotation-note { border-left: 3px solid #B3261E; background: var(--stone); padding: 0.75rem 1rem; font-size: 0.9375rem; color: var(--ink); }
     .quotation-totals { display: grid; gap: 0.5rem; align-content: start; font-size: 0.9375rem; }

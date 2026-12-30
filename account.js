@@ -6057,6 +6057,7 @@ function openQuotation(id) {
     const qt = pageData.quotations.find(x => x.id === id);
     if (!qt) return;
     quotationOpen = id;
+    newLineDraft = {};
     quotationDraft = JSON.parse(JSON.stringify(qt));
     // Lines still without a cost take Zoho's, when Zoho has one (saved with the quotation's next save)
     if (can('quotations.prepare') && (qt.status === 'draft' || qt.status === 'returned')) {
@@ -6219,15 +6220,15 @@ function renderQuotationEditor(data) {
                 <td class="text-right whitespace-nowrap">${editable ? num(`setQuotationLine(${i}, 'price_php', this.value)`, l.price_php) : formatPhp(l.price_php)}${l.manual ? `<p class="text-xs text-mute">typed${editable ? ` · <button type="button" onclick="useFormulaPrice(${i})" class="link">use formula</button>` : ''}</p>` : ''}${l.price_php == null ? '<p class="golfer-error text-xs">No price</p>' : ''}</td>
                 <td class="text-right whitespace-nowrap">${formatPhp(Number(l.price_php || 0) * Number(l.qty == null ? 1 : l.qty))}</td>
                 ${editable ? `<td><button type="button" onclick="removeQuotationLine(${i})" class="link text-xs">Remove</button></td>` : ''}
-            </tr>`).join('') || `<tr><td colspan="12" class="text-mute">No lines yet.</td></tr>`}</tbody>
+            </tr>`).join('')}${editable && QUOTATION_ADD_LINES ? newLineRow() : qt.lines.length ? '' : `<tr><td colspan="12" class="text-mute">No lines yet.</td></tr>`}</tbody>
         </table></div>
-        ${editable && QUOTATION_ADD_LINES ? `<div class="flex flex-wrap gap-4 items-end mt-4">
+        ${editable && QUOTATION_ADD_LINES ? `<datalist id="nl-skus">${((pageData && pageData.zohoItems) || []).map(i => `<option value="${escapeHtml(i.sku)}">${escapeHtml(i.name)}</option>`).join('')}</datalist>` : ''}
+        ${editable && QUOTATION_ADD_LINES && groupLines.some(b => !inQuote.has(b.sheet_row)) ? `<div class="flex flex-wrap gap-4 items-end mt-4">
             ${groupLines.some(b => !inQuote.has(b.sheet_row)) ? `<div class="field grid-cols-[minmax(0,1fr)] grow basis-full sm:basis-64 min-w-0 max-w-2xl"><label for="qe-add">Add a line from the bundle</label>
                 <select id="qe-add" onchange="addQuotationLine(this.value)">
                     <option value="">Choose…</option>
                     ${groupLines.filter(b => !inQuote.has(b.sheet_row)).map(b => `<option value="${b.sheet_row}">${escapeHtml([b.part, b.color, b.description].filter(Boolean).join(' · '))}</option>`).join('')}
                 </select></div>` : ''}
-            <button type="button" onclick="addQuotationLine('blank')" class="btn btn-outline min-h-[3rem] px-4 text-sm">Add a blank line</button>
         </div>` : ''}
 
         <div class="grid lg:grid-cols-2 gap-8 mt-8">
@@ -6289,7 +6290,7 @@ function quotationApprovalText(qt, t) {
     return `approved by ${adminName(qt.reviewed_by)}.`;
 }
 
-// "Add a line from the bundle" and "Add a blank line" under a quotation's lines: hidden for now (the user's choice,
+// "Add a line from the bundle" and the fill-in row under a quotation's lines: hidden for now (the user's choice,
 // 2026-11-11). Back on 2026-12-17 (the user's request: Shop now quotations have no bundle, so admins add the build's lines)
 const QUOTATION_ADD_LINES = true;
 
@@ -6345,26 +6346,70 @@ function removeQuotationLine(i) {
 
 function addQuotationLine(value) {
     if (!value) return;
-    if (value === 'blank') {
-        // A Zoho SKU fills in the rest (2026-12-17): its name, and its cost from Zoho's purchase rate
-        const sku = (prompt('SKU from Zoho (e.g. SJK-1363), or leave empty') || '').trim().toUpperCase();
-        const item = sku ? zohoItem(sku) : null;
-        if (sku && !item) showToast(`${sku} isn't in Zoho Inventory: type its cost.`);
-        const part = prompt('Part (e.g. Add-on)', item ? item.category : '') || '';
-        const description = prompt('Description', item ? item.name : '') || '';
-        if (!sku && !part && !description) return;
-        // Lines added after the bundle's are upgrades: priced on their own in the PDF
-        const line = zohoCostLine({ sheet_row: null, sku, part, option: '', description, qty: 1, cost_usd: null, price_php: null, manual: false, upgrade: true });
-        line.price_php = quotationFormulaPrice(quotationDraft, line);
-        quotationDraft.lines.push(line);
-    } else {
-        const b = pageData.bundles.find(x => x.sheet_row === Number(value));
-        if (!b) return;
-        const line = { ...bundleToQuotationLine(b), upgrade: true };
-        line.price_php = quotationFormulaPrice(quotationDraft, line);
-        quotationDraft.lines.push(line);
-    }
+    const b = pageData.bundles.find(x => x.sheet_row === Number(value));
+    if (!b) return;
+    const line = { ...bundleToQuotationLine(b), upgrade: true };
+    line.price_php = quotationFormulaPrice(quotationDraft, line);
+    quotationDraft.lines.push(line);
     renderApp();
+}
+
+// A new line typed straight into the table (2026-12-30, the user's request: a fill-in row, not the three pop-ups of
+// "Add a blank line"). A Zoho SKU fills in its part, description and cost (Zoho's purchase rate); Enter or Add adds it
+// What's typed in it so far, kept when the page redraws
+let newLineDraft = {};
+function newLineRow() {
+    const input = (id, label, attrs = '') => `<input id="nl-${id}" type="text" value="${escapeHtml(newLineDraft[id] || (id === 'qty' ? '1' : ''))}" placeholder="${label}" aria-label="New line: ${label}" oninput="newLineDraft['${id}'] = this.value" onkeydown="newLineKey(event)" ${attrs}>`;
+    return `<tr class="qt-new-line">
+        <td>${input('sku', 'SKU', 'list="nl-skus" autocomplete="off" onchange="fillNewLine()"')}</td>
+        <td>${input('part', 'Part')}</td>
+        <td>${input('option', 'Option')}</td>
+        <td>${input('desc', 'Description')}</td>
+        <td class="text-center"><input id="nl-upgrade" type="checkbox"${newLineDraft.upgrade === false ? '' : ' checked'} onchange="newLineDraft.upgrade = this.checked" aria-label="New line: upgrade"></td>
+        <td>${input('qty', 'Qty', 'value="1" inputmode="numeric" class="quotation-num"')}</td>
+        <td></td>
+        <td id="nl-note" class="text-xs text-mute">${escapeHtml(newLineDraft.note || '')}</td>
+        <td>${input('cost', 'Cost ₱', 'inputmode="decimal" class="quotation-num"')}</td>
+        <td>${input('price', 'By formula', 'inputmode="decimal" class="quotation-num"')}</td>
+        <td></td>
+        <td><button type="button" onclick="addNewLine()" class="btn btn-outline min-h-[2.25rem] px-3 text-xs">Add</button></td>
+    </tr>`;
+}
+
+function fillNewLine() {
+    const el = id => document.getElementById(`nl-${id}`);
+    const sku = el('sku').value.trim().toUpperCase();
+    el('sku').value = sku;
+    const item = sku ? zohoItem(sku) : null, rate = sku ? bySku(pageData && pageData.zohoRates, sku) : null;
+    if (item && !el('part').value.trim()) el('part').value = item.category || '';
+    if (item && !el('desc').value.trim()) el('desc').value = item.name || '';
+    if (rate && Number(rate.purchase_rate) > 0 && !el('cost').value.trim()) el('cost').value = Number(rate.purchase_rate);
+    el('note').textContent = !sku ? '' : !item ? 'Not in Zoho: type its cost' : rate && Number(rate.purchase_rate) > 0 ? 'Cost from Zoho' : 'No cost in Zoho: type it';
+    ['sku', 'part', 'desc', 'cost'].forEach(id => { newLineDraft[id] = el(id).value; });
+    newLineDraft.note = el('note').textContent;
+}
+
+function newLineKey(e) {
+    if (e.key === 'Enter') { e.preventDefault(); addNewLine(); }
+}
+
+function addNewLine() {
+    fillNewLine();
+    const el = id => document.getElementById(`nl-${id}`), val = id => el(id).value.trim();
+    const sku = val('sku'), part = val('part'), option = val('option'), description = val('desc');
+    if (!sku && !part && !description) { showToast('Type a SKU or a description first.'); el('sku').focus(); return; }
+    const qty = parseAmount(val('qty') || '1'), cost = parseAmount(val('cost')), price = parseAmount(val('price'));
+    if ([qty, cost, price].some(n => Number.isNaN(n) || (n != null && n < 0)) || !(qty > 0)) { showToast('Enter numbers for the qty, cost and price.'); return; }
+    // Lines added after the bundle's are upgrades by default: priced on their own in the PDF
+    let line = zohoCostLine({ sheet_row: null, sku, part, option, description, qty, cost_usd: null, price_php: null, manual: false, upgrade: el('upgrade').checked });
+    if (cost != null && !(line.zoho_cost && Number(line.cost_usd) === cost)) line = { ...line, cost_usd: cost, currency: 'PHP', zoho_cost: false, cost_typed: true };
+    line.price_php = price != null ? price : quotationFormulaPrice(quotationDraft, line);
+    line.manual = price != null;
+    quotationDraft.lines.push(line);
+    newLineDraft = {};
+    renderApp();
+    const next = document.getElementById('nl-sku');
+    if (next) next.focus();
 }
 
 function setQuotationGroup(group) {
