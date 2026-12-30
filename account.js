@@ -3294,12 +3294,59 @@ function renderAdminHome(data) {
         </div>`;
 }
 
-function renderAdminQuotes({ quotes: allQuotes, golfers, quotations }) {
+// Filters on Quote requests (2026-12-30, the user's request): a search, and status, type, model, branch and period.
+// The list redraws on its own, so the search box keeps its focus
+let quoteSearch = '';
+const quoteFilters = { status: '', type: '', model: '', branch: '', period: '' };
+const QUOTE_NO_BRANCH = '(none)';
+
+function renderAdminQuotes(data) {
+    const allQuotes = data.quotes;
     if (!allQuotes.length) return '<p class="measure">No quote requests yet. Every request sent from the site lands here and in the quotes Google Sheet.</p>';
+    const distinct = key => [...new Set(allQuotes.map(key).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const select = (key, label, options) => `<div class="field"><label for="qf-${key}">${label}</label><select id="qf-${key}" onchange="setQuoteFilter('${key}', this.value)">
+        <option value="">All</option>${options.map(([v, t]) => `<option value="${escapeHtml(v)}"${quoteFilters[key] === v ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select></div>`;
+    const branches = distinct(q => q.branch).map(b => [b, b]);
+    if (allQuotes.some(q => !q.branch)) branches.push([QUOTE_NO_BRANCH, 'Not given']);
+    return `<div class="adm-toolbar">
+            <div class="field adm-grow"><label for="qf-q">Search reference, name, email or phone</label><input id="qf-q" type="search" value="${escapeHtml(quoteSearch)}" oninput="quoteSearch = this.value; refreshQuotes()"></div>
+            ${select('status', 'Status', QUOTE_STATUSES.map(x => [x, x]))}
+            ${select('type', 'Type', SALES_TYPES.slice(1))}
+            ${select('model', 'Model', distinct(q => q.model).map(m => [m, m]))}
+            ${select('branch', 'Branch', branches)}
+            ${select('period', 'Date', SALES_PERIODS.filter(([id]) => id !== 'all'))}
+        </div>
+        <div id="quote-results">${renderQuoteRows(data)}</div>`;
+}
+
+function setQuoteFilter(key, value) {
+    quoteFilters[key] = value;
+    refreshQuotes();
+}
+
+function clearQuoteFilters() {
+    quoteSearch = '';
+    Object.keys(quoteFilters).forEach(k => { quoteFilters[k] = ''; });
+    renderApp();
+}
+
+function refreshQuotes() {
+    const el = document.getElementById('quote-results');
+    if (el && pageData) el.innerHTML = renderQuoteRows(pageData);
+}
+
+function renderQuoteRows({ quotes: allQuotes, golfers, quotations }) {
     // The pipeline's New requests filter: requests that don't have a quotation yet and are still open
     const priced = new Set((quotations || []).map(q => q.quote_id));
-    const quotes = quoteFilter === 'open' ? allQuotes.filter(q => !priced.has(q.id) && q.status !== 'Lost' && q.status !== 'Sold') : allQuotes;
-    if (!quotes.length) return '<p class="measure">Every open request has a quotation.</p>';
+    const base = quoteFilter === 'open' ? allQuotes.filter(q => !priced.has(q.id) && q.status !== 'Lost' && q.status !== 'Sold') : allQuotes;
+    if (!base.length) return '<p class="measure">Every open request has a quotation.</p>';
+    const want = quoteSearch.trim().toLowerCase(), start = quoteFilters.period ? salesPeriodStart(quoteFilters.period) : null, f = quoteFilters;
+    const quotes = base.filter(q => (!want || [q.reference, q.name, q.email, q.phone].some(v => String(v || '').toLowerCase().includes(want)))
+        && (!f.status || q.status === f.status) && (!f.type || salesTypeOf(q) === f.type) && (!f.model || q.model === f.model)
+        && (!f.branch || (f.branch === QUOTE_NO_BRANCH ? !q.branch : q.branch === f.branch)) && (!start || (q.created_at && new Date(q.created_at) >= start)));
+    const filtered = want || Object.values(f).some(Boolean);
+    const count = filtered ? `<p class="text-sm text-mute mb-3">Showing ${quotes.length} of ${base.length} request${base.length === 1 ? '' : 's'} · <button type="button" onclick="clearQuoteFilters()" class="link">Clear filters</button></p>` : '';
+    if (!quotes.length) return `${count}<p class="measure">No request matches these filters.</p>`;
     const canDelete = can('quotes.delete');
     const pricing = can('quotations.view') && quotations;
     // The quote's quotation: open it, or prepare one from the quote's build
@@ -3309,7 +3356,7 @@ function renderAdminQuotes({ quotes: allQuotes, golfers, quotations }) {
             : can('quotations.prepare') ? `<button type="button" onclick="prepareQuotation(${q.id})" class="link text-xs">Prepare quotation</button>`
             : '<span class="text-xs text-mute">Not priced yet</span>';
     };
-    return `<div class="admin-table-wrap"><table class="admin-table">
+    return `${count}<div class="admin-table-wrap"><table class="admin-table">
         <thead><tr><th>Reference</th><th>Date</th><th>Customer</th><th>Model</th><th>Source</th><th>Member</th><th>Status</th>${pricing ? '<th>Quotation</th>' : ''}${canDelete ? '<th><span class="sr-only">Delete</span></th>' : ''}</tr></thead>
         <tbody>${quotes.map(q => `
             <tr>
@@ -6205,7 +6252,7 @@ function renderQuotationEditor(data) {
         </div>
         ${editable && qt.build_group ? `<p class="text-sm mt-3"><button type="button" onclick="rebuildQuotationLines()" class="link">Fill lines from this bundle again</button> <span class="text-mute">(replaces the lines below with the ones the request's build points at)</span></p>` : ''}
 
-        <div class="admin-table-wrap mt-6"><table class="admin-table bundle-table">
+        <div class="admin-table-wrap mt-6"><table class="admin-table bundle-table qt-lines">
             <thead><tr><th>SKU</th><th>Part</th><th>Option</th><th>Description</th><th title="Shown with its own price in the PDF. The other lines are one package price.">Upgrade</th><th class="text-right">Qty</th><th title="Stock on the team's stock sheet (all branches) and available in Zoho Inventory, against qty x number of carts">Stock</th><th class="text-right" title="USD, or pesos for a local part (marked Local ₱)">Cost</th><th class="text-right" title="In pesos: a USD cost x rate x (1 + freight); a local part's as it is">Cost (₱)</th><th class="text-right">Price (₱)</th><th class="text-right">Amount (₱)</th>${editable ? '<th><span class="sr-only">Remove</span></th>' : ''}</tr></thead>
             <tbody>${qt.lines.map((l, i) => `<tr>
                 <td class="whitespace-nowrap">${escapeHtml(lineSku(l))}</td>

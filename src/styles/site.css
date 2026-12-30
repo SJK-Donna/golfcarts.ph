@@ -4819,6 +4819,29 @@
     .quotation-approved { background: var(--adm-good); color: var(--adm-on-good); }
     .quotation-returned { background: var(--adm-bad); color: var(--adm-on-bad); }
     .quotation-sent { background: var(--ink); color: var(--paper); }
+    /* A quotation's lines fit the width on a computer (2026-12-30, the user's request: no sideways scrolling): fixed
+       columns, tighter cells, headers and text that wrap, inputs that fill their cell */
+    @media (min-width: 1024px) {
+        .adm .admin-table-wrap:has(> .qt-lines) { overflow-x: auto; max-height: none; }
+        .adm .qt-lines { min-width: 54rem; } /* a small laptop scrolls rather than squeezing the text to a letter a line */
+        .adm .qt-lines { table-layout: fixed; }
+        .adm .qt-lines th, .adm .qt-lines td { padding: 0.5rem 0.375rem; white-space: normal; overflow-wrap: anywhere; }
+        .adm .qt-lines :is(th, td):first-child { padding-left: 0.75rem; }
+        .adm .qt-lines th { line-height: 1.25; }
+        .adm .qt-lines td.whitespace-nowrap { white-space: nowrap; overflow-wrap: normal; }
+        .adm .qt-lines th:nth-child(1) { width: 8%; }
+        .adm .qt-lines th:nth-child(2), .adm .qt-lines th:nth-child(3) { width: 8%; }
+        .adm .qt-lines th:nth-child(5) { width: 4.5rem; }
+        .adm .qt-lines th:nth-child(6) { width: 4.25rem; }
+        .adm .qt-lines th:nth-child(7) { width: 7%; }
+        .adm .qt-lines th:nth-child(8), .adm .qt-lines th:nth-child(9) { width: 8.5%; }
+        .adm .qt-lines th:nth-child(10), .adm .qt-lines th:nth-child(11) { width: 9%; }
+        .adm .qt-lines th:nth-child(12) { width: 5.75rem; }
+        .adm .qt-lines td:nth-child(12) button { white-space: nowrap; }
+        .adm .qt-lines .quotation-num, .adm .qt-lines input[type="text"] { width: 100%; min-width: 0; }
+        .adm .qt-lines .qt-new-line #nl-desc, .adm .qt-lines .qt-new-line #nl-sku, .adm .qt-lines .qt-new-line #nl-note { min-width: 0; }
+        .adm .qt-lines .qt-new-line .btn { width: 100%; padding-inline: 0.25rem; }
+    }
     /* The fill-in row under a quotation's lines (account.js newLineRow) */
     .qt-new-line td { background: var(--adm-hover); vertical-align: middle; }
     .qt-new-line input[type="text"] { width: 100%; min-width: 5.5rem; border: 1px solid var(--field-border); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 0.375rem 0.5rem; font-size: 0.8125rem; }
