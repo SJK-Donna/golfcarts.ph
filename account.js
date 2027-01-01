@@ -5996,7 +5996,7 @@ function repriceQuotation(qt) {
 
 // The price per cart rounded up to the next hundred pesos (2026-11-16, the "Rounded" line on the team's sheet)
 function roundedPrice(exact) {
-    return Math.ceil(Math.round(exact * 100) / 10000 - 1e-9) * 100;
+    return Math.ceil(Math.round(exact * 100) / 10000 - 1e-9) * 100 || 0; // || 0: not "₱-0.00" when there is nothing
 }
 
 // A line that can't be submitted (2026-12-09): without its cost it counted as free, so the GP looked higher than it is
@@ -6131,7 +6131,9 @@ function renderAdminQuotations(data) {
     if (quotationOpen && data.quotations.some(x => x.id === quotationOpen)) return renderQuotationEditor(data);
     const p = data.pricing;
     // The pipeline's filter: Draft includes the returned ones
-    const list = data.quotations.filter(qt => !quotationFilter || qt.status === quotationFilter || (quotationFilter === 'draft' && qt.status === 'returned'));
+    const unpricedAll = data.quotations.filter(quotationNoPrice);
+    const list = quotationFilter === 'noprice' ? unpricedAll : data.quotations.filter(qt => !quotationFilter || qt.status === quotationFilter || (quotationFilter === 'draft' && qt.status === 'returned'));
+    const noPrice = qt => quotationNoPrice(qt) ? ' <span class="quotation-status quotation-returned">No price</span>' : '';
     const updated = qt => qt.updated_at ? `${formatShortDate(qt.updated_at)} · ${escapeHtml(adminName(qt.updated_by))}` : '';
     const hide = qt => quotationMatches(qt, quotationSearch) ? '' : ' hidden';
     return `
@@ -6150,13 +6152,14 @@ function renderAdminQuotations(data) {
                 <p class="text-xs text-mute mt-1">A quotation picks this up when it's next saved.</p></div>` : ''}
             ${can('pricing.edit') ? '<button type="submit" class="btn btn-primary min-h-[3rem] px-5 text-sm">Save pricing</button>' : '<p class="text-xs text-mute">Set by accounting (the price manager).</p>'}
         </form>
+        ${unpricedAll.length ? `<p class="quotation-note mb-4">${unpricedAll.length === 1 ? '1 quotation has' : `${unpricedAll.length} quotations have`} no price yet: ${unpricedAll.length === 1 ? 'its PDF shows' : 'their PDFs show'} PHP 0.00 or lines without a price. <button type="button" onclick="quotationFilter = quotationFilter === 'noprice' ? '' : 'noprice'; renderApp()" class="link">${quotationFilter === 'noprice' ? 'Show all' : 'Show them'}</button></p>` : ''}
         <div class="qt-list-head">
             <h2 class="type-md text-ink">Quotations</h2>
             ${list.length ? `<label class="qt-search">${admIcon('search')}<input type="search" value="${escapeHtml(quotationSearch)}" oninput="searchQuotations(this.value)" placeholder="Search reference or customer…" aria-label="Search quotations by reference or customer"></label>` : ''}
         </div>
         ${list.length ? `<p class="measure qt-none"${list.some(qt => quotationMatches(qt, quotationSearch)) ? ' hidden' : ''}>No quotation matches that search.</p>
         <ul class="qt-cards">${list.map(qt => `<li data-qt-search="${escapeHtml(`${qt.reference} ${(qt.customer || {}).name || ''}`.toLowerCase())}"${hide(qt)}>
-            <div class="qt-card-top"><p class="qt-card-ref">${escapeHtml(qt.reference)}</p><span class="quotation-status quotation-${qt.status}">${QUOTATION_STATUS_LABELS[qt.status]}</span></div>
+            <div class="qt-card-top"><p class="qt-card-ref">${escapeHtml(qt.reference)}</p><span><span class="quotation-status quotation-${qt.status}">${QUOTATION_STATUS_LABELS[qt.status]}</span>${noPrice(qt)}</span></div>
             <p class="qt-card-name">${escapeHtml((qt.customer || {}).name)}</p>
             <div class="qt-card-row"><p class="qt-card-build">${admIcon('tag')}<span>${escapeHtml(qt.title)}</span></p><p class="qt-card-meta">${updated(qt)}</p></div>
             <div class="qt-card-row"><p class="qt-card-total">${formatPhp(quotationTotals(qt).total)}</p><button type="button" onclick="openQuotation(${qt.id})" class="qt-card-open">Open <span aria-hidden="true">→</span></button></div>
@@ -6168,7 +6171,7 @@ function renderAdminQuotations(data) {
                 <td>${escapeHtml((qt.customer || {}).name)}</td>
                 <td>${escapeHtml(qt.title)}</td>
                 <td class="text-right whitespace-nowrap">${formatPhp(quotationTotals(qt).total)}</td>
-                <td><span class="quotation-status quotation-${qt.status}">${QUOTATION_STATUS_LABELS[qt.status]}</span></td>
+                <td><span class="quotation-status quotation-${qt.status}">${QUOTATION_STATUS_LABELS[qt.status]}</span>${noPrice(qt)}</td>
                 <td class="text-xs text-mute whitespace-nowrap">${updated(qt)}</td>
                 <td><button type="button" onclick="openQuotation(${qt.id})" class="link text-xs">Open</button></td>
             </tr>`).join('')}</tbody>
@@ -6317,7 +6320,7 @@ function renderQuotationEditor(data) {
             ${(qt.status === 'approved' || qt.status === 'sent') && can('quotations.prepare') ? '<button type="button" onclick="openQuotationPss()" class="btn btn-outline min-h-[2.75rem] px-5 text-sm">Edit PSS</button>' : ''}
             ${canDeleteQuotation(qt) ? `<button type="button" onclick="deleteQuotation()" class="link text-sm">Delete</button>` : ''}
         </div>
-        ${dirty && editable ? '<p class="text-xs text-mute mt-3">Unsaved changes. The PDF preview shows the last saved version.</p>' : ''}
+        ${dirty && editable ? '<p class="text-xs text-mute mt-3">Unsaved changes. Preview PDF saves them first.</p>' : ''}
         ${qt.status === 'approved' || qt.status === 'sent' ? renderQuotationPss(qt) : ''}
         ${renderQuotationEmails(qt)}`;
 }
@@ -6985,12 +6988,28 @@ function renderQuotationEmails(qt) {
         </section>`;
 }
 
+// A quotation whose PDF would show no price (2027-01-02, the user's report: a Villager 8 PDF at PHP 0.00): no lines,
+// a line without a price, or a total of nothing. It can't be submitted like that, so only a draft's preview shows it
+function quotationNoPrice(qt) {
+    const t = quotationTotals(qt);
+    return !qt.lines.length || t.unpriced > 0 || !(t.total > 0);
+}
+
+// The PDF is made from the saved quotation (2027-01-02, the user's rule: a quotation PDF is never empty or 0): none
+// while it has no price, and unsaved lines are saved first, so the PDF shows what the editor shows
 async function previewQuotation() {
+    if (quotationNoPrice(quotationDraft)) { showToast('No PDF yet: this quotation has no price. Add its lines, each with a price, first.'); return; }
     // Opened before the wait, so the browser doesn't block it as a pop-up
     const win = window.open('', '_blank');
     try {
         // The price manager previews it as stored (the database lets them approve or return it, nothing else)
-        if (can('quotations.prepare')) await refreshQuotationPdfFields();
+        if (can('quotations.prepare')) {
+            const saved = pageData.quotations.find(x => x.id === quotationOpen);
+            const editable = quotationDraft.status === 'draft' || quotationDraft.status === 'returned';
+            if (editable && JSON.stringify(quotationDraft) !== JSON.stringify(saved)) {
+                if (!(await saveQuotation())) { if (win) win.close(); return; }
+            } else await refreshQuotationPdfFields();
+        }
         const url = URL.createObjectURL(await quotationMail('preview'));
         if (win) win.location = url; else window.open(url, '_blank');
     } catch (err) {

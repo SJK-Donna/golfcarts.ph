@@ -72,7 +72,7 @@ const COMPANY = {
 const C = { ink: '#151714', green: '#749E35', greenText: '#4F6E22', stone: '#ECECE6', line: '#D6D6CE', mute: '#6B6C64' };
 const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Which copy of this script answered: the admin shows it after a PDF preview. Change it with each edit
-const SCRIPT_VERSION = '2026-12-21 quotations bcc Jerus, Joel, James';
+const SCRIPT_VERSION = '2027-01-02 no PDF without a price';
 // What the last PDF's page 3 was made from, for that same message (set by quotationPdf)
 let lastPage3 = '';
 
@@ -358,6 +358,11 @@ function siteImages(paths) {
 }
 
 function quotationPdf(qt) {
+  // Never a PDF without a price (2027-01-02, the user's rule: a quotation PDF is never empty or 0): no lines, a line
+  // without a price, or a total of nothing stops it here, for the preview and the email alike
+  const priced = totals(qt);
+  if (!priced.lines.length || (qt.lines || []).some(function (l) { return l.price_php == null; }) || !(priced.total > 0))
+    throw new Error('Quotation ' + qt.reference + ' has no price yet: add its lines, each with a price, and save it first.');
   // Up to 8 upgrades (two rows of four); quotations saved before 2026-11-12 may carry 9
   const offers = ((qt.pdf_extra || {}).offers || []).filter(function (o) { return o && o.name; }).slice(0, 8);
   // Page 3 as one picture, drawn by the admin when the quotation was saved (account.js drawQuotationPage3); without it,
