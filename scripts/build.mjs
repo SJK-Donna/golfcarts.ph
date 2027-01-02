@@ -34,8 +34,10 @@ const siteUrl = origin + base;
 const rel = p => path.join(root, p);
 const out = p => path.join(dist, p);
 
+// Office files, PDFs and SQL are never published (2027-01-02: cost spreadsheets in image/ had gone live)
+const PRIVATE_FILE = /\.(xlsx?|xlsm|csv|docx?|pdf|sql)$/i;
 function copy(from, to = from) {
-    fs.cpSync(rel(from), out(to), { recursive: true });
+    fs.cpSync(rel(from), out(to), { recursive: true, filter: src => !PRIVATE_FILE.test(src) });
 }
 
 // Runs code as a classic script in the page, so top-level const / let are shared like separate <script> tags

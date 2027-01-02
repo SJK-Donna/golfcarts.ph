@@ -38,3 +38,14 @@ Audit/
 
 # Full Zoho photo download (2026-12-02): the shop uses image/Parts only
 image/Parts&Accessories/
+
+# Office files and PDFs are never committed (2027-01-02: cost spreadsheets had gone public). Keep them in Drive.
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.docx
+*.doc
+image/**/*.pdf
+docs/*.pdf
+/*.pdf
