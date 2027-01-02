@@ -2891,7 +2891,7 @@ const SITE_INTRO = {
     video: 'video/intro-christmas.mp4',
     poster: 'image/Holiday/intro-christmas-poster.jpg',
     label: 'Happy holidays from Golfcarts.ph',
-    until: '2027-01-07',
+    until: '2027-01-01', // ended early (2027-01-02, the user: Christmas is done; was 2027-01-07)
     key: 'gcph-intro-christmas-2026'
 };
 
@@ -4623,7 +4623,7 @@ const homeStageFeatsMore = (level, prev) => {
 
 // Christmas (2026-12-04, the user's mockup, for the season): falling snow, a frosty backdrop, a Santa hat on the back
 // of the cart's canopy, gifts by its wheels and holly in the corners. false takes them off
-const HOME_STAGE_XMAS = true;
+const HOME_STAGE_XMAS = false; // off after the season (2027-01-02, the user: "Christmas is done")
 // The cart stands still (2026-12-04, the user's choice): no bobbing, no leaning to the pointer, no driving off and on
 // between builds
 const HOME_STAGE_STILL = true;
