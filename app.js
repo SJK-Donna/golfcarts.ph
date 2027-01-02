@@ -4,6 +4,20 @@ function setCategoryAndNavigate(category) {
     navigateTo('products');
 }
 
+// Photos uploaded in the admin (2027-01-02): Supabase storage's free traffic ran out, so the build keeps a WebP copy of
+// each one the site uses (image/site-photos/<storage path>.webp) and lists them here. Shown instead of the Supabase
+// address; saving an edit puts the Supabase address back (account.js sitePhotosStored)
+const SITE_PHOTO_STORE = 'https://xcmkkvzxstzxqefhhgxa.supabase.co/storage/v1/object/public/site-photos/';
+const SITE_PHOTOS_MIRRORED = []; // filled in by scripts/build.mjs
+const SITE_PHOTO_SET = new Set(SITE_PHOTOS_MIRRORED);
+function sitePhotosLocal(text) {
+    return SITE_PHOTO_SET.size ? text.split(SITE_PHOTO_STORE).map((part, i) => {
+        if (!i) return part;
+        const p = part.match(/^[^"'`\\?#\s)&]+/);
+        return p && SITE_PHOTO_SET.has(p[0]) ? `image/site-photos/${p[0]}.webp${part.slice(p[0].length)}` : SITE_PHOTO_STORE + part;
+    }).join('') : text;
+}
+
 // Array containing all 27 Client Logos from directory
 const CLIENT_LOGOS = Array.from({ length: 27 }, (_, i) => `image/clientlogo/Logo ${i + 1}.jpg`);
 
@@ -4097,7 +4111,7 @@ const HOME_PROMO_NAMES = [
 // The stage: marketing's photo with the four carts (two red, two green), so a Reset in the admin keeps it (2026-12-04,
 // the user's choice: a Reset had put the plain background back). Its address stays the one marketing uploaded, which
 // their page edit (home-promo-title/bg0, the "Special Christmas Edition" photo) is made over
-const HOME_PROMO_SETTINGS = { cover: 'image/Promo/christmas-cover.jpg', coverAlt: 'Christmas Special Carts', stage: 'https://xcmkkvzxstzxqefhhgxa.supabase.co/storage/v1/object/public/site-photos/promo/1794992739423-5kz9x.jpg', effects: true };
+const HOME_PROMO_SETTINGS = { cover: 'image/Promo/christmas-cover.jpg', coverAlt: 'Christmas Special Carts', stage: sitePhotosLocal('https://xcmkkvzxstzxqefhhgxa.supabase.co/storage/v1/object/public/site-photos/promo/1794992739423-5kz9x.jpg'), effects: true };
 
 // A Red Series cart is one fixed cart, nothing to choose (the user's choice, 2026-11-07): the Scratch build in Sangria,
 // with the seats and canopy in its photo and the build's standard equipment. Its quote carries all of that, so the

@@ -4287,6 +4287,20 @@
     .qt-search .adm-ico { position: absolute; left: 0.75rem; color: var(--mute); pointer-events: none; }
     .qt-search input { width: 100%; min-height: 2.5rem; padding: 0 0.75rem 0 2.375rem; border: 1px solid var(--field-border); border-radius: 8px; background: var(--adm-panel); color: var(--ink); font-size: 0.875rem; }
     .adm [data-qt-search][hidden], .qt-none[hidden] { display: none !important; }
+    /* New quotation (2027-01-02): the button beside the heading, its form under it */
+    .qt-list-head .nq-open { margin-left: auto; }
+    .nq-form { display: grid; gap: 1rem; margin-bottom: 1.5rem; max-width: 56rem; }
+    .nq-head p { margin-top: 0.25rem; }
+    .nq-types { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; padding: 0; margin: 0; }
+    .nq-types label { position: relative; cursor: pointer; }
+    .nq-types input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+    .nq-types span { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1rem; border: 1px solid var(--field-border); border-radius: 999px; font-size: 0.875rem; color: var(--ink-2); }
+    .nq-types input:checked + span { border-color: #749E35; background: #749E35; color: #fff; font-weight: 600; }
+    .nq-types input:focus-visible + span { outline: 2px solid #749E35; outline-offset: 2px; }
+    .nq-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+    .nq-grid .nq-wide { grid-column: 1 / -1; }
+    .nq-grid .field[hidden] { display: none; }
+    .nq-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
     @media (max-width: 639px) {
         /* Top bar: menu, logo and "Admin", then the account initials and the bell */
         .adm .adm-side { gap: 0.5rem; padding: 0.5rem 0.75rem; }

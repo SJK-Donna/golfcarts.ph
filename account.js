@@ -721,7 +721,7 @@ function restoreSiteEdits() {
     try {
         const saved = localStorage.getItem(SITE_EDITS_KEY);
         if (!saved) return '';
-        siteEdits = Object.fromEntries(JSON.parse(saved).map(r => [r.key, r]));
+        siteEdits = Object.fromEntries(JSON.parse(sitePhotosLocal(saved)).map(r => [r.key, r]));
         applyAdminEdits();
         window.addEventListener('DOMContentLoaded', siteEditsReady);
         return saved;
@@ -734,7 +734,7 @@ async function loadSiteEdits({ rerender = true } = {}) {
     if (!sb) { siteEditsReady(); return; }
     try {
         const list = await rows(sb.from('site_edits').select('key, value, updated_by'));
-        siteEdits = Object.fromEntries(list.map(r => [r.key, r]));
+        siteEdits = Object.fromEntries(JSON.parse(sitePhotosLocal(JSON.stringify(list))).map(r => [r.key, r]));
         applyAdminEdits();
         const json = JSON.stringify(list);
         const changed = json !== (drawnEdits || '[]');
@@ -778,7 +778,14 @@ async function loadBundleCatalog() {
 }
 loadBundleCatalog();
 
+// The site's own copy of an uploaded photo (app.js sitePhotosLocal) is saved as its Supabase address, which the build
+// copies from: the stored edits never point at the copies
+function sitePhotosStored(value) {
+    return JSON.parse(JSON.stringify(value).replace(/(?:https?:\/\/[^\s"'`()]*?\/)?image\/site-photos\/([^"'`\\?#\s)]+?)\.webp/g, (m, p) => SITE_PHOTO_STORE + p));
+}
+
 async function saveSiteEdit(key, value, message) {
+    if (value) value = sitePhotosStored(value);
     const { error } = value ? await sb.from('site_edits').upsert({ key, value }) : await sb.from('site_edits').delete().eq('key', key);
     if (error) { showToast(`Not saved: ${error.message}`); return false; }
     await loadSiteEdits({ rerender: false });
@@ -6155,8 +6162,10 @@ function renderAdminQuotations(data) {
         ${unpricedAll.length ? `<p class="quotation-note mb-4">${unpricedAll.length === 1 ? '1 quotation has' : `${unpricedAll.length} quotations have`} no price yet: ${unpricedAll.length === 1 ? 'its PDF shows' : 'their PDFs show'} PHP 0.00 or lines without a price. <button type="button" onclick="quotationFilter = quotationFilter === 'noprice' ? '' : 'noprice'; renderApp()" class="link">${quotationFilter === 'noprice' ? 'Show all' : 'Show them'}</button></p>` : ''}
         <div class="qt-list-head">
             <h2 class="type-md text-ink">Quotations</h2>
+            ${can('quotations.prepare') ? `<button type="button" class="btn btn-primary nq-open min-h-[2.75rem] px-4 text-sm" aria-expanded="${newQuotationOpen}" aria-controls="new-quotation" onclick="toggleNewQuotation()">+ New quotation</button>` : ''}
             ${list.length ? `<label class="qt-search">${admIcon('search')}<input type="search" value="${escapeHtml(quotationSearch)}" oninput="searchQuotations(this.value)" placeholder="Search reference or customer…" aria-label="Search quotations by reference or customer"></label>` : ''}
         </div>
+        ${newQuotationOpen && can('quotations.prepare') ? renderNewQuotationForm() : ''}
         ${list.length ? `<p class="measure qt-none"${list.some(qt => quotationMatches(qt, quotationSearch)) ? ' hidden' : ''}>No quotation matches that search.</p>
         <ul class="qt-cards">${list.map(qt => `<li data-qt-search="${escapeHtml(`${qt.reference} ${(qt.customer || {}).name || ''}`.toLowerCase())}"${hide(qt)}>
             <div class="qt-card-top"><p class="qt-card-ref">${escapeHtml(qt.reference)}</p><span><span class="quotation-status quotation-${qt.status}">${QUOTATION_STATUS_LABELS[qt.status]}</span>${noPrice(qt)}</span></div>
@@ -6175,7 +6184,7 @@ function renderAdminQuotations(data) {
                 <td class="text-xs text-mute whitespace-nowrap">${updated(qt)}</td>
                 <td><button type="button" onclick="openQuotation(${qt.id})" class="link text-xs">Open</button></td>
             </tr>`).join('')}</tbody>
-        </table></div>` : (quotationFilter ? '<p class="measure">No quotations at this stage.</p>' : `<p class="measure">No quotations yet.${can('quotations.prepare') ? ' In Quote requests, choose <b>Prepare quotation</b> on a request.' : ' Sales managers prepare them from the quote requests.'}</p>`)}`;
+        </table></div>` : (quotationFilter ? '<p class="measure">No quotations at this stage.</p>' : `<p class="measure">No quotations yet.${can('quotations.prepare') ? ' Choose <b>+ New quotation</b>, or <b>Prepare quotation</b> on a request in Quote requests.' : ' Sales managers prepare them from the quote requests.'}</p>`)}`;
 }
 
 // Phones (2026-12-29): the pricing form folds into a one-line summary; the search hides the quotations that don't match
@@ -6194,6 +6203,104 @@ function searchQuotations(text) {
     document.querySelectorAll('[data-qt-search]').forEach(el => { el.hidden = !el.dataset.qtSearch.includes(want); any = any || !el.hidden; });
     const none = document.querySelector('.qt-none');
     if (none) none.hidden = any;
+}
+
+// New quotation (2027-01-02): a customer who called, walked in or messaged. Saved as a request the way the site
+// saves one (same Model / Build rows and model page, so the bundles price it), marked as entered by staff
+// (supabase/add-staff-quotations-2027-01-02.sql: no emails, still a Zoho lead), then its quotation opens
+let newQuotationOpen = false;
+let newQuotationType = '';
+const NEW_QUOTATION_TYPES = { carts: ['Cart', 'QT', ''], service: ['Service', 'SRV', 'Service and support'], parts: ['Parts and accessories', 'PRT', 'Parts and accessories'] };
+const NEW_QUOTATION_CHANNELS = ['Walk-in', 'Phone call', 'Facebook or Messenger', 'Email', 'Referral', 'Other'];
+
+// Service sales take service only; sales executives carts and parts (what each sees in Quote requests)
+function newQuotationTypes() {
+    const role = (currentAdmin() || {}).role;
+    return Object.keys(NEW_QUOTATION_TYPES).filter(t => role === 'service' ? t === 'service' : role === 'executive' ? t !== 'service' : true);
+}
+
+const newQuotationCarts = () => PRODUCTS_DATA.filter(p => p.category !== 'Accessories');
+
+// The model's name as its page sends it (getBuildDetails in app.js)
+function newQuotationModel(p) {
+    return p.allBuilds ? `Certified Pre-Owned ${p.layout} Seater Club Car` : isTempoVersion(p) ? `${p.layout} Seater Club Car` : `${p.name} (${categoryLabel(p.category)})`;
+}
+
+function toggleNewQuotation() {
+    newQuotationOpen = !newQuotationOpen;
+    if (newQuotationOpen && !newQuotationTypes().includes(newQuotationType)) newQuotationType = newQuotationTypes()[0];
+    renderApp();
+    if (newQuotationOpen) document.getElementById('nq-name').focus();
+}
+
+function setNewQuotationType(type) {
+    newQuotationType = type;
+    const form = document.getElementById('new-quotation');
+    form.querySelectorAll('[data-nq-type]').forEach(el => { el.hidden = !el.dataset.nqType.split(' ').includes(type); });
+    form.querySelectorAll('[data-nq-type] [data-nq-required]').forEach(el => { el.required = !el.closest('[data-nq-type]').hidden; });
+    if (type === 'carts') setNewQuotationModel(form.elements.slug.value);
+    else document.getElementById('nq-build').closest('.field').hidden = true;
+}
+
+// The builds a model offers, as its page lists them
+function setNewQuotationModel(slug) {
+    const p = PRODUCTS_DATA.find(x => x.slug === slug);
+    const set = p && !p.allBuilds ? getProductBuildSet(p) : null;
+    const builds = set ? set.builds.map(b => b.name) : [];
+    const select = document.getElementById('nq-build'), kept = select.value;
+    select.innerHTML = builds.map(b => `<option${b === kept ? ' selected' : ''}>${escapeHtml(b)}</option>`).join('');
+    select.closest('.field').hidden = !builds.length;
+}
+
+function renderNewQuotationForm() {
+    const types = newQuotationTypes();
+    const type = newQuotationType;
+    const shown = t => t.split(' ').includes(type) ? '' : ' hidden';
+    const groups = [...new Set(newQuotationCarts().map(p => p.category))];
+    return `<form id="new-quotation" data-no-prefill onsubmit="createNewQuotation(event)" class="admin-card nq-form">
+        <div class="nq-head"><h3 class="type-md text-ink">New quotation</h3><p class="text-sm text-mute">For a customer who called, walked in or messaged. It's saved with the quote requests (no emails are sent) and its quotation opens.</p></div>
+        ${types.length > 1 ? `<fieldset class="nq-types"><legend class="sr-only">Quotation for</legend>${types.map(t => `<label><input type="radio" name="type" value="${t}"${t === type ? ' checked' : ''} onchange="setNewQuotationType(this.value)"><span>${NEW_QUOTATION_TYPES[t][0]}</span></label>`).join('')}</fieldset>` : `<input type="hidden" name="type" value="${type}">`}
+        <div class="nq-grid">
+            <div class="field"><label for="nq-name">Customer name</label><input id="nq-name" name="name" required maxlength="120" autocomplete="off"></div>
+            <div class="field"><label for="nq-phone">Phone</label><input id="nq-phone" name="phone" type="tel" maxlength="40" autocomplete="off"></div>
+            <div class="field"><label for="nq-email">Email <span class="text-mute">(to send the quotation)</span></label><input id="nq-email" name="email" type="email" maxlength="160" autocomplete="off"></div>
+            <div class="field"><label for="nq-branch">Branch</label><select id="nq-branch" name="branch">${BRANCHES.map(b => `<option>${escapeHtml(b.name)}</option>`).join('')}</select></div>
+            <div class="field"${shown('carts')} data-nq-type="carts"><label for="nq-model">Cart</label><select id="nq-model" name="slug" data-nq-required${type === 'carts' ? ' required' : ''} onchange="setNewQuotationModel(this.value)">
+                <option value="">Choose a cart</option>${groups.map(g => `<optgroup label="${escapeHtml(categoryLabel(g))}">${newQuotationCarts().filter(p => p.category === g).map(p => `<option value="${escapeHtml(p.slug)}">${escapeHtml(p.name)}</option>`).join('')}</optgroup>`).join('')}
+            </select></div>
+            <div class="field" hidden><label for="nq-build">Build</label><select id="nq-build" name="build"></select></div>
+            <div class="field"${shown('carts parts')} data-nq-type="carts parts"><label for="nq-units">Quantity</label><input id="nq-units" name="units" type="number" min="1" max="999" value="1"></div>
+            <div class="field nq-wide"${shown('service parts')} data-nq-type="service parts"><label for="nq-need">What they need</label><input id="nq-need" name="need" data-nq-required${type !== 'carts' ? ' required' : ''} maxlength="300" placeholder="e.g. battery check and brake service; 2 premium seats, black"></div>
+            <div class="field"><label for="nq-channel">Came in by</label><select id="nq-channel" name="channel">${NEW_QUOTATION_CHANNELS.map(c => `<option>${c}</option>`).join('')}</select></div>
+            <div class="field nq-wide"><label for="nq-notes">Notes</label><textarea id="nq-notes" name="notes" rows="2" maxlength="2000"></textarea></div>
+        </div>
+        <div class="nq-actions"><button type="submit" class="btn btn-primary min-h-[3rem] px-5 text-sm">Create and open quotation</button><button type="button" onclick="toggleNewQuotation()" class="btn btn-outline min-h-[3rem] px-5 text-sm">Cancel</button></div>
+    </form>`;
+}
+
+async function createNewQuotation(e) {
+    e.preventDefault();
+    const form = e.target, data = new FormData(form), value = k => String(data.get(k) || '').trim();
+    const type = value('type'), [, prefix, source] = NEW_QUOTATION_TYPES[type] || [];
+    if (!prefix || !newQuotationTypes().includes(type)) return;
+    if (!value('phone') && !value('email')) { showToast('Add the customer\'s phone or email.'); document.getElementById('nq-phone').focus(); return; }
+    const button = form.querySelector('[type=submit]');
+    button.disabled = true;
+    const product = type === 'carts' ? PRODUCTS_DATA.find(p => p.slug === value('slug')) : null;
+    const rows = product ? [['Model', newQuotationModel(product)], ...(value('build') && !form.elements.build.closest('.field').hidden ? [['Build', value('build')]] : [])]
+        : [['Request', NEW_QUOTATION_TYPES[type][0]], ['Item', value('need')]];
+    // How they came in goes in the notes: as a row, its words could be matched to bundle parts
+    const notes = [`Entered by staff (${value('channel')}).`, value('notes')].filter(Boolean).join('\n');
+    const reference = await quoteReference(prefix);
+    const { data: quote, error } = await sb.from('quotes').insert({
+        reference, source: source || 'Staff entry', name: value('name'), email: value('email'), phone: value('phone'), branch: value('branch'),
+        model: product ? newQuotationModel(product) : '', quantity: type === 'service' ? '1' : String(Math.max(1, parseInt(value('units'), 10) || 1)),
+        notes, rows, slug: product ? product.slug : null
+    }).select().single();
+    if (error) { button.disabled = false; showToast(`Not saved: ${error.message}`); return; }
+    pageData.quotes.unshift(quote);
+    newQuotationOpen = false;
+    await prepareQuotation(quote.id);
 }
 
 async function savePricingSettings(e) {

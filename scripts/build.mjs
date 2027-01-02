@@ -49,6 +49,51 @@ function escapeAttr(value) {
     return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
+// ---- 0. Photos uploaded in the admin ----
+// (2027-01-02) Served from Supabase storage they used up its free monthly traffic (7.2 of 5 GB "cached egress"), so
+// each photo the site edits use is kept here as a WebP (max 1920px) in image/site-photos/<storage path>.webp, and the
+// built app.js lists them (SITE_PHOTOS_MIRRORED) for account.js to show instead. A photo already there isn't fetched
+// again: commit the folder after a build so GitHub's builds don't fetch them either. If Supabase can't be reached,
+// the site keeps the Supabase addresses.
+const accountText = fs.readFileSync(rel('account.js'), 'utf8');
+const SUPABASE_URL = accountText.match(/const SUPABASE_URL = '([^']+)'/)[1];
+const SUPABASE_KEY = accountText.match(/const SUPABASE_KEY = '([^']+)'/)[1];
+const SITE_PHOTO_STORE = `${SUPABASE_URL}/storage/v1/object/public/site-photos/`;
+async function mirrorSitePhotos() {
+    let text = fs.readFileSync(rel('app.js'), 'utf8');
+    try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/site_edits?select=value`, { headers: { apikey: SUPABASE_KEY } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        text += JSON.stringify(await res.json());
+    } catch (err) {
+        console.warn(`Site photos: edits not read (${err.message}); only the photos already saved are used`);
+    }
+    const store = SITE_PHOTO_STORE.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+    const paths = [...new Set([...text.matchAll(new RegExp(`${store}([^"'\`\\\\?#\\s)&]+)`, 'g'))].map(m => m[1]))];
+    const kept = [];
+    let fetched = 0;
+    for (const p of paths) {
+        const file = rel(`image/site-photos/${p}.webp`);
+        if (!fs.existsSync(file)) {
+            try {
+                const res = await fetch(SITE_PHOTO_STORE + p);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                fs.mkdirSync(path.dirname(file), { recursive: true });
+                await sharp(Buffer.from(await res.arrayBuffer())).rotate().resize({ width: 1920, withoutEnlargement: true })
+                    .webp({ quality: 80, effort: 5 }).toFile(file);
+                fetched++;
+            } catch (err) {
+                console.warn(`Site photos: ${p} not saved (${err.message})`);
+                continue;
+            }
+        }
+        kept.push(p);
+    }
+    console.log(`Site photos: ${kept.length} of ${paths.length} served from the site (${fetched} fetched now)`);
+    return kept;
+}
+const sitePhotos = await mirrorSitePhotos();
+
 // ---- 1. Clean and copy ----
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
@@ -154,7 +199,8 @@ function useWebp(text) {
 }
 
 // ---- 4. Pre-render ----
-const appSource = useWebp(fs.readFileSync(rel('app.js'), 'utf8'));
+const appSource = useWebp(fs.readFileSync(rel('app.js'), 'utf8'))
+    .replace('const SITE_PHOTOS_MIRRORED = [];', `const SITE_PHOTOS_MIRRORED = ${JSON.stringify(sitePhotos)};`);
 fs.writeFileSync(out('app.js'), appSource);
 // The scripts and stylesheet carry a fingerprint of their contents (?v=…), so a browser loads the new ones after each
 // deploy instead of a cached copy (2026-11-27: visitors kept seeing old builder rules)
